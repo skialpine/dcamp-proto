@@ -141,9 +141,11 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - Android system bar insets (API 36 emulator): the signed-in toolbar starts below the status bar, and the WebView ends above the navigation bar after an in-place APK update.
 - Android live member walkthrough (API 36 emulator): Search returned results and in-app Back returned to Home. Bookmarks opened, New displayed unread rows inline, and General Forum returned to Home. An Android text share intent opened the signed-in DM recipient picker with the expected link and returned to Home when cancelled. No posts, messages, uploads, or explicit read changes were initiated.
 - Android native attachment selection (API 36 emulator): selected a fixture PNG through Downloads. Trix received the exact fixture bytes and displayed an attachment in the draft. The upload request was intercepted locally.
+- Deployed SPA benchmark (signed-in Safari, 2026-12-09): all nine deployed files checked matched the pinned snapshot byte for byte. Desktop Home displayed the account’s saved New panel above Home while the inline New control was collapsed. Search returned results for a real query and exposed Relevance and Newest sorting, an age slider, content and forum filters, and Experts only. The Bookmarks toolbar opened a popover, and See all bookmarks opened the full page with saved entries. No posts or explicit read-state changes were initiated.
 
 ## Evidence still needed
 
 - An authenticated member walkthrough of each reference client and applicable member feature-flagged walkthroughs of the SPA. Read-only source review cannot establish that every path is reachable under the deployed configuration.
 - Controlled test data for write flows, with fixture or approved test environment coverage for member-facing account changes.
 - Native device evidence and provider-backed push verification. Keep per-target results open until those checks run.
+- Windows and Linux installed-app walkthroughs against the signed-in SPA benchmark. At regular width, verify the saved New panel, dismissal without route changes, Search filters and return from a result, and the Bookmarks popover and full list. Also verify that narrowing the window keeps New and Bookmarks reachable.
