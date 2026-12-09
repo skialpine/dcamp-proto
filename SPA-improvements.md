@@ -63,3 +63,9 @@ The pinned SPA lets members join from discovery. Joined forums disappear from di
 Add a Leave action for joined regional and roaster forums. After the service confirms removal, update the member's Home list and make the forum available in discovery again.
 
 Verify that a member can join and then leave each forum type, that Home and discovery reflect the new state immediately, and that both lists still agree after reload. The FIND-02 offline fixture currently verifies reload after simulating account membership removal.
+
+## Name settings fields and notification controls for assistive technology
+
+In My settings, Display name and About me have visible labels that are separate from their inputs. The notification checkboxes also lack accessible names identifying the event and channel. Associate the profile labels with their controls and give each notification checkbox a name that includes its row and column.
+
+Verify that the profile fields can be located by their visible labels and that a screen reader announces both the event and channel while tabbing through the notification matrix. Check both posting and read-only member settings.

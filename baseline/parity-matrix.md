@@ -123,6 +123,9 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - FIND-02 (offline): regional and roaster discovery respected the feature flags. Joining appeared on Home and survived reload. Simulated account-side removal returned the forum to discovery. The hosted member UI has no Leave action, tracked in SPA-improvements.md.
 - READ-03 (offline): missing topic and reply URLs both searched the slug words across all time and returned an older fixture result.
 - WRITE-01 and NATIVE-01 (offline): the composer fixture verified an inserted table survives Back and posting, and that simulated iOS text-size events retain the selected text and unsent reply. Actual iOS draft selection verification remains open.
+- META-01 (offline summaries): Daily, Weekly, and Monthly requested the chosen sources and showed the matching recap and mentions. Server-fixture cadence, sources, and email subscription persisted in a fresh browser context. Opting out survived reload.
+- META-02 (offline profiles and settings): person cards showed self, posting, and read-only actions as appropriate. The member view withheld private account details. Recent activity returned to the linked topic. Settings persisted profile fields, location, dark appearance, and notification preferences. The hosted settings accessibility gap is recorded in SPA-improvements.md.
+- WEB-01 (offline Commons): category search survived Back from a detail page. A regular member saw the public item link without an Edit action. Opening a saved three-day summary URL read the cached Commons digest.
 - Batch builds: the updated Mac bundle passed signature verification, the iPhone and iPad simulators launched the final build, and the signed standard IPA installed over the paired iPhone prototype. Composer gestures and native attachment selection still need hardware evidence.
 
 ## Evidence still needed

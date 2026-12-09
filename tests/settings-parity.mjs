@@ -1,0 +1,229 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { chromium } from "playwright";
+import { expect } from "playwright/test";
+
+const origin = "https://decentespresso.com";
+const homePath = "/dcamp/";
+const settingsPath = "/dcamp/settings";
+const apiPath = "/support/dcamp/api.adp";
+const readAsset = (name) => readFileSync(new URL(`../baseline/spa/${name}`, import.meta.url));
+const html = readAsset("index.html").toString().replace(
+  "window.DCAMP_AUTHED = 0;",
+  "window.DCAMP_AUTHED = 1;",
+);
+const assets = new Map([
+  "trix.css", "all.min.css", "dcamp.css", "trix.js",
+  "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
+].map((name) => [name, readAsset(name)]));
+
+const check = expect.configure({ timeout: 5000 });
+const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+
+async function checkSettings(role, canPost, canSeeProblems) {
+  const context = await browser.newContext({ offline: true, serviceWorkers: "block" });
+  const writes = [];
+  const unexpectedWrites = [];
+  const pageErrors = [];
+  const member = { id: canPost ? 41 : 42, name: "Fixture Member", about: "Initial bio" };
+  const location = { located: 1, country_code: "US", city: "Denver", show_location: 1 };
+  const notifications = {
+    types: ["mention", "dm"], email: ["mention"], popup: ["dm"], newthread: "off",
+    can_problems: Number(canSeeProblems),
+  };
+  const uiPrefs = { dcamp_theme: "light" };
+
+  try {
+    // Keep account state in the fixture. Every request is fulfilled locally or blocked.
+    await context.routeWebSocket("**/*", (socket) => socket.close());
+    await context.route("**/*", async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const action = url.searchParams.get("action");
+      const isApi = url.origin === origin && url.pathname === apiPath;
+      if (request.method() !== "GET") {
+        if (!isApi || request.method() !== "POST" ||
+            !["settings_save", "location_save", "notif_prefs_save", "ui_prefs_save"].includes(action)) {
+          unexpectedWrites.push(`${request.method()} ${url.pathname} ${action ?? ""}`.trim());
+          return route.abort();
+        }
+        const body = Object.fromEntries(new URLSearchParams(request.postData()));
+        writes.push(body);
+        switch (action) {
+          case "settings_save":
+            Object.assign(member, { name: body.name, about: body.about });
+            if ("show_location" in body) location.show_location = Number(body.show_location);
+            break;
+          case "location_save":
+            Object.assign(location, { country_code: body.country, city: body.city });
+            break;
+          case "notif_prefs_save":
+            Object.assign(notifications, {
+              email: body.email.split(",").filter(Boolean),
+              popup: body.popup.split(",").filter(Boolean),
+              newthread: body.newthread,
+            });
+            break;
+          case "ui_prefs_save":
+            if (body.name === "dcamp_theme") uiPrefs.dcamp_theme = body.value;
+            break;
+        }
+        return route.fulfill({ json: { ok: true } });
+      }
+
+      if (isApi) {
+        const reads = {
+          bootstrap: {
+            me: member, projects: [], categories: [], lang: "en",
+            can_post: Number(canPost), is_admin: 0, ui_prefs: uiPrefs,
+            home: { info: { first: 1 } },
+          },
+          location_get: location,
+          notif_prefs_get: notifications,
+          summary_prefs_get: { email_enabled: 0 },
+          person_mutes: { people: [] },
+          notif_poll: { items: [] },
+        };
+        if (Object.hasOwn(reads, action)) {
+          return route.fulfill({ json: { ok: true, ...reads[action] } });
+        }
+        return route.abort();
+      }
+      if (url.origin === origin && request.isNavigationRequest() &&
+          [homePath, settingsPath].includes(url.pathname)) {
+        return route.fulfill({ body: html, contentType: "text/html" });
+      }
+      const file = url.pathname.split("/").at(-1);
+      if ([origin, "https://fast.decentespresso.com"].includes(url.origin) && assets.has(file) &&
+          ["script", "stylesheet"].includes(request.resourceType())) {
+        return route.fulfill({
+          body: assets.get(file),
+          contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
+        });
+      }
+      return route.abort();
+    });
+
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    const account = page.locator("#me-chip");
+    const name = page.locator("#set-name");
+    const about = page.locator("#set-about");
+    const city = page.getByPlaceholder("City", { exact: true });
+    const country = page.getByPlaceholder("Search country…");
+    const showLocation = page.getByRole("checkbox", { name: "Show my city & country on my profile card" });
+    const mentionEmail = page.locator('[data-kind="mention"][data-style="email"]');
+    const mentionPopup = page.locator('[data-kind="mention"][data-style="popup"]');
+    const dmPopup = page.locator('[data-kind="dm"][data-style="popup"]');
+    const newTopic = page.locator(".notif-nt");
+    const newProblems = page.locator(".notif-nt-prob");
+    const dark = page.getByRole("button", { name: "Dark", exact: true });
+
+    async function openSettings() {
+      await account.click();
+      await page.getByRole("button", { name: "My settings", exact: true }).click();
+      await check(page).toHaveURL(origin + settingsPath);
+      await check(page.getByRole("heading", { name: "My settings", exact: true })).toBeVisible();
+      await check(page.getByRole("link", { name: "dcamp identity", includeHidden: true })).toHaveCount(0);
+    }
+
+    async function expectSavedSettings() {
+      await check(name).toHaveValue("Updated Member");
+      await check(about).toHaveValue("Updated bio");
+      await check(city).toHaveValue("Toronto");
+      await check(country).toHaveValue("Canada");
+      await check(dark).toHaveClass(/\bactive\b/);
+      await check(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      await check(mentionEmail).not.toBeChecked();
+      await check(mentionPopup).toBeChecked();
+      await check(dmPopup).toBeChecked();
+      await check(newTopic).toBeChecked();
+      if (canPost) {
+        await check(showLocation).toBeVisible();
+        await check(showLocation).not.toBeChecked();
+      } else {
+        await check(page.locator("#set-loc-show")).toHaveCount(0);
+      }
+      if (canSeeProblems) {
+        await check(newProblems).toBeEnabled();
+        await check(newProblems).not.toBeChecked();
+      } else {
+        await check(newProblems).toHaveCount(0);
+      }
+    }
+
+    await page.goto(origin + homePath);
+    await check(account).toHaveAccessibleName("Your account: Fixture Member");
+    await openSettings();
+    await check(name).toHaveValue("Fixture Member");
+    await check(about).toHaveValue("Initial bio");
+    await check(city).toHaveValue("Denver");
+    await check(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await check(mentionEmail).toBeChecked();
+    await check(mentionPopup).not.toBeChecked();
+    await check(newTopic).not.toBeChecked();
+    if (canPost) {
+      await check(showLocation).toBeChecked();
+      await showLocation.uncheck();
+    } else {
+      await check(page.locator("#set-loc-show")).toHaveCount(0);
+    }
+    if (canSeeProblems) {
+      await check(newProblems).toBeDisabled();
+    } else {
+      await check(newProblems).toHaveCount(0);
+    }
+
+    await name.fill("  Updated Member  ");
+    await about.fill("  Updated bio  ");
+    await country.fill("Canada");
+    await page.locator(".country-it").filter({ hasText: /^CanadaCA$/ }).click();
+    await city.fill("  Toronto  ");
+    await mentionEmail.uncheck();
+    await mentionPopup.check();
+    await newTopic.check();
+    await dark.click();
+    await check(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await check.poll(() => writes.length).toBe(1);
+    assert.deepEqual(writes[0], { action: "ui_prefs_save", name: "dcamp_theme", value: "dark" });
+
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await check(page).toHaveURL(origin + homePath);
+    await check(account).toHaveAccessibleName("Your account: Updated Member");
+    await openSettings();
+    await expectSavedSettings();
+
+    // Removing the cookie makes bootstrap the sole source of the theme on reload.
+    await context.clearCookies({ name: "dcamp_theme" });
+    await page.reload();
+    await check(page.getByRole("heading", { name: "My settings", exact: true })).toBeVisible();
+    await expectSavedSettings();
+
+    const normalizedWrites = writes.slice(1).map(body => body.action === "notif_prefs_save"
+      ? { ...body, popup: body.popup.split(",").sort(), email: body.email.split(",").sort() }
+      : body).sort((a, b) => a.action.localeCompare(b.action));
+    assert.deepEqual(normalizedWrites, [
+      { action: "location_save", country: "CA", city: "Toronto" },
+      { action: "notif_prefs_save", email: [""], popup: ["dm", "mention"], newthread: canSeeProblems ? "noproblems" : "all" },
+      {
+        action: "settings_save", name: "Updated Member", avatar_img: "", about: "Updated bio",
+        ...(canPost ? { show_location: "0" } : {}),
+      },
+    ]);
+    assert.equal(location.show_location, canPost ? 0 : 1);
+  } finally {
+    await context.close();
+  }
+  assert.deepEqual(unexpectedWrites, [], `${role}: unexpected write attempts`);
+  assert.deepEqual(pageErrors, [], `${role}: browser errors`);
+  console.log(`META-02 settings passed for ${role}: profile fields, location, appearance, notifications, and reload.`);
+}
+
+try {
+  await checkSettings("posting member with Problems access", true, true);
+  await checkSettings("posting member without Problems access", true, false);
+  await checkSettings("read-only member without Problems access", false, false);
+} finally {
+  await browser.close();
+}
