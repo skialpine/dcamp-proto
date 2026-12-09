@@ -357,6 +357,15 @@ try {
     page.evaluate(pullToRefresh),
   ]);
   await page.locator(".home-summary .sum-go").waitFor();
+  await page.goto(origin + topicPath);
+  await page.locator("trix-editor").waitFor();
+  assert.equal((await page.locator("trix-editor").innerText()).trim(), "");
+  await Promise.all([
+    page.waitForEvent("load", { timeout: 5000 }),
+    page.evaluate(pullToRefresh),
+  ]);
+  assert.equal(new URL(page.url()).pathname, topicPath);
+  await page.locator("trix-editor").waitFor();
   await page.evaluate(() => localStorage.setItem("dcamp_sidebar", JSON.stringify({
     open: true,
     desc: { kind: "bookmarks", label: "Bookmarks" },

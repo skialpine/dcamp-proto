@@ -2,15 +2,26 @@
   if (location.origin !== "https://decentespresso.com" ||
       !/^\/dcamp(?:\/|$)/.test(location.pathname)) return;
   const app = document.getElementById("app");
-  if (!app || app.getAttribute("aria-busy") === "true") return;
-
-  // The hosted composer saves drafts on a timer and may be uploading a file.
-  // Leave editors, account forms, and dialogs intact.
-  if (app.querySelector("trix-editor, form, input, textarea, [contenteditable=true]") ||
-      document.querySelector("#modal-overlay:not(.hidden)")) return;
+  if (!app || app.getAttribute("aria-busy") === "true" ||
+      document.querySelector("#modal-overlay:not(.hidden), #lightbox:not(.hidden)")) return;
 
   const refresh = [...document.querySelectorAll("#dc-sidebar .dc-sb-refresh, .nfy-out .nfy-retry")]
     .find((button) => button.getClientRects().length);
-  if (refresh) refresh.click();
-  else setTimeout(() => location.reload(), 0);
+  if (refresh) {
+    refresh.click();
+    return;
+  }
+
+  // The hosted composer saves drafts on a timer and may be uploading a file.
+  // Leave focused editors, unsent content, and visible account fields intact.
+  const editing = [...app.querySelectorAll("trix-editor")].some((editor) =>
+    editor.contains(document.activeElement) ||
+    editor.textContent.trim() ||
+    editor.querySelector("figure, [data-trix-attachment]"),
+  );
+  const form = [...app.querySelectorAll("form, input:not([type=file]), textarea, [contenteditable=true]:not(trix-editor)")]
+    .some((field) => field.getClientRects().length);
+  if (editing || form) return;
+
+  setTimeout(() => location.reload(), 0);
 })();
