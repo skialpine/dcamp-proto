@@ -1,0 +1,71 @@
+name: Compiler cache diagnostic
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Compare cold and warm Rust builds
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup override set stable
+      - run: npm ci
+      - uses: mozilla-actions/sccache-action@v0.0.11
+      - name: Measure two builds of the same commit
+        shell: bash
+        env:
+          RUSTC_WRAPPER: sccache
+          SCCACHE_GHA_ENABLED: "true"
+          SCCACHE_GHA_VERSION: diagnostic-${{ github.run_id }}-${{ github.run_attempt }}
+          SCCACHE_LOG: debug
+        run: |
+          for pass in cold warm; do
+            export SCCACHE_ERROR_LOG="$RUNNER_TEMP/sccache-$pass.log"
+            sccache --start-server
+            start=$SECONDS
+            npm run build:linux
+            elapsed=$((SECONDS - start))
+            sccache --show-stats > "$RUNNER_TEMP/sccache-$pass.stats"
+            sccache --stop-server
+            {
+              printf '### %s build (%s seconds)\n\n' "$pass" "$elapsed"
+              printf '\x60\x60\x60text\n'
+              grep -E '^(Compile requests|Cache hits |Cache misses |Cache write errors|Non-cacheable calls)' "$RUNNER_TEMP/sccache-$pass.stats"
+              printf '\x60\x60\x60\n\n'
+              python3 - "$SCCACHE_ERROR_LOG" <<'PY'
+          import collections
+          import pathlib
+          import re
+          import sys
+
+          log = pathlib.Path(sys.argv[1])
+          counts = collections.Counter()
+          if log.exists():
+              for line in log.read_text(errors="replace").splitlines():
+                  codes = re.findall(
+                      r"(?i)\b(?:HTTP(?:/\d(?:\.\d)?)?\s+|status(?:[_ -]code)?[\s:=]+(?:Some\()?|response:\s*)([45]\d\d)\b",
+                      line,
+                  )
+                  counts.update(set(codes))
+          print("Cache log HTTP error mentions:", dict(sorted(counts.items())) or "none found")
+          PY
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$pass" = cold ]; then
+              cargo clean --locked --manifest-path src-tauri/Cargo.toml
+            fi
+          done
