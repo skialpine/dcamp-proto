@@ -1,0 +1,195 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { chromium } from "playwright";
+import { expect } from "playwright/test";
+
+const origin = "https://decentespresso.com";
+const searchPath = "/dcamp/search";
+const apiPath = "/support/dcamp/api.adp";
+const readAsset = (name) => readFileSync(new URL(`../baseline/spa/${name}`, import.meta.url));
+const html = readAsset("index.html").toString().replace(
+  "window.DCAMP_AUTHED = 0;",
+  "window.DCAMP_AUTHED = 1;",
+);
+const assets = new Map(
+  ["trix.css", "all.min.css", "dcamp.css", "trix.js", "emoji.js",
+    "countries.js", "dcamp.js", "agent_tools.js"].map((name) => [name, readAsset(name)]),
+);
+
+const author = { id: 1, name: "Fixture Member" };
+const otherAuthor = { id: 2, name: "Other Member" };
+const general = { id: 8, slug: "general-forum", name: "General Forum", kind: "core" };
+const problems = { id: 9, slug: "problems", name: "Problems", kind: "core" };
+const projects = [general, problems];
+const query = "pressure valve";
+const now = Math.floor(Date.now() / 1000);
+const year = 365 * 24 * 60 * 60;
+const topic = {
+  id: 10, project_id: general.id, slug: "pressure-valve", subject: "Pressure valve maintenance",
+  author, body: "<p>Maintenance topic body</p>", created_at: now - 1000, lang: "en",
+};
+const target = {
+  id: 12, author: otherAuthor, body: "<p>Target pressure valve reply</p>",
+  created_at: now - 500, lang: "en",
+};
+const sibling = { ...target, id: 11, body: "<p>Adjacent reply</p>" };
+const topicLink = `#/message/${topic.id}`;
+const topicPath = `/dcamp/${general.slug}/${topic.slug}`;
+const hits = [
+  {
+    id: topic.id, slug: topic.slug, type: "message", title: topic.subject, snippet: "Maintenance topic body",
+    author, forum_id: general.id, forum: general.name, created_at: topic.created_at, score: 30,
+    link: topicLink,
+  },
+  {
+    type: "comment", title: "Pressure valve reply", snippet: "Target pressure valve reply",
+    author: otherAuthor, forum_id: general.id, forum: general.name, created_at: target.created_at, score: 20,
+    link: `${topicLink}?c=${target.id}`,
+  },
+  {
+    type: "message", title: "Older pressure valve topic", snippet: "Archived valve discussion",
+    author, forum_id: problems.id, forum: problems.name, created_at: now - 1.5 * year, score: 10,
+    link: "#/message/20",
+  },
+];
+const titles = hits.map((hit) => hit.title);
+const allTypes = "messages,comments,chat,pings,blog,docs";
+const searchRequests = [];
+const messageRequests = [];
+
+const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+try {
+  const page = await browser.newPage({ serviceWorkers: "block" });
+  page.setDefaultTimeout(5000);
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+
+  // Fulfill from the pinned snapshot or fixture data. Abort every other browser request.
+  await page.routeWebSocket("**/*", (socket) => socket.close());
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() !== "GET") return route.abort();
+    if (url.origin === origin && url.pathname === apiPath) {
+      const { action, ...params } = Object.fromEntries(url.searchParams);
+      let data;
+      switch (action) {
+        case "bootstrap":
+          data = { me: author, projects, categories: [], lang: "en", bc_linked: 1 };
+          break;
+        case "search": {
+          searchRequests.push(params);
+          const types = (params.types || "").split(",");
+          const years = Number(params.years);
+          data = {
+            results: params.q === query ? hits.filter((hit) =>
+              types.includes(hit.type === "message" ? "messages" : "comments") &&
+              (years === 0 || hit.created_at >= now - years * year)
+            ) : [],
+            forums: projects,
+            people: [author, otherAuthor],
+          };
+          break;
+        }
+        case "message":
+          messageRequests.push(params);
+          if (params.id !== String(topic.id)) return route.abort();
+          data = { message: topic, comments: [sibling, target], project_name: general.name };
+          break;
+        case "categories":
+          data = { categories: [] };
+          break;
+        case "activity_unread":
+        case "dm_unread":
+        case "chat_unread":
+          data = { unread: 0 };
+          break;
+        default:
+          return route.abort();
+      }
+      return route.fulfill({ json: { ok: true, ...data } });
+    }
+    if (url.origin === origin && url.pathname === searchPath && request.isNavigationRequest()) {
+      return route.fulfill({ body: html, contentType: "text/html" });
+    }
+    const file = url.pathname.split("/").at(-1);
+    if ([origin, "https://fast.decentespresso.com"].includes(url.origin) && assets.has(file)) {
+      return route.fulfill({
+        body: assets.get(file),
+        contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
+      });
+    }
+    return route.abort();
+  });
+
+  await page.goto(origin + searchPath);
+  const input = page.locator(".search-input");
+  const results = page.locator(".search-hit .hit-title");
+  const types = page.locator(".facet-types");
+  const age = page.getByRole("slider");
+  const facet = (name) => page.locator(".facet-block")
+    .filter({ has: page.getByText(name, { exact: true }) });
+
+  await expect(page.locator(".since-lbl")).toHaveText("1 year");
+  await input.fill(`  ${query}  `);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(results).toHaveText(titles.slice(0, 2));
+  await expect(page).toHaveURL(`${origin}${searchPath}/${encodeURIComponent(query)}`);
+
+  await types.getByRole("checkbox", { name: "Comments", exact: true }).uncheck();
+  await expect(results).toHaveText([titles[0]]);
+  await expect(types.getByRole("checkbox", { name: "All", exact: true })).not.toBeChecked();
+  await types.getByRole("checkbox", { name: "All", exact: true }).check();
+  await expect(results).toHaveText(titles.slice(0, 2));
+
+  await age.press("ArrowRight");
+  await expect(page.locator(".since-lbl")).toHaveText("2 years");
+  await expect(results).toHaveText(titles);
+  await age.press("End");
+  await expect(page.locator(".since-lbl")).toHaveText("All time");
+  await expect(results).toHaveText(titles);
+
+  await facet("Forums").getByRole("checkbox", { name: problems.name }).uncheck();
+  await expect(results).toHaveText(titles.slice(0, 2));
+  await facet("People").getByRole("checkbox", { name: author.name }).uncheck();
+  await expect(results).toHaveText([titles[1]]);
+  await facet("People").getByRole("checkbox", { name: "All", exact: true }).check();
+  await expect(results).toHaveText(titles.slice(0, 2));
+  await page.getByRole("radio", { name: "Newest" }).check();
+  await expect(results).toHaveText([titles[1], titles[0]]);
+
+  const filters = [
+    { q: query, types: allTypes, years: "1" },
+    { q: query, types: "messages,chat,pings,blog,docs", years: "1" },
+    { q: query, types: allTypes, years: "1" },
+    { q: query, types: allTypes, years: "2" },
+    { q: query, types: allTypes, years: "0" },
+  ];
+  assert.deepEqual(searchRequests, filters);
+
+  await page.locator(".search-hit").filter({ hasText: titles[0] }).click();
+  await expect(page).toHaveURL(origin + topicPath);
+  await expect(page.locator(".msg-detail")).toContainText("Maintenance topic body");
+
+  await page.goBack();
+  await expect(results).toHaveText(titles.slice(0, 2));
+  assert.deepEqual(searchRequests, [...filters, filters[0]]);
+  await page.locator(".search-hit").filter({ hasText: titles[1] }).click();
+  await expect(page).toHaveURL(`${origin}${topicPath}/${target.id}`);
+  const anchoredReply = page.locator(`#c-${target.id}`);
+  await expect(anchoredReply).toContainText("Target pressure valve reply");
+  await expect(anchoredReply).toHaveClass(/\bflash\b/);
+  await expect(anchoredReply).toBeInViewport();
+  await expect(page.locator(`#c-${sibling.id}`)).not.toHaveClass(/\bflash\b/);
+  assert.deepEqual(messageRequests, [
+    { id: String(topic.id) },
+    { id: String(topic.id), c: String(target.id) },
+  ]);
+  assert.deepEqual(pageErrors, []);
+
+  console.log("Pinned SPA search passed: type and age requests, forum and people facets, and newest sort.");
+  console.log(`Opened ${topicPath} and ${topicPath}/${target.id}; reply #c-${target.id} was highlighted in the viewport.`);
+  console.log("Every browser request was fulfilled locally or blocked.");
+} finally {
+  await browser.close();
+}

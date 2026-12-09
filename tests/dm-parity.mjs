@@ -1,0 +1,180 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { chromium } from "playwright";
+
+const origin = "https://decentespresso.com";
+const dmPath = "/dcamp/dm";
+const apiPath = "/support/dcamp/api.adp";
+const source = (file) => readFileSync(new URL(`../baseline/spa/${file}`, import.meta.url));
+const html = source("index.html").toString("utf8").replace(
+  "window.DCAMP_AUTHED = 0;",
+  "window.DCAMP_AUTHED = 1;",
+);
+const assets = new Set([
+  "trix.css", "all.min.css", "dcamp.css", "trix.js",
+  "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
+]);
+const me = { id: 1, name: "Fixture Member" };
+const people = [
+  { id: 2, name: "Fixture Ada" },
+  { id: 3, name: "Fixture Lin" },
+];
+const conversations = people.map((person, index) => ({
+  id: 21 + index,
+  members: [person],
+  last: `Fixture message from ${person.name}`,
+  unread: 0,
+}));
+const threads = new Map(conversations.map((conversation, index) => {
+  const message = {
+    id: 101 + index,
+    sender: people[index],
+    body: conversation.last,
+    lang: "en",
+    created_at: Math.floor(Date.now() / 1000),
+  };
+  return [String(conversation.id), {
+    members: conversation.members,
+    messages: [message],
+    max_id: message.id,
+  }];
+}));
+
+const browser = await chromium.launch({
+  executablePath: process.env.DCAMP_TEST_CHROMIUM,
+});
+
+try {
+  const requestedThreads = new Set();
+  const unexpectedWrites = [];
+  const pageErrors = [];
+  for (const width of [1280, 390]) {
+    const context = await browser.newContext({
+      viewport: { width, height: 844 },
+      serviceWorkers: "block",
+    });
+    try {
+      // Serve the pinned SPA and fixture API entirely through interception.
+      await context.routeWebSocket("**/*", (socket) => socket.close());
+      await context.route("**/*", async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const action = url.searchParams.get("action");
+
+        if (request.method() !== "GET") {
+          const body = new URLSearchParams(request.postData());
+          if (url.origin === origin && url.pathname === apiPath &&
+              request.method() === "POST" && action === "ui_prefs_save" &&
+              body.get("name") === "dcamp_last_dm" && threads.has(body.get("value"))) {
+            return route.fulfill({ json: { ok: true } });
+          }
+          unexpectedWrites.push(`${request.method()} ${action || url.pathname}`);
+          return route.abort();
+        }
+
+        if (url.origin === origin && url.pathname === apiPath) {
+          const id = url.searchParams.get("id");
+          let data;
+          switch (action) {
+            case "bootstrap":
+              data = { me, projects: [], categories: [], can_post: 1, lang: "en" };
+              break;
+            case "dm_conversations":
+              data = { conversations };
+              break;
+            case "dm_thread":
+              data = threads.get(id);
+              if (data) requestedThreads.add(`${width}:${id}`);
+              break;
+            case "dm_poll":
+              if (threads.has(id)) data = { last_id: threads.get(id).max_id };
+              break;
+            case "dm_unread":
+              data = { unread: 0 };
+              break;
+            case "notif_poll":
+              data = { items: [] };
+              break;
+          }
+          return data ? route.fulfill({ json: { ok: true, ...data } }) : route.abort();
+        }
+
+        const file = url.pathname.split("/").at(-1);
+        if (url.origin === origin && request.isNavigationRequest() &&
+            (url.pathname === dmPath || /^\/dcamp\/dm\/\d+\/\d+$/.test(url.pathname))) {
+          return route.fulfill({ body: html, contentType: "text/html" });
+        }
+        if (assets.has(file) && ["script", "stylesheet"].includes(request.resourceType()) &&
+            [origin, "https://fast.decentespresso.com"].includes(url.origin)) {
+          return route.fulfill({
+            body: source(file),
+            contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
+          });
+        }
+        return route.abort();
+      });
+
+      const page = await context.newPage();
+      page.setDefaultTimeout(5000);
+      page.on("pageerror", (error) => pageErrors.push(error.message));
+      await page.goto(origin + dmPath);
+      await page.getByRole("heading", { name: "Direct Messages" }).waitFor();
+
+      const list = page.locator(".ping-list");
+      const picker = page.getByRole("combobox", { name: "Conversations" });
+      const thread = page.locator(".ping-thread");
+      const [first, second] = conversations;
+      const message = (conversation) => thread.locator(".dm-body").getByText(
+        conversation.last, { exact: true },
+      );
+
+      if (width === 1280) {
+        const firstLink = list.getByRole("link", { name: /Fixture Ada/ });
+        const secondLink = list.getByRole("link", { name: /Fixture Lin/ });
+        for (const [link, conversation] of [[firstLink, first], [secondLink, second]]) {
+          await link.click();
+          await message(conversation).waitFor();
+          await firstLink.waitFor();
+          await secondLink.waitFor();
+          const listBounds = await list.boundingBox();
+          const threadBounds = await thread.boundingBox();
+          assert.ok(listBounds && threadBounds && listBounds.x + listBounds.width <= threadBounds.x,
+            "The conversation list must remain beside the open thread");
+          assert.equal(await picker.isVisible(), false);
+        }
+        console.log("Wide (1280×844): both conversations stayed visible beside each selected thread.");
+      } else {
+        await picker.waitFor();
+        assert.equal(await list.isVisible(), false);
+        await picker.selectOption(String(first.id));
+        await message(first).waitFor();
+
+        const draft = "Fixture draft kept unsent";
+        const editor = thread.locator("trix-editor");
+        await editor.fill(draft);
+        await page.waitForFunction(({ id, draft }) => {
+          const stored = JSON.parse(localStorage.getItem(`dcamp_draft_dm_${id}`));
+          return stored?.body.includes(draft);
+        }, { id: first.id, draft });
+
+        await picker.selectOption(String(second.id));
+        await message(second).waitFor();
+        assert.equal((await editor.innerText()).trim(), "");
+        await picker.selectOption(String(first.id));
+        await message(first).waitFor();
+        assert.equal((await editor.innerText()).trim(), draft);
+        assert.equal(await thread.locator(".dm-body").getByText(draft, { exact: true }).count(), 0);
+        console.log("Compact (390×844): the picker opened both threads and restored the unsent draft only in its original conversation.");
+      }
+    } finally {
+      await context.close();
+    }
+  }
+
+  assert.deepEqual([...requestedThreads].sort(), ["1280:21", "1280:22", "390:21", "390:22"]);
+  assert.deepEqual(unexpectedWrites, []);
+  assert.deepEqual(pageErrors, []);
+  console.log("All traffic intercepted. Both threads fetched at each width, with zero send attempts or page errors.");
+} finally {
+  await browser.close();
+}

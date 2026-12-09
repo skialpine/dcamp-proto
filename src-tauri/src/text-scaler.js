@@ -79,7 +79,10 @@ function createTextScaler(readScale) {
     root.removeAttribute(measuring);
   }
 
-  return function schedule() {
+  function schedule() {
     if (frame === undefined) frame = requestAnimationFrame(apply);
-  };
+  }
+
+  window.addEventListener("resize", schedule);
+  return schedule;
 }
