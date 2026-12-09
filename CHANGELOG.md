@@ -11,6 +11,7 @@
 - Show when the native app loses its connection and clear the notice on reconnect.
 - Show a bundled retry screen when the native app starts offline and open dcamp when it reconnects.
 - Add iOS system and manual text sizing, plus desktop View menu commands for increasing, decreasing, and resetting text size.
+- Add deployment-gated notification client support for Apple and Android. Ordinary prototype builds keep it disabled.
 
 ### Bug fixes
 

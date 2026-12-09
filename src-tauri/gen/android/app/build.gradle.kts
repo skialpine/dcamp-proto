@@ -7,6 +7,11 @@ plugins {
     id("rust")
 }
 
+val fcmEnabled = providers.gradleProperty("dcampFcm").orNull == "true"
+if (fcmEnabled) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val tauriProperties = Properties().apply {
     val propFile = file("tauri.properties")
     if (propFile.exists()) {
@@ -15,6 +20,14 @@ val tauriProperties = Properties().apply {
 }
 
 android {
+    sourceSets {
+        getByName("main").java.srcDir(if (fcmEnabled) "src/fcm/java" else "src/noFcm/java")
+        if (fcmEnabled) {
+            getByName("main").res.srcDir("src/fcm/res")
+            getByName("debug").manifest.srcFile("src/fcm/AndroidManifest.xml")
+            getByName("release").manifest.srcFile("src/fcm/AndroidManifest.xml")
+        }
+    }
     compileSdk = 37
     namespace = "com.decentespresso.dcamp.prototype"
     defaultConfig {
@@ -70,6 +83,9 @@ rust {
 }
 
 dependencies {
+    if (fcmEnabled) {
+        implementation("com.google.firebase:firebase-messaging:25.0.2")
+    }
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.10.1")

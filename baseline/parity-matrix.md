@@ -100,6 +100,7 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - READ-06 (offline refresh): pulling to refresh while inline New is open fetches the unread feed again through the SPA while keeping New expanded and Home in place.
 - READ-04 (offline): the Problems board applied involvement and country filters together with status. Active, suspended, and cleared selections survived reload. Named presets could be saved, applied, and deleted from fresh browser contexts using the same fixture account.
 - READ-05 (offline): a read-only member saved and removed topic and reply bookmarks independently. The thread controls and Bookmarks list reflected the stored state after reload, and the remaining topic bookmark opened the correct thread. Real cross-client persistence remains open.
+- NATIVE-03 (implementation only): added opt-in APNs clients for iOS and macOS and an opt-in Android FCM client. Ordinary builds keep push disabled. Feature builds passed local compiler checks, including an unsigned iOS archive. Live registration, delivery, cold taps, and backend account cleanup are deployment checks. Windows and Linux provider adapters are pending that decision. See [deployment requirements](../REMOTE-NOTIFICATIONS.md).
 
 ## Evidence still needed
 

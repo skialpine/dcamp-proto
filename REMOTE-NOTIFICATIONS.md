@@ -1,0 +1,21 @@
+# Remote notifications
+
+The prototype keeps remote notifications disabled in ordinary builds. After a decision to deploy, use the `remote-notifications` Cargo feature for a separately signed deployment build. In that build, a signed-in member can enable device notifications under **My settings**. Live registration and delivery require backend and provider configuration.
+
+| Platform | Client implementation | Deployment dependency |
+| --- | --- | --- |
+| iPhone and iPad | APNs permission, device token, and notification tap handoff | APNs-enabled profile and entitlement for the prototype bundle ID. See [Apple build notes](src-tauri/gen/apple/APNs.md). |
+| macOS | APNs permission, device token, and notification tap handoff | Signed app with `com.apple.developer.aps-environment` and an APNs-enabled identity. Run the app as a bundle. |
+| Android | FCM permission, device token, and data-only message and tap handling | Set `dcampFcm=true` and use a matching Firebase app configuration. See [Android build notes](src-tauri/gen/android/FCM-BRIDGE.md). |
+| Windows | Provider adapter pending | Confirm Windows Push Notification Services and package identity requirements with the deployment owner. |
+| Linux | Provider adapter pending | Confirm a delivery transport and how a closed app is activated on supported distributions. UnifiedPush is one candidate. |
+
+## Backend contract
+
+- Confirm that `push_register` accepts the prototype Apple topic and Android tokens, and that the sender selects the correct provider and environment. The prior backend documentation describes one APNs topic for the original bundle.
+- Treat the existing hosted dcamp session as the authority for `push_register` and `push_unregister`. Include top-level string fields `person_id` and `route` in an Apple payload and in the data fields of an Android data-only message. The app opens an allowed dcamp route only when the notification account matches the signed-in account.
+- Use generic operating-system notification text. The client tries to unregister before logout and allows logout to proceed during network failure. Deployment needs server-side cleanup on logout or session expiry so stale registrations stop receiving alerts even when the client cannot unregister. An old tap cannot override the current account.
+
+## Deployment acceptance
+
+After the decision to deploy, verify a real dcamp notification on each enabled platform from foreground, background, and cold launch. Cover permission denial, token refresh, sign-out while offline, account switching, and a tap on a notification from a previous account. Confirm cleanup and routing on a controlled backend before enabling delivery for production accounts.

@@ -5,8 +5,15 @@ use tauri_plugin_opener::OpenerExt;
 
 #[cfg(desktop)]
 mod desktop_text_size;
+#[cfg(all(feature = "remote-notifications", target_os = "macos"))]
+mod macos_push;
 #[cfg(target_os = "ios")]
 mod pull_to_refresh;
+#[cfg(all(
+    feature = "remote-notifications",
+    any(target_os = "ios", target_os = "macos", target_os = "android")
+))]
+mod push;
 #[cfg(any(target_os = "ios", target_os = "macos"))]
 mod share;
 #[cfg(target_os = "ios")]
@@ -31,6 +38,11 @@ fn is_startup_page(url: &Url) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(all(feature = "remote-notifications", target_os = "ios"))]
+    push::prepare();
+    #[cfg(all(feature = "remote-notifications", target_os = "macos"))]
+    macos_push::prepare();
+
     let script = concat!(
         include_str!("popup-links.js"),
         "\n",
@@ -81,6 +93,11 @@ pub fn run() {
     let builder = builder.plugin(share::plugin());
     #[cfg(target_os = "ios")]
     let builder = builder.plugin(text_size::plugin());
+    #[cfg(all(
+        feature = "remote-notifications",
+        any(target_os = "ios", target_os = "macos", target_os = "android")
+    ))]
+    let builder = builder.plugin(push::plugin());
     #[cfg(any(target_os = "ios", target_os = "macos"))]
     let builder = builder.setup(|app| {
         if let Some(window) = app.get_webview_window("main") {

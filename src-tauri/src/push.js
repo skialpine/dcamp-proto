@@ -1,0 +1,167 @@
+(() => {
+  if (location.origin !== "https://decentespresso.com" ||
+      !/^\/dcamp(?:\/|$)/.test(location.pathname)) return;
+
+  const api = new URL("/support/dcamp/api.adp", location.origin);
+  const preferenceKey = "dcamp_prototype_push_member";
+  const bindingKey = "dcamp_prototype_push_binding";
+  const request = window.fetch.bind(window);
+  const invoke = (command) => window.__TAURI_INTERNALS__.invoke("plugin:dcamp-push|" + command);
+  function member() {
+    const id = window.DCAMP_AUTHED && window.dcampApp?.state()?.me?.id;
+    return id ? String(id) : "";
+  }
+  const binding = () => JSON.parse(localStorage.getItem(bindingKey) || "null");
+  const enabledFor = (id) => !!id && localStorage.getItem(preferenceKey) === id;
+  let running;
+  let started = false;
+  let loggingOut = false;
+  let retryAfter = 0;
+
+  async function post(action, params) {
+    const endpoint = new URL(api);
+    endpoint.searchParams.set("action", action);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    try {
+      const response = await request(endpoint, {
+        method: "POST",
+        credentials: "same-origin",
+        body: new URLSearchParams(params),
+        signal: controller.signal,
+      });
+      if (!response.ok || (await response.json())?.ok === false) {
+        throw new Error("dcamp could not update notification registration");
+      }
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  async function removeBinding(id) {
+    const saved = binding();
+    if (!saved || saved.member !== id) return;
+    await post("push_unregister", { token: saved.token });
+    localStorage.removeItem(bindingKey);
+  }
+
+  function openRoute(envelope, id) {
+    if (!envelope) return;
+    const notification = JSON.parse(envelope);
+    if (notification?.person_id !== id || typeof notification.route !== "string") return;
+    const route = notification.route;
+    const token = route.replace(/^#/, "");
+    // Only the SPA's internal notification destinations are accepted.
+    if (/^\/(?:message\/\d+(?:\?c=\d+)?|(?:pings|dm)\/\d+(?:\?m=\d+)?|chat(?:\?m=\d+)?|room\/\d+|activity|reactions)$/.test(token)) {
+      window.dcampApp.go(token);
+    }
+  }
+
+  async function sync(id) {
+    const saved = binding();
+    const route = await invoke("take_route");
+    if (saved?.member === id && saved.confirmed && enabledFor(id) && member() === id && !loggingOut) {
+      openRoute(route, id);
+    }
+    // A failed unregister leaves the previous binding in place. Do not reuse
+    // that installation's token for another account without cleaning it up.
+    if (!enabledFor(id) || loggingOut || (saved && saved.member !== id)) return;
+    if (!started) {
+      await invoke("start");
+      started = true;
+    }
+    const token = await invoke("token");
+    if (!token || (saved?.token === token && saved.confirmed) || Date.now() < retryAfter ||
+        loggingOut || member() !== id || !enabledFor(id)) return;
+    if (saved && saved.token !== token) await removeBinding(id);
+    if (loggingOut || member() !== id || !enabledFor(id)) return;
+    // Persist the attempted binding before making the request. A lost response
+    // may still mean the server accepted it, so logout must unregister it.
+    localStorage.setItem(bindingKey, JSON.stringify({ member: id, token }));
+    retryAfter = Date.now() + 30000;
+    await post("push_register", { platform: dcampPushPlatform, token });
+    localStorage.setItem(bindingKey, JSON.stringify({ member: id, token, confirmed: true }));
+  }
+
+  function poll() {
+    const id = member();
+    if (!id || loggingOut || running || document.hidden || (!enabledFor(id) && !binding())) return;
+    running = sync(id).catch(() => {}).finally(() => { running = undefined; });
+  }
+
+  window.fetch = async (input, options) => {
+    const url = new URL(input instanceof Request ? input.url : input, location.href);
+    const method = options?.method ?? (input instanceof Request ? input.method : "GET");
+    if (url.origin === api.origin && url.pathname === api.pathname &&
+        url.searchParams.get("action") === "auth_logout" && method.toUpperCase() === "POST") {
+      const id = member();
+      loggingOut = true;
+      await running;
+      try {
+        localStorage.removeItem(preferenceKey);
+        await removeBinding(id);
+      } catch {
+        // Sign-out must remain available when push or the network is down.
+      }
+    }
+    return request(input, options);
+  };
+
+  function mountSetting() {
+    const settings = document.querySelector("#app .set-page");
+    const id = member();
+    if (!settings || !id || settings.querySelector("#dcamp-push-setting")) return;
+    const field = document.createElement("div");
+    const button = document.createElement("button");
+    const status = document.createElement("p");
+    field.id = "dcamp-push-setting";
+    field.className = "field";
+    button.type = "button";
+    button.className = "btn";
+    status.setAttribute("role", "status");
+    const t = (label) => window.dcampApp?.t(label) ?? label;
+    function paint() {
+      button.textContent = t(enabledFor(id) || binding()?.member === id
+        ? "Turn off device notifications"
+        : "Enable device notifications");
+    }
+    button.addEventListener("click", async () => {
+      if (member() !== id || loggingOut) return;
+      button.disabled = true;
+      try {
+        if (enabledFor(id) || binding()?.member === id) {
+          localStorage.removeItem(preferenceKey);
+          await running;
+          await removeBinding(id);
+        } else {
+          const saved = binding();
+          if (saved && saved.member !== id) {
+            status.textContent = t("Sign in to the previous account to turn off its device notifications first.");
+            return;
+          }
+          started = false;
+          retryAfter = 0;
+          localStorage.setItem(preferenceKey, id);
+          poll();
+        }
+        status.textContent = "";
+      } catch {
+        status.textContent = t("Couldn’t update device notifications. Try again.");
+      } finally {
+        paint();
+        button.disabled = false;
+      }
+    });
+    paint();
+    field.append(button, status);
+    settings.prepend(field);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    new MutationObserver(mountSetting).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("visibilitychange", poll);
+    window.setInterval(poll, 2000);
+    mountSetting();
+    poll();
+  }, { once: true });
+})();

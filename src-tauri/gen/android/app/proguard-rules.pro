@@ -19,3 +19,9 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+-keep class com.decentespresso.dcamp.prototype.MainActivity {
+    public boolean startPush();
+    private static native void nativeOnFcmRoute(java.lang.String);
+    private static native void nativeOnFcmToken(java.lang.String, java.lang.String);
+}

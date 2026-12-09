@@ -1,0 +1,4 @@
+<resources>
+    <string name="fcm_channel_name">dcamp activity</string>
+    <string name="fcm_notification_text">You have new activity in dcamp.</string>
+</resources>

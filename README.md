@@ -66,6 +66,8 @@ The installed iOS app follows the effective system preferred text size by defaul
 
 Run `npx playwright install chromium` once, then `npm run test:spa`. The command runs the intercepted fixtures in parallel and reports each file separately. The fixtures exercise the pinned SPA and the shell’s shared controls, including navigation, search, unread feeds, posting permissions, drafts, and upload recovery. Every browser request is fulfilled locally or blocked.
 
+Remote notifications are disabled in normal builds. See the [deployment requirements](REMOTE-NOTIFICATIONS.md) for opt-in Apple and Android builds and provider verification.
+
 On macOS, use **View → Bigger Font Size, Smaller Font Size, or Default Font Size**. The selected size is stored on that Mac.
 
 ## GitHub release builds

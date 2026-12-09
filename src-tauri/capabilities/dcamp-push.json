@@ -1,0 +1,9 @@
+{
+  "identifier": "dcamp-push",
+  "description": "Access opt-in native push from the hosted dcamp app.",
+  "webviews": ["main"],
+  "local": false,
+  "remote": { "urls": ["https://decentespresso.com"] },
+  "platforms": ["iOS", "macOS", "android"],
+  "permissions": ["dcamp-push:allow-start", "dcamp-push:allow-token", "dcamp-push:allow-take-route"]
+}
