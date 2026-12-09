@@ -34,6 +34,11 @@ const msg = {
   created_at: now,
   lang: "en",
 };
+const replyID = 11;
+const topicPath = "/dcamp/general-forum/fixture-topic";
+const replyPath = `${topicPath}/${replyID}`;
+const topicToken = `#/message/${msg.id}`;
+const replyToken = `${topicToken}?c=${replyID}`;
 let comments = [],
   postBody,
   uploadBody,
@@ -152,6 +157,28 @@ try {
             bookmarks: { m: 0, c: [] },
           };
           break;
+        case "bookmarks_list": {
+          const topicBookmark = {
+            message_id: msg.id,
+            comment_id: 0,
+            project_id: forum.id,
+            project_name: forum.name,
+            slug: msg.slug,
+            subject: msg.subject,
+            author,
+            route: topicToken,
+          };
+          data.items = [
+            {
+              ...topicBookmark,
+              comment_id: replyID,
+              snippet: "Fixture reply",
+              route: replyToken,
+            },
+            topicBookmark,
+          ];
+          break;
+        }
         case "upload":
           uploadBody = body;
           data = {
@@ -164,9 +191,9 @@ try {
         case "comment_create":
           postBody = new URLSearchParams(body).get("body");
           comments = [
-            { id: 11, author, body: postBody, created_at: now, lang: "en" },
+            { id: replyID, author, body: postBody, created_at: now, lang: "en" },
           ];
-          data.id = 11;
+          data.id = replyID;
           break;
         default:
           data = {
@@ -243,7 +270,7 @@ try {
   await page.locator(".msg-detail .am-btn").click();
   await page.getByRole("button", { name: "Share link", exact: true }).click();
   assert.equal(await page.evaluate(() => window.fixtureSharedURL),
-    `${origin}/dcamp/general-forum/fixture-topic`);
+    origin + topicPath);
   await page.locator("trix-editor").fill("Fixture reply");
   await page.context().setOffline(true);
   await page.locator("#dcamp-prototype-offline").waitFor({ state: "visible" });
@@ -270,15 +297,19 @@ try {
     .filter({ visible: true })
     .first()
     .click();
-  await page.locator("#c-11 img").waitFor({ timeout: 10000 });
+  const postedReply = page.locator(`#c-${replyID}`);
+  const postedImage = postedReply.locator("img");
+  await postedImage.waitFor({ timeout: 10000 });
   assert.ok(uploadBody.includes('filename="fixture-photo.png"'));
   assert.ok(postBody.includes("Fixture reply"));
   assert.ok(postBody.includes("fixture-photo.png"));
-  const postedImage = page.locator("#c-11 img");
   const photoURL =
     (await postedImage.getAttribute("data-full")) ||
     (await postedImage.getAttribute("src"));
   assert.match(photoURL, /fixture-photo.png/);
+  await postedReply.locator(".am-btn").click();
+  await postedReply.getByRole("button", { name: "Share link", exact: true }).click();
+  assert.equal(await page.evaluate(() => window.fixtureSharedURL), origin + replyPath);
   projectsDelay = true;
   await page.getByRole("button", { name: "Go back" }).click();
   await page.waitForFunction(
@@ -320,6 +351,17 @@ try {
   })));
   await page.goto(origin + "/dcamp/bookmarks");
   await page.getByRole("heading", { name: "Bookmarks", exact: true }).waitFor();
+  const bookmarkList = page.locator(".bm-page");
+  const topicBookmark = bookmarkList.getByRole("link").filter({
+    has: page.getByText(msg.subject, { exact: true }),
+  });
+  const replyBookmark = bookmarkList.getByRole("link").filter({
+    has: page.getByText(`Comment on: ${msg.subject}`, { exact: true }),
+  });
+  await replyBookmark.waitFor();
+  assert.match(await replyBookmark.innerText(), /Fixture reply/);
+  assert.equal(await topicBookmark.getAttribute("href"), topicToken);
+  assert.equal(await replyBookmark.getAttribute("href"), replyToken);
   await page.locator("#dc-sidebar").waitFor({ state: "attached" });
   assert.equal(await page.locator("#dc-sidebar").isVisible(), false);
   assert.equal(await page.getByRole("button", { name: "Show in sidebar" }).count(), 0);
@@ -337,6 +379,23 @@ try {
   await page.setViewportSize({ width: 900, height: 844 });
   await page.reload();
   await page.locator(".nfy-docked .nfy-list").waitFor();
+  await page.evaluate(() => {
+    for (let step = 0; step < 6; step++) {
+      window.dispatchEvent(new CustomEvent("dcamp-desktop-text-size", { detail: "bigger" }));
+    }
+  });
+  await page.waitForFunction(() => {
+    const badge = document.querySelector(".nfy-docked .nfy-count");
+    const topbar = document.getElementById("topbar");
+    const heading = document.querySelector(".nfy-docked .act-title");
+    const badgeSize = parseFloat(getComputedStyle(badge).fontSize);
+    return badgeSize === 24 && badge.clientHeight >= badgeSize &&
+      getComputedStyle(heading).display === "block" &&
+      getComputedStyle(document.getElementById("dc-sidebar")).top === topbar.offsetHeight + "px";
+  });
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent("dcamp-desktop-text-size", { detail: "default" }));
+  });
   const refreshRequest = page.waitForRequest(
     (request) => new URL(request.url()).searchParams.get("action") === "new_for_you",
   );
@@ -378,7 +437,7 @@ try {
   await startup.evaluate(() => { window.fixtureOnline = true; });
   await startup.getByRole("heading", { name: "Connected" }).waitFor();
   console.log(
-    "Offline pinned SPA passed: New → topic → Trix photo reply → Back to New. All API requests intercepted.",
+    "Offline pinned SPA passed, including topic and reply sharing and the bookmarks list. All API requests intercepted.",
   );
 } finally {
   await browser.close();

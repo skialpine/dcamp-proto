@@ -19,3 +19,7 @@ Test both steps with 1Password Universal Autofill in the macOS shell and with br
 The label and autocomplete changes are implemented in the prototype shell and the local SPA build. Both steps passed the pinned-SPA fixture check. Actual 1Password filling and production deployment remain open.
 
 The corrected fields still did not autofill in the Mac prototype. The Mac-specific 1Password investigation is tracked in the OpenSpec post-evaluation follow-ups.
+
+## Let the sidebar and counters follow text size
+
+At the largest iPad accessibility text size, unread counts can outgrow their fixed-height badges, and the taller header can overlap the top of a docked panel. Let badges grow with their text and update the sidebar offset whenever the header height changes. Verify at standard and accessibility sizes with New docked and unread counts visible.

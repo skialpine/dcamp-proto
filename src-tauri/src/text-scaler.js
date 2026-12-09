@@ -17,13 +17,36 @@ function createTextScaler(readScale) {
       stylesheet.textContent = `
         [${marker}] { transition-property: none !important; }
         html:not([${measuring}]) [${marker}] { font-size: var(${property}) !important; }
+        .pip[${marker}], .ra-pip[${marker}], .nfy-count[${marker}], .notif-count[${marker}] {
+          height: auto;
+          min-height: max(17px, 1.25em);
+          line-height: 1.25;
+          border-radius: 999px;
+        }
+        .nfy-count[${marker}] { min-height: max(20px, 1.25em); }
+        html[data-dcamp-large-text] #app .grid {
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+        }
+        html[data-dcamp-large-text] .proj-card,
+        html[data-dcamp-large-text] .nfy-row .act-title { overflow-wrap: anywhere; }
+        html[data-dcamp-large-text] .nfy-row .act-title { display: block; }
+        html[data-dcamp-large-text] .dc-sb-title { flex-basis: 100%; }
       `;
       document.head.appendChild(stylesheet);
+
+      // The sticky sidebar uses the header height to position its controls.
+      const topbar = document.getElementById("topbar");
+      if (topbar) {
+        new ResizeObserver(() => {
+          document.documentElement.style.setProperty("--topbar-h", topbar.offsetHeight + "px");
+        }).observe(topbar);
+      }
     }
 
     // Keep transitions suppressed while unsetting our font override. Otherwise
     // getComputedStyle can return a partially animated size instead of the baseline.
     const root = document.documentElement;
+    root.toggleAttribute("data-dcamp-large-text", scale >= 2);
     root.setAttribute(measuring, "");
     const changes = new Map();
     if (scale !== 1) {
