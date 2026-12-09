@@ -37,7 +37,6 @@ jobs:
 
   desktop:
     name: ${{ matrix.platform }} package
-    needs: spa
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -84,7 +83,6 @@ jobs:
 
   ios:
     name: iOS device archive
-    needs: spa
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -111,7 +109,6 @@ jobs:
 
   android:
     name: Android packages
-    needs: spa
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
@@ -147,7 +144,6 @@ jobs:
 
   spa:
     name: Browser SPA build and checks
-    needs: release-notes
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

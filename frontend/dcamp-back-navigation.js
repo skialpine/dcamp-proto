@@ -119,17 +119,7 @@
       }
       finish();
       if (restoreFocus && saved) {
-        // New can replace its rows while a feed refresh finishes. Find the
-        // live link after that redraw instead of retaining the old DOM node.
-        const destination = location.href;
-        requestAnimationFrame(() => {
-          if (location.href !== destination ||
-              (document.activeElement !== document.body && document.activeElement !== button)) return;
-          const row = anchorHref ? [...app.querySelectorAll(saved.selector)]
-            .find((link) => link.getAttribute("href") === anchorHref) : null;
-          const fallback = saved.kind === "new" ? app.querySelector(".home-summary .nfy-go") : null;
-          (row ?? fallback)?.focus({ preventScroll: true });
-        });
+        restoreListFocus(app, saved, anchorHref);
       }
     });
     const timeout = setTimeout(finish, 10000);
@@ -143,6 +133,45 @@
     }
 
     observer.observe(app, { childList: true, subtree: true });
+  }
+
+  function restoreListFocus(app, saved, anchorHref) {
+    const destination = location.href;
+    const panel = saved.kind === "new" ? app.querySelector(".home-summary .nfy-out") : null;
+    const interaction = new AbortController();
+    let focused;
+    const refresh = panel && new MutationObserver(focus);
+    interaction.signal.addEventListener("abort", () => refresh?.disconnect(), { once: true });
+    const options = { capture: true, once: true, signal: interaction.signal };
+    for (const event of ["keydown", "pointerdown", "popstate"]) {
+      window.addEventListener(event, () => interaction.abort(), options);
+    }
+
+    function focus() {
+      if (interaction.signal.aborted) return;
+      const active = document.activeElement;
+      if (location.href !== destination || (panel && !panel.isConnected) ||
+          (active !== document.body && active !== button && active !== focused)) {
+        interaction.abort();
+        return;
+      }
+      const row = anchorHref ? [...app.querySelectorAll(saved.selector)]
+        .find((link) => link.getAttribute("href") === anchorHref) : null;
+      const fallback = panel ? app.querySelector(".home-summary .nfy-go") : null;
+      const next = row ?? fallback;
+      if (next && next !== active) {
+        focused = next;
+        next.focus({ preventScroll: true });
+      }
+    }
+
+    requestAnimationFrame(() => {
+      focus();
+      // Quiet refreshes replace New rows wholesale. Keep the keyboard's
+      // place until the next interaction, even if the response lands later.
+      if (!interaction.signal.aborted && refresh) refresh.observe(panel, { childList: true });
+      else interaction.abort();
+    });
   }
 
   function update() {

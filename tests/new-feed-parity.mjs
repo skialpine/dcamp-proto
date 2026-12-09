@@ -39,6 +39,8 @@ const firstQuery = { limit: "30" };
 const moreQuery = { limit: "30", before: cursor };
 const newRequests = [];
 let failNextPage = true;
+let holdReturnRefresh = false;
+const returnRefresh = Promise.withResolvers();
 
 function newFeed(params) {
   newRequests.push(params);
@@ -103,6 +105,9 @@ try {
     }
     if (url.origin === origin && url.pathname === apiPath) {
       const { action, ...params } = Object.fromEntries(url.searchParams);
+      if (action === "new_for_you" && params.limit === "32" && holdReturnRefresh) {
+        await returnRefresh.promise;
+      }
       const data = action === "new_for_you" ? newFeed(params) :
         action === "message" && params.id === "130" && params.c === "230" ? {
           message: { id: 130, project_id: forum.id, slug: topics[30].slug, author,
@@ -209,13 +214,21 @@ try {
     }
     android.back();
   } else {
+    holdReturnRefresh = true;
     await page.getByRole("button", { name: "Go back" }).press("Enter");
   }
   await expect(newButton).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#app")).not.toHaveClass(/dcamp-prototype-back-pending/);
   await expect.poll(async () => Math.abs(await top() - previousTop)).toBeLessThanOrEqual(12);
   await expect(panel.locator('.nfy-row[data-id="t130"]')).toHaveCount(0);
-  if (!android) await expect(panel.locator(".nfy-a:focus")).toBeInViewport();
+  if (!android) {
+    const focusedRow = panel.locator(".nfy-a:focus");
+    await expect(focusedRow).toBeInViewport();
+    const originalRow = await focusedRow.elementHandle();
+    returnRefresh.resolve();
+    await expect.poll(() => originalRow.evaluate(row => row.isConnected)).toBe(false);
+    await expect(focusedRow).toBeInViewport();
+  }
   const first = panel.locator(`.nfy-row[data-id="t${topics[0].mid}"]`);
   const mark = first.getByRole("button", { name: "Mark read", exact: true });
   const undo = page.getByRole("button", { name: "Undo", exact: true });
@@ -261,6 +274,7 @@ try {
 
   console.log("New opened the exact first unread reply, restored the neighboring row on Back, and passed pagination and Undo.");
 } finally {
+  returnRefresh.resolve();
   if (android) await android.close();
   else await browser.close();
 }

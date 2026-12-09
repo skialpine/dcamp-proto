@@ -8,7 +8,7 @@ Give New its own history destination and render the unread list directly on retu
 
 Verify that New → topic → Back returns to the list without rendering Home or requesting its summary, and that the viewed topic's read state and unread count update as expected. Check both the in-app Back control and browser Back. For keyboard navigation, place focus on the restored list or its New control so the user can continue without tabbing from the top of the page.
 
-The prototype currently waits for the inline list before showing the view again. The direct route is a follow-up improvement to the shared SPA.
+The prototype waits for the inline list before revealing it and restores keyboard focus when a late New refresh replaces the focused row. The shared SPA can preserve focus directly when it redraws the list.
 
 ## Improve sign-in form semantics for password managers
 
