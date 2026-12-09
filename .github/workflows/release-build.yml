@@ -73,7 +73,11 @@ jobs:
         if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - run: npm ci
+      - uses: mozilla-actions/sccache-action@v0.0.11
       - name: Build package
+        env:
+          SCCACHE_GHA_ENABLED: "true"
+          RUSTC_WRAPPER: sccache
         run: ${{ matrix.command }}
       - uses: actions/upload-artifact@v7
         with:
@@ -95,7 +99,11 @@ jobs:
           rustup toolchain install stable --profile minimal --target aarch64-apple-ios
           rustup override set stable
       - run: npm ci
+      - uses: mozilla-actions/sccache-action@v0.0.11
       - name: Build unsigned iPhone and iPad archive
+        env:
+          SCCACHE_GHA_ENABLED: "true"
+          RUSTC_WRAPPER: sccache
         run: npm run tauri -- ios build --ci --target aarch64 --no-sign --archive-only
       - name: Zip archive
         run: |
@@ -120,6 +128,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
+          cache-dependency-path: |
+            src-tauri/gen/android/**/*.gradle.kts
+            src-tauri/gen/android/gradle.properties
+            src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties
       - uses: android-actions/setup-android@v4
         with:
           log-accepted-android-sdk-licenses: false
@@ -132,7 +145,11 @@ jobs:
           sdkmanager 'platforms;android-37.0' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;30.0.16248370'
           echo "NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
       - run: npm ci
+      - uses: mozilla-actions/sccache-action@v0.0.11
       - name: Build Android APK and app bundle
+        env:
+          SCCACHE_GHA_ENABLED: "true"
+          RUSTC_WRAPPER: sccache
         run: npm run tauri -- android build --ci --apk --aab
       - uses: actions/upload-artifact@v7
         with:
