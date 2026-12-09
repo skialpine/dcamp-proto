@@ -3,23 +3,49 @@ package com.decentespresso.dcamp.prototype
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
+import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 
 class MainActivity : TauriActivity() {
   private val fcmBridge = FcmBridge(this)
+  private val sharedLinks = SharedLinkInbox()
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
+    if (savedInstanceState == null) sharedLinks.accept(intent)
+    else sharedLinks.restore(savedInstanceState)
     super.onCreate(savedInstanceState)
+  }
+
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    sharedLinks.attach(webView)
   }
 
   override fun onResume() {
     super.onResume()
+    sharedLinks.resume()
     deliverPushRoute()
+  }
+
+  override fun onPause() {
+    sharedLinks.pause()
+    super.onPause()
+  }
+
+  override fun onSaveInstanceState(outState: Bundle) {
+    super.onSaveInstanceState(outState)
+    sharedLinks.save(outState)
+  }
+
+  override fun onDestroy() {
+    sharedLinks.detach()
+    super.onDestroy()
   }
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    sharedLinks.accept(intent)
     deliverPushRoute()
   }
 

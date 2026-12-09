@@ -5,6 +5,8 @@ use tauri_plugin_opener::OpenerExt;
 
 #[cfg(desktop)]
 mod desktop_text_size;
+#[cfg(target_os = "ios")]
+mod ios_share_inbox;
 #[cfg(all(feature = "remote-notifications", target_os = "macos"))]
 mod macos_push;
 #[cfg(target_os = "ios")]
@@ -56,6 +58,10 @@ pub fn run() {
         "\n",
         include_str!("../../frontend/dcamp-reply-anchor.js"),
         "\n",
+        include_str!("../../frontend/dcamp-search-history.js"),
+        "\n",
+        include_str!("../../frontend/dcamp-share-to-dm.js"),
+        "\n",
         include_str!("../../frontend/dcamp-login-autofill.js")
     );
 
@@ -63,7 +69,11 @@ pub fn run() {
     let script = format!(
         "{script}\n(() => {{\n{}\n{}\n}})();",
         include_str!("text-scaler.js"),
-        include_str!("ios-text-size.js")
+        concat!(
+            include_str!("ios-text-size.js"),
+            "\n",
+            include_str!("share-inbox.js")
+        )
     );
     #[cfg(desktop)]
     let script = format!(
@@ -96,7 +106,9 @@ pub fn run() {
     #[cfg(any(target_os = "ios", target_os = "macos"))]
     let builder = builder.plugin(share::plugin());
     #[cfg(target_os = "ios")]
-    let builder = builder.plugin(text_size::plugin());
+    let builder = builder
+        .plugin(text_size::plugin())
+        .plugin(ios_share_inbox::init());
     #[cfg(all(
         feature = "remote-notifications",
         any(target_os = "ios", target_os = "macos", target_os = "android")

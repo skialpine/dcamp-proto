@@ -31,3 +31,5 @@ Changing the system text size while reading a long topic shifted the iPad simula
 ## Restore search filters when returning from a result
 
 Opening a search result and going Back restores the query but resets content types, age, and sort. Store the selected filters with the history entry and apply them before making the search request on return. Verify that using Enter to search, changing filters, opening a reply, and going Back restores the same narrowed results and ordering.
+
+Implemented in the prototype shell and local SPA. The offline check verifies one search request with the saved types and age per return, plus the selected sort and forum facet. The hosted SPA still needs its own implementation.

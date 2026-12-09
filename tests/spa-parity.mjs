@@ -66,7 +66,8 @@ try {
   await page.addInitScript({
     content: `Object.defineProperty(navigator, "share", {
       value: async ({ url }) => { window.fixtureSharedURL = url; }
-    });\n${readFileSync("frontend/dcamp-share-link.js", "utf8")}`,
+    });\n${readFileSync("frontend/dcamp-share-link.js", "utf8")}
+    \n${readFileSync("frontend/dcamp-share-to-dm.js", "utf8")}`,
   });
   await page.addInitScript({
     content: `(() => {
@@ -283,6 +284,11 @@ try {
   await page.getByRole("button", { name: "Share link", exact: true }).click();
   assert.equal(await page.evaluate(() => window.fixtureSharedURL),
     origin + topicPath);
+  await page.locator(".msg-detail .am-btn").click();
+  await page.getByRole("button", { name: "Share link in a direct message", exact: true }).click();
+  const shareDialog = page.getByRole("dialog", { name: "Share link in a direct message" });
+  await shareDialog.getByText(origin + topicPath, { exact: true }).waitFor();
+  await shareDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.locator("trix-editor").fill("Fixture reply");
   await page.context().setOffline(true);
   await page.locator("#dcamp-prototype-offline").waitFor({ state: "visible" });

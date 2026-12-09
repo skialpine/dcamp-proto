@@ -36,5 +36,16 @@
       }
     });
     list.appendChild(button);
+
+    const directMessage = document.createElement("button");
+    directMessage.type = "button";
+    directMessage.className = "am-item";
+    directMessage.textContent = translate("Share link in a direct message");
+    directMessage.addEventListener("click", click => {
+      click.stopPropagation();
+      list.classList.add("hidden");
+      window.dispatchEvent(new CustomEvent("dcamp:shared-link", { detail: { url: url.href } }));
+    });
+    list.appendChild(directMessage);
   }, true);
 })();

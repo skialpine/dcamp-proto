@@ -60,6 +60,9 @@ const messageRequests = [];
 const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 try {
   const page = await browser.newPage({ serviceWorkers: "block" });
+  const frontend = ["dcamp-back-navigation.js", "dcamp-search-history.js"];
+  await page.addInitScript({ content: frontend.map(name =>
+    readFileSync(new URL(`../frontend/${name}`, import.meta.url), "utf8")).join("\n") });
   page.setDefaultTimeout(5000);
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -148,6 +151,8 @@ try {
   await age.press("End");
   await expect(page.locator(".since-lbl")).toHaveText("All time");
   await expect(results).toHaveText(titles);
+  await types.getByRole("checkbox", { name: "Blog", exact: true }).uncheck();
+  await expect(results).toHaveText(titles);
 
   await facet("Forums").getByRole("checkbox", { name: problems.name }).uncheck();
   await expect(results).toHaveText(titles.slice(0, 2));
@@ -164,6 +169,7 @@ try {
     { q: query, types: allTypes, years: "1" },
     { q: query, types: allTypes, years: "2" },
     { q: query, types: allTypes, years: "0" },
+    { q: query, types: "messages,comments,chat,pings,docs", years: "0" },
   ];
   assert.deepEqual(searchRequests, filters);
 
@@ -174,10 +180,12 @@ try {
   await page.goBack();
   await expect(page).toHaveURL(`${origin}${searchPath}/${encodeURIComponent(query)}`);
   await expect(input).toHaveValue(query);
-  await expect(page.locator(".since-lbl")).toHaveText("1 year");
-  await expect(page.getByRole("radio", { name: "Relevance" })).toBeChecked();
-  await expect(results).toHaveText(titles.slice(0, 2));
-  assert.deepEqual(searchRequests, [...filters, filters[0]]);
+  await expect(page.locator(".since-lbl")).toHaveText("All time");
+  await expect(page.getByRole("radio", { name: "Newest" })).toBeChecked();
+  await expect(types.getByRole("checkbox", { name: "Blog", exact: true })).not.toBeChecked();
+  await expect(facet("Forums").getByRole("checkbox", { name: problems.name })).not.toBeChecked();
+  await expect(results).toHaveText([titles[1], titles[0]]);
+  assert.deepEqual(searchRequests, [...filters, filters.at(-1)]);
 
   const keyboardSearch = page.waitForRequest((request) => {
     const url = new URL(request.url());
@@ -187,8 +195,8 @@ try {
   await input.fill(`  ${query}  `);
   await input.press("Enter");
   await keyboardSearch;
-  await expect(results).toHaveText(titles.slice(0, 2));
-  assert.deepEqual(searchRequests, [...filters, filters[0], filters[0]]);
+  await expect(results).toHaveText([titles[1], titles[0], titles[2]]);
+  assert.deepEqual(searchRequests, [...filters, filters.at(-1), filters.at(-1)]);
 
   await page.locator(".search-hit").filter({ hasText: titles[1] }).click();
   await expect(page).toHaveURL(`${origin}${topicPath}/${target.id}`);
@@ -201,10 +209,14 @@ try {
     { id: String(topic.id) },
     { id: String(topic.id), c: String(target.id) },
   ]);
+  await page.getByRole("button", { name: "Go back" }).click();
+  await expect(page).toHaveURL(`${origin}${searchPath}/${encodeURIComponent(query)}`);
+  await expect(results).toHaveText([titles[1], titles[0], titles[2]]);
+  assert.deepEqual(searchRequests, [...filters, filters.at(-1), filters.at(-1), filters.at(-1)]);
   assert.deepEqual(pageErrors, []);
 
   console.log("Pinned SPA search passed: type and age requests, forum and people facets, and newest sort.");
-  console.log("Back restored the query and default filters and sort. Enter submitted the trimmed query.");
+  console.log("Back restored the query, content types, age, forum facet, and sort with one search request.");
   console.log(`Opened ${topicPath} and ${topicPath}/${target.id}; reply #c-${target.id} was highlighted in the viewport.`);
   console.log("Every browser request was fulfilled locally or blocked.");
 } finally {

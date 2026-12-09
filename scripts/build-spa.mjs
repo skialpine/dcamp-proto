@@ -7,7 +7,9 @@ const scripts = [
   "dcamp-login-autofill.js",
   "dcamp-new-undo.js",
   "dcamp-reply-anchor.js",
+  "dcamp-search-history.js",
   "dcamp-share-link.js",
+  "dcamp-share-to-dm.js",
 ];
 const output = new URL("../dist/dcamp/", import.meta.url);
 

@@ -13,19 +13,9 @@ settingGroups:
       PRODUCT_NAME: dcamp Prototype
       PRODUCT_BUNDLE_IDENTIFIER: com.decentespresso.dcamp.prototype
 targetTemplates:
-  app:
+  ios-app:
     type: application
-    sources:
-      - path: Sources
-    scheme:
-      environmentVariables:
-        RUST_BACKTRACE: full
-        RUST_LOG: info
-    settings:
-      groups: [app]
-targets:
-  dcamp-prototype_iOS:
-    type: application
+    productName: dcamp Prototype
     platform: iOS
     sources:
       - path: Sources
@@ -58,14 +48,13 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: 0.1.0
         CFBundleVersion: "0.1.0"
-    entitlements:
-      path: dcamp-prototype_iOS/dcamp-prototype_iOS.entitlements
     scheme:
       environmentVariables:
         RUST_BACKTRACE: full
         RUST_LOG: info
     settings:
       base:
+        DEVELOPMENT_TEAM: VDSK39AZYD
         ENABLE_BITCODE: false
         ARCHS: [arm64]
         VALID_ARCHS: arm64
@@ -92,3 +81,48 @@ targets:
         outputFiles:
           - $(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a
           - $(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a
+
+targets:
+  dcamp-prototype_iOS:
+    templates: [ios-app]
+    entitlements:
+      path: dcamp-prototype_iOS/dcamp-prototype_iOS.entitlements
+  dcamp-prototype_iOS_Share:
+    templates: [ios-app]
+    productName: dcamp Prototype Share
+    sources:
+      - path: ShareInbox/ShareInboxBridge.swift
+      - path: ShareInbox/ShareInbox.swift
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: ShareInbox/AppGroup.entitlements
+        PRODUCT_NAME: dcamp Prototype Share
+        SWIFT_VERSION: '5.0'
+    dependencies:
+      - target: dcamp-share-extension
+        embed: true
+  dcamp-share-extension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension/ShareViewController.swift
+      - path: ShareInbox/ShareInbox.swift
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: dcamp
+        CFBundleShortVersionString: 0.1.0
+        CFBundleVersion: "0.1.0"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.decentespresso.dcamp.prototype.share
+        CODE_SIGN_ENTITLEMENTS: ShareInbox/AppGroup.entitlements
+        DEVELOPMENT_TEAM: VDSK39AZYD
+        SWIFT_VERSION: '5.0'
+        APPLICATION_EXTENSION_API_ONLY: true

@@ -36,9 +36,15 @@ npm run tauri -- ios build --debug --ci --export-method debugging
 
 The signed IPA passed signature verification and launched on the paired iPhone after replacing the old sideloaded dcamp build. The device still needs an authenticated session persistence and Trix reply with attachment check.
 
+### iOS share-sheet intake
+
+The Xcode scheme `dcamp-prototype_iOS_Share` embeds the dcamp Share extension. Sign both the app (`com.decentespresso.dcamp.prototype`) and extension (`com.decentespresso.dcamp.prototype.share`) with provisioning profiles that include the App Group `group.com.decentespresso.dcamp.prototype`. The ordinary `dcamp-prototype_iOS` scheme uses the existing signing setup.
+
+In Safari, choose dcamp Prototype Share from the Share sheet, then return to dcamp. The app opens the recipient picker after sign-in. Picking a conversation adds the link to its local draft for review and leaves Send to the member.
+
 ## Browser SPA build
 
-Run `npm run build:spa` to produce `dist/dcamp/index.html` and the shared Back and login accessibility scripts. Serve the document for `/dcamp/` and nested dcamp routes, with both scripts served as static assets under `/dcamp/`. It uses the same Back implementation as the Tauri shell. The deployed dcamp template can also load the shared scripts immediately before its main SPA script.
+Run `npm run build:spa` to produce `dist/dcamp/index.html` and the shared frontend scripts. Serve the document for `/dcamp/` and nested dcamp routes, with the scripts served as static assets under `/dcamp/`. The deployed dcamp template can also load the shared scripts immediately before its main SPA script.
 
 The local build uses the downloaded signed-out HTML. An authenticated deployment needs the shared script in the server-rendered SPA template, which supplies the signed-in boot state and existing same-origin API. The prototype continues to load the current deployed SPA.
 

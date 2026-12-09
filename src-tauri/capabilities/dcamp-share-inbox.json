@@ -1,0 +1,9 @@
+{
+  "identifier": "dcamp-share-inbox",
+  "description": "Read links shared to the native mobile app.",
+  "webviews": ["main"],
+  "local": false,
+  "remote": { "urls": ["https://decentespresso.com"] },
+  "platforms": ["iOS"],
+  "permissions": ["dcamp-share-inbox:allow-take"]
+}

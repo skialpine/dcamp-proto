@@ -6,6 +6,7 @@
 
 - Introduce the Tauri prototype for iPhone, iPad, macOS, Android, Windows, and Linux, using the existing dcamp SPA and backend. The release workflow also builds the browser SPA preview.
 - Add an in-app Back control for navigating conversations without browser chrome and a Share link action for topics and replies.
+- Add a Share link in a direct message action that appends to the recipient’s existing draft. Support incoming system shares on Android and an opt-in iOS build.
 - Enable WebKit history swipes on iOS and macOS.
 - Restore iOS pull-to-refresh on browsing screens while protecting active forms and drafts.
 - Show when the native app loses its connection and clear the notice on reconnect.
@@ -22,6 +23,7 @@
 - Allow pull-to-refresh on a topic with an empty reply editor and preserve unsent drafts and attachments.
 - Keep the inline New list open when pulling to refresh on iPhone.
 - Give individual topic reads in New a short Undo window.
+- Restore Search filters and sort when returning from a topic or reply.
 - Keep a linked reply in view when images above it load late, until the reader interacts.
 - Keep dcamp links opened from summaries inside the native app and hand external links to the system opener.
 - Keep unread badges readable and give forum cards and the docked sidebar room to reflow at large text sizes.

@@ -18,6 +18,10 @@ fn main() {
                 tauri_build::InlinedPlugin::new().commands(&["share_link"]),
             )
             .plugin(
+                "dcamp-share-inbox",
+                tauri_build::InlinedPlugin::new().commands(&["take"]),
+            )
+            .plugin(
                 "dcamp-push",
                 tauri_build::InlinedPlugin::new().commands(&["start", "token", "take_route"]),
             ),

@@ -7,39 +7,102 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		22918F40A540CA797F9B6A61 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B5C944B17BD48D59FD96892 /* UIKit.framework */; };
 		26DE9CC76453865BBD0FC919 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B5C944B17BD48D59FD96892 /* UIKit.framework */; };
+		283A91483671BE25655476F0 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79655356670E13704A177648 /* ShareViewController.swift */; };
 		2B9BE3553470AECC42150F90 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = F9C9D20B6CBB838299A49C06 /* main.mm */; };
+		51CF057CB24E294FF5735C05 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F2F2161B1AF5C20FC93B4A30 /* Metal.framework */; };
+		5437063DF01F1CD693A34961 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D66A801EFB8CA4302261F9EA /* QuartzCore.framework */; };
+		55A844B026639D81B893D708 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 48FEDF9D3AA59B891F9BF283 /* assets */; };
 		5B194C5B92D4F05104A58B82 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 885FB5DF50CD53F4A96D2927 /* CoreGraphics.framework */; };
 		77F7D20895F99EAAD8C0D772 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 48FEDF9D3AA59B891F9BF283 /* assets */; };
 		84BB9F9CAAC669AB505FAF23 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 69830D4349DE1DBCFE6EC8F1 /* Security.framework */; };
+		92803B216A288972EB9CA926 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 69830D4349DE1DBCFE6EC8F1 /* Security.framework */; };
+		9430979EBE2D7293A44B14B5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9D379DB34CC1377BFED8F5E8 /* Assets.xcassets */; };
+		9604D1500BD93A0D849D5FD5 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = A0DA6CBDCAC3A88D2F392774 /* libapp.a */; };
 		A2AE7C39825DF2FFE7C432BA /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D66A801EFB8CA4302261F9EA /* QuartzCore.framework */; };
+		AA727C9C5DC2ED0EDFCA40FC /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 885FB5DF50CD53F4A96D2927 /* CoreGraphics.framework */; };
 		B78F033F4C12C251F3F36EE0 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6BD3B7751093067C1D882CA3 /* WebKit.framework */; };
+		B876914DF1D2A0AF0C9706CB /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6BD3B7751093067C1D882CA3 /* WebKit.framework */; };
+		D322789EAF9C130CFCBE5AEA /* ShareInboxBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 814C6C5CBC7AA1FE650A433A /* ShareInboxBridge.swift */; };
+		D5D627D42B3CC8CB976E1961 /* ShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3EB832F6FFB366CDE898E38 /* ShareInbox.swift */; };
+		DCE1590CAFBFEAE4AFF3936E /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = F9C9D20B6CBB838299A49C06 /* main.mm */; };
 		DD20FC5102E8AF6D2AF2B43C /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F2F2161B1AF5C20FC93B4A30 /* Metal.framework */; };
 		DF9BA3F403B78FA685D88F9C /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BCC9E81C93F9F1944BC4D2D3 /* MetalKit.framework */; };
 		E3E1E8A6C2F886F8373A7F55 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9D379DB34CC1377BFED8F5E8 /* Assets.xcassets */; };
 		E5AE9621E8E8E470BCE69B08 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = A0DA6CBDCAC3A88D2F392774 /* libapp.a */; };
+		E9A5F220B5B569FD674B71B9 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BCC9E81C93F9F1944BC4D2D3 /* MetalKit.framework */; };
 		F21C6B814E43A661CF99AF16 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = E94DDFF8C188A05034F28FCF /* LaunchScreen.storyboard */; };
+		F3C2C24BFC1CB1120A4EA9A8 /* dcamp-share-extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E7A1D0107F65616A155C046 /* dcamp-share-extension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F7C4379987259D4104AA056C /* ShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3EB832F6FFB366CDE898E38 /* ShareInbox.swift */; };
+		FD207734BC1DF48B0736E4C1 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = E94DDFF8C188A05034F28FCF /* LaunchScreen.storyboard */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		C3981FA078B3B58FCB42AFC5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 598A319F06B59C068E197E1A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 493DA6E2D35FE64F2A17A9C4;
+			remoteInfo = "dcamp-share-extension";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		8A342713448C122C68585939 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				F3C2C24BFC1CB1120A4EA9A8 /* dcamp-share-extension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		07FF6C4F314BDCDE161DA133 /* push.rs */ = {isa = PBXFileReference; path = push.rs; sourceTree = "<group>"; };
+		0C878472A0FC134B8C7245E7 /* pull_to_refresh.rs */ = {isa = PBXFileReference; path = pull_to_refresh.rs; sourceTree = "<group>"; };
+		0DB12DE424A56D11AAE23466 /* ios_share_inbox.rs */ = {isa = PBXFileReference; path = ios_share_inbox.rs; sourceTree = "<group>"; };
 		1B5C944B17BD48D59FD96892 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		22B6F89C435A2A8B1D30C518 /* dcamp-prototype_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "dcamp-prototype_iOS.entitlements"; sourceTree = "<group>"; };
+		3F6AE5462BE9108EB4B90C39 /* ios_push.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = ios_push.mm; sourceTree = "<group>"; };
 		48FEDF9D3AA59B891F9BF283 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		542AE400DD28DD30771F8695 /* dcamp Prototype.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "dcamp Prototype.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		57550C45BE90A16C66CC051F /* desktop-text-size.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "desktop-text-size.js"; sourceTree = "<group>"; };
 		5B73EBC6D8C6F93FF0BB8F8B /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
+		5E76C0A6F6D874057B825A97 /* share.rs */ = {isa = PBXFileReference; path = share.rs; sourceTree = "<group>"; };
+		5E7A1D0107F65616A155C046 /* dcamp-share-extension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = "dcamp-share-extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		65E112B9A1A57DB2D15CF3A7 /* push.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = push.js; sourceTree = "<group>"; };
 		69830D4349DE1DBCFE6EC8F1 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		6BD3B7751093067C1D882CA3 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
-		6C3E384358BC1642A68F9B75 /* dcamp-prototype_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "dcamp-prototype_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		6BE7349F18F92925C67D7A3C /* desktop_text_size.rs */ = {isa = PBXFileReference; path = desktop_text_size.rs; sourceTree = "<group>"; };
+		79655356670E13704A177648 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		7C0AE83E6B3ACAD4A852144F /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
+		814C6C5CBC7AA1FE650A433A /* ShareInboxBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareInboxBridge.swift; sourceTree = "<group>"; };
+		8814433DCF0451712FB47F44 /* pull-to-refresh.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pull-to-refresh.js"; sourceTree = "<group>"; };
 		885FB5DF50CD53F4A96D2927 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		95E98E04AF39604B4BD7C109 /* macos_push.rs */ = {isa = PBXFileReference; path = macos_push.rs; sourceTree = "<group>"; };
 		9D379DB34CC1377BFED8F5E8 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A0830C8BA8A3A3CFE045C5B6 /* compact-home.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "compact-home.js"; sourceTree = "<group>"; };
 		A0DA6CBDCAC3A88D2F392774 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		A3DA8CF9D373A36288A4EB23 /* ios-text-size.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "ios-text-size.js"; sourceTree = "<group>"; };
+		A3EB832F6FFB366CDE898E38 /* ShareInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareInbox.swift; sourceTree = "<group>"; };
+		A472D7DA793BCE3676029C5F /* share-inbox.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "share-inbox.js"; sourceTree = "<group>"; };
+		A57C3425A66F6243D49CEDC3 /* offline-status.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "offline-status.js"; sourceTree = "<group>"; };
 		AE58009B7DEB55267CE4110F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		B3FDDF701DA3667A1E73A3A3 /* text-scaler.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "text-scaler.js"; sourceTree = "<group>"; };
+		B8BD193A214AD74E8218A72F /* dcamp Prototype Share.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "dcamp Prototype Share.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		BCC9E81C93F9F1944BC4D2D3 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		D66A801EFB8CA4302261F9EA /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		E94DDFF8C188A05034F28FCF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		F219EEE90C63DDCADB085099 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
 		F2F2161B1AF5C20FC93B4A30 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		F9C9D20B6CBB838299A49C06 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
+		FC515DAEF5F2ED59CF315217 /* popup-links.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "popup-links.js"; sourceTree = "<group>"; };
+		FF1D04CDBA30B08D1E9DECA2 /* text_size.rs */ = {isa = PBXFileReference; path = text_size.rs; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -58,13 +121,30 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		ED768D6CFC5B556173B12E84 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9604D1500BD93A0D849D5FD5 /* libapp.a in Frameworks */,
+				AA727C9C5DC2ED0EDFCA40FC /* CoreGraphics.framework in Frameworks */,
+				51CF057CB24E294FF5735C05 /* Metal.framework in Frameworks */,
+				E9A5F220B5B569FD674B71B9 /* MetalKit.framework in Frameworks */,
+				5437063DF01F1CD693A34961 /* QuartzCore.framework in Frameworks */,
+				92803B216A288972EB9CA926 /* Security.framework in Frameworks */,
+				22918F40A540CA797F9B6A61 /* UIKit.framework in Frameworks */,
+				B876914DF1D2A0AF0C9706CB /* WebKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		2FB46898D3A99245D29B87C9 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				6C3E384358BC1642A68F9B75 /* dcamp-prototype_iOS.app */,
+				B8BD193A214AD74E8218A72F /* dcamp Prototype Share.app */,
+				542AE400DD28DD30771F8695 /* dcamp Prototype.app */,
+				5E7A1D0107F65616A155C046 /* dcamp-share-extension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -72,8 +152,25 @@
 		43994ED83FA5F39CA6D364A9 /* src */ = {
 			isa = PBXGroup;
 			children = (
+				A0830C8BA8A3A3CFE045C5B6 /* compact-home.js */,
+				6BE7349F18F92925C67D7A3C /* desktop_text_size.rs */,
+				57550C45BE90A16C66CC051F /* desktop-text-size.js */,
+				3F6AE5462BE9108EB4B90C39 /* ios_push.mm */,
+				0DB12DE424A56D11AAE23466 /* ios_share_inbox.rs */,
+				A3DA8CF9D373A36288A4EB23 /* ios-text-size.js */,
 				7C0AE83E6B3ACAD4A852144F /* lib.rs */,
+				95E98E04AF39604B4BD7C109 /* macos_push.rs */,
 				5B73EBC6D8C6F93FF0BB8F8B /* main.rs */,
+				A57C3425A66F6243D49CEDC3 /* offline-status.js */,
+				FC515DAEF5F2ED59CF315217 /* popup-links.js */,
+				0C878472A0FC134B8C7245E7 /* pull_to_refresh.rs */,
+				8814433DCF0451712FB47F44 /* pull-to-refresh.js */,
+				65E112B9A1A57DB2D15CF3A7 /* push.js */,
+				07FF6C4F314BDCDE161DA133 /* push.rs */,
+				A472D7DA793BCE3676029C5F /* share-inbox.js */,
+				5E76C0A6F6D874057B825A97 /* share.rs */,
+				FF1D04CDBA30B08D1E9DECA2 /* text_size.rs */,
+				B3FDDF701DA3667A1E73A3A3 /* text-scaler.js */,
 			);
 			name = src;
 			path = ../../src;
@@ -104,6 +201,15 @@
 			path = Sources;
 			sourceTree = "<group>";
 		};
+		9BCEE38781AF085FEAFB2D36 /* ShareInbox */ = {
+			isa = PBXGroup;
+			children = (
+				A3EB832F6FFB366CDE898E38 /* ShareInbox.swift */,
+				814C6C5CBC7AA1FE650A433A /* ShareInboxBridge.swift */,
+			);
+			path = ShareInbox;
+			sourceTree = "<group>";
+		};
 		A0519B927842B1E488E71338 /* dcamp-prototype_iOS */ = {
 			isa = PBXGroup;
 			children = (
@@ -120,6 +226,14 @@
 			path = Externals;
 			sourceTree = "<group>";
 		};
+		CC41FB79E8C26F90CD8A1E1D /* ShareExtension */ = {
+			isa = PBXGroup;
+			children = (
+				79655356670E13704A177648 /* ShareViewController.swift */,
+			);
+			path = ShareExtension;
+			sourceTree = "<group>";
+		};
 		EA272CC23995A18186EF6416 = {
 			isa = PBXGroup;
 			children = (
@@ -128,6 +242,8 @@
 				E94DDFF8C188A05034F28FCF /* LaunchScreen.storyboard */,
 				A0519B927842B1E488E71338 /* dcamp-prototype_iOS */,
 				C49D6E8AD90AC2B669500276 /* Externals */,
+				CC41FB79E8C26F90CD8A1E1D /* ShareExtension */,
+				9BCEE38781AF085FEAFB2D36 /* ShareInbox */,
 				7EBD9863B397D923A9AE31F8 /* Sources */,
 				43994ED83FA5F39CA6D364A9 /* src */,
 				F101F01425B59C526CA6349F /* Frameworks */,
@@ -150,9 +266,40 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		"TEMP_262AC7C1-CAA6-4FA0-A251-835061D1FA15" /* arm64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = arm64;
+			sourceTree = "<group>";
+		};
+		"TEMP_9C6F0900-3119-4D6B-9B96-E9EE2003AF89" /* x86_64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = x86_64;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		493DA6E2D35FE64F2A17A9C4 /* dcamp-share-extension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E6963F0D1968DC70DA81A30 /* Build configuration list for PBXNativeTarget "dcamp-share-extension" */;
+			buildPhases = (
+				2F239E39C6990F1E364A626D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "dcamp-share-extension";
+			packageProductDependencies = (
+			);
+			productName = "dcamp-share-extension";
+			productReference = 5E7A1D0107F65616A155C046 /* dcamp-share-extension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		C28344C996E80D2A9F0346C7 /* dcamp-prototype_iOS */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 174A91432C03F1D9C6CDC649 /* Build configuration list for PBXNativeTarget "dcamp-prototype_iOS" */;
@@ -170,7 +317,29 @@
 			packageProductDependencies = (
 			);
 			productName = "dcamp-prototype_iOS";
-			productReference = 6C3E384358BC1642A68F9B75 /* dcamp-prototype_iOS.app */;
+			productReference = 542AE400DD28DD30771F8695 /* dcamp Prototype.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D9316F52A3C866CCB688FC63 /* dcamp-prototype_iOS_Share */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A386E252342DDF551F449CE6 /* Build configuration list for PBXNativeTarget "dcamp-prototype_iOS_Share" */;
+			buildPhases = (
+				9053A6A0351DCCAAA8EB6A3C /* Build Rust Code */,
+				44E0D5CE6BB28B4D0FC77715 /* Sources */,
+				1563ED27E9A5FAE880571D2F /* Resources */,
+				ED768D6CFC5B556173B12E84 /* Frameworks */,
+				8A342713448C122C68585939 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6D66AD3C45E9A37E13D06762 /* PBXTargetDependency */,
+			);
+			name = "dcamp-prototype_iOS_Share";
+			packageProductDependencies = (
+			);
+			productName = "dcamp-prototype_iOS_Share";
+			productReference = B8BD193A214AD74E8218A72F /* dcamp Prototype Share.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -182,6 +351,15 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					493DA6E2D35FE64F2A17A9C4 = {
+						DevelopmentTeam = VDSK39AZYD;
+					};
+					C28344C996E80D2A9F0346C7 = {
+						DevelopmentTeam = VDSK39AZYD;
+					};
+					D9316F52A3C866CCB688FC63 = {
+						DevelopmentTeam = VDSK39AZYD;
+					};
 				};
 			};
 			buildConfigurationList = F13E6E369AB8BC83812A804C /* Build configuration list for PBXProject "dcamp-prototype" */;
@@ -199,11 +377,23 @@
 			projectRoot = "";
 			targets = (
 				C28344C996E80D2A9F0346C7 /* dcamp-prototype_iOS */,
+				D9316F52A3C866CCB688FC63 /* dcamp-prototype_iOS_Share */,
+				493DA6E2D35FE64F2A17A9C4 /* dcamp-share-extension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		1563ED27E9A5FAE880571D2F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9430979EBE2D7293A44B14B5 /* Assets.xcassets in Resources */,
+				FD207734BC1DF48B0736E4C1 /* LaunchScreen.storyboard in Resources */,
+				55A844B026639D81B893D708 /* assets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A31864C25EC9EBE9C465FDC2 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -217,6 +407,27 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		9053A6A0351DCCAAA8EB6A3C /* Build Rust Code */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust Code";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a",
+				"$(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "npm run -- tauri ios xcode-script -v --platform \"${PLATFORM_DISPLAY_NAME:?}\" --sdk-root \"${SDKROOT:?}\" --framework-search-paths \"${FRAMEWORK_SEARCH_PATHS:?}\" --header-search-paths \"${HEADER_SEARCH_PATHS:?}\" --gcc-preprocessor-definitions \"${GCC_PREPROCESSOR_DEFINITIONS:-}\" --configuration \"${CONFIGURATION:?}\" ${FORCE_COLOR} ${ARCHS:?}\n";
+		};
 		B3927D0AA80CDEB711E86E3F /* Build Rust Code */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -241,6 +452,25 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		2F239E39C6990F1E364A626D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F7C4379987259D4104AA056C /* ShareInbox.swift in Sources */,
+				283A91483671BE25655476F0 /* ShareViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		44E0D5CE6BB28B4D0FC77715 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D5D627D42B3CC8CB976E1961 /* ShareInbox.swift in Sources */,
+				D322789EAF9C130CFCBE5AEA /* ShareInboxBridge.swift in Sources */,
+				DCE1590CAFBFEAE4AFF3936E /* main.mm in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		69A9376B89288CF87530BA74 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -250,6 +480,14 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6D66AD3C45E9A37E13D06762 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 493DA6E2D35FE64F2A17A9C4 /* dcamp-share-extension */;
+			targetProxy = C3981FA078B3B58FCB42AFC5 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		323F83044AF973E4904B3FF7 /* release */ = {
@@ -318,6 +556,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "dcamp-prototype_iOS/dcamp-prototype_iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = VDSK39AZYD;
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -336,7 +575,6 @@
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
-				DEVELOPMENT_TEAM = "VDSK39AZYD";
 			};
 			name = release;
 		};
@@ -350,6 +588,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "dcamp-prototype_iOS/dcamp-prototype_iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = VDSK39AZYD;
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -368,7 +607,110 @@
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
-				DEVELOPMENT_TEAM = "VDSK39AZYD";
+			};
+			name = debug;
+		};
+		8F30A51E220D3317228DC31C /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ShareInbox/AppGroup.entitlements;
+				DEVELOPMENT_TEAM = VDSK39AZYD;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.decentespresso.dcamp.prototype.share;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = debug;
+		};
+		A062E51775EC7EE94DB46430 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ShareInbox/AppGroup.entitlements;
+				DEVELOPMENT_TEAM = VDSK39AZYD;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.decentespresso.dcamp.prototype.share;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = release;
+		};
+		CDF1DC84ADC7C685AF924D2A /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = ShareInbox/AppGroup.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = VDSK39AZYD;
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "dcamp-prototype_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.decentespresso.dcamp.prototype;
+				PRODUCT_NAME = "dcamp Prototype Share";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = release;
+		};
+		DC49E34D37A7C152885BBBED /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = ShareInbox/AppGroup.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = VDSK39AZYD;
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "dcamp-prototype_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.decentespresso.dcamp.prototype;
+				PRODUCT_NAME = "dcamp Prototype Share";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
 			};
 			name = debug;
 		};
@@ -443,6 +785,24 @@
 			buildConfigurations = (
 				8ECBD874DE82ACB647FBBEB7 /* debug */,
 				7F46F436EAB66E7AB8E28137 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		5E6963F0D1968DC70DA81A30 /* Build configuration list for PBXNativeTarget "dcamp-share-extension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8F30A51E220D3317228DC31C /* debug */,
+				A062E51775EC7EE94DB46430 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		A386E252342DDF551F449CE6 /* Build configuration list for PBXNativeTarget "dcamp-prototype_iOS_Share" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DC49E34D37A7C152885BBBED /* debug */,
+				CDF1DC84ADC7C685AF924D2A /* release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = debug;
