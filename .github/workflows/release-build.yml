@@ -34,7 +34,7 @@ jobs:
 
   desktop:
     name: ${{ matrix.platform }} package
-    needs: release-notes
+    needs: spa
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -81,7 +81,7 @@ jobs:
 
   ios:
     name: iOS device archive
-    needs: release-notes
+    needs: spa
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -108,7 +108,7 @@ jobs:
 
   android:
     name: Android packages
-    needs: release-notes
+    needs: spa
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
@@ -133,10 +133,13 @@ jobs:
         run: npm run tauri -- android build --ci --apk --aab
       - uses: actions/upload-artifact@v7
         with:
-          name: dcamp-android
-          path: |
-            src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-            src-tauri/gen/android/app/build/outputs/bundle/**/*.aab
+          name: dcamp-android-apk
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dcamp-android-aab
+          path: src-tauri/gen/android/app/build/outputs/bundle/**/*.aab
           if-no-files-found: error
 
   spa:

@@ -24,6 +24,7 @@ const topic = {
   author, body: "<p>Fixture topic body</p>", created_at: 1796800000, lang: "en",
 };
 const targetId = 14;
+const spaCorrectionWindow = 2200;
 const replyPath = `/dcamp/${forum.slug}/${topic.slug}/${targetId}`;
 const images = ["/fixture/first.svg", "/fixture/second.svg"];
 const comments = Array.from({ length: 24 }, (_, index) => {
@@ -93,6 +94,7 @@ async function withReply(check) {
     });
 
     const page = await context.newPage();
+    await page.clock.install({ time: new Date("2026-12-10T00:00:00Z") });
     await page.addInitScript({ path: "frontend/dcamp-reply-anchor.js" });
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => errors.push(error.message));
@@ -132,22 +134,18 @@ async function withReply(check) {
 }
 
 test("reply permalink keeps the exact reply in view as images above it load", async () => {
-  await withReply(async ({ page, target, initial, position, release }) => {
+  await withReply(async ({ page, target, position, release }) => {
     await release(0);
     await expect.poll(async () => Math.abs((await position()).centerOffset), {
       timeout: 2500,
     }).toBeLessThanOrEqual(120);
 
     // Release the second image after the SPA's last scheduled correction (1800 ms).
-    await page.waitForTimeout(2200);
-    const beforeLateImage = await position();
+    await page.clock.runFor(spaCorrectionWindow);
     await release(1);
     await expect.poll(async () => Math.abs((await position()).centerOffset))
       .toBeLessThanOrEqual(120);
-    const afterLateImage = await position();
-    console.log("Passive landing geometry:", { initial, beforeLateImage, afterLateImage });
     await expect(target).toBeInViewport({ timeout: 500 });
-    assert.ok(Math.abs(afterLateImage.centerOffset) <= 120, JSON.stringify({ afterLateImage }));
   });
 });
 
@@ -165,12 +163,9 @@ test("wheel scrolling takes control while images above the reply are pending", a
     await release(1);
 
     // Leave all scheduled corrections time to run after the real wheel input.
-    await page.waitForTimeout(2200);
+    await page.clock.runFor(spaCorrectionWindow);
     const afterImages = await position();
     const readerAfterImages = await position(readerReply);
-    console.log("Reader control geometry:", {
-      afterWheel, afterImages, readerPosition, readerAfterImages,
-    });
     assert.ok(afterImages.top < 0, JSON.stringify({ afterWheel, afterImages }));
     await expect(readerReply).toBeInViewport({ timeout: 500 });
     assert.ok(Math.abs(readerAfterImages.top - readerPosition.top) <= 24,
