@@ -6,6 +6,7 @@
 using DcampPushCallback = void (*)(const char *);
 static DcampPushCallback onDeviceToken;
 static DcampPushCallback onOpenRoute;
+static void (*onRegistrationFailure)(bool);
 
 @interface DcampPushResponseDelegate : NSObject <UNUserNotificationCenterDelegate>
 @end
@@ -49,7 +50,6 @@ static DcampPushCallback onOpenRoute;
 @end
 
 static DcampPushResponseDelegate *responseDelegate;
-static BOOL registrationPending;
 
 extern "C" void dcamp_ios_prepare_push(DcampPushCallback token, DcampPushCallback route) {
     if (![NSThread isMainThread] || !token || !route) {
@@ -72,20 +72,17 @@ extern "C" void dcamp_ios_prepare_push(DcampPushCallback token, DcampPushCallbac
 }
 
 static void didRegister(id, SEL, UIApplication *, NSData *token) {
-    registrationPending = NO;
     const unsigned char *bytes = static_cast<const unsigned char *>(token.bytes);
     NSMutableString *hex = [NSMutableString stringWithCapacity:token.length * 2];
     for (NSUInteger index = 0; index < token.length; ++index) {
         [hex appendFormat:@"%02x", static_cast<unsigned int>(bytes[index])];
     }
-    if (hex.length > 0) {
-        onDeviceToken(hex.UTF8String);
-    }
+    onDeviceToken(hex.UTF8String);
 }
 
 static void didFailToRegister(id, SEL, UIApplication *, NSError *error) {
-    registrationPending = NO;
     NSLog(@"dcamp APNs registration failed (%@ %ld)", error.domain, (long)error.code);
+    onRegistrationFailure(false);
 }
 
 static BOOL installRegistrationCallbacks(id<UIApplicationDelegate> delegate) {
@@ -99,39 +96,39 @@ static BOOL installRegistrationCallbacks(id<UIApplicationDelegate> delegate) {
     SEL failure = @selector(application:didFailToRegisterForRemoteNotificationsWithError:);
     IMP successImplementation = reinterpret_cast<IMP>(didRegister);
     IMP failureImplementation = reinterpret_cast<IMP>(didFailToRegister);
-    IMP existingSuccess = class_getMethodImplementation(delegateClass, success);
-    IMP existingFailure = class_getMethodImplementation(delegateClass, failure);
-    if (existingSuccess == successImplementation && existingFailure == failureImplementation) {
-        return YES;
-    }
-    if (class_getInstanceMethod(delegateClass, success) || class_getInstanceMethod(delegateClass, failure)) {
+    Method existingSuccess = class_getInstanceMethod(delegateClass, success);
+    Method existingFailure = class_getInstanceMethod(delegateClass, failure);
+    if ((existingSuccess && method_getImplementation(existingSuccess) != successImplementation) ||
+        (existingFailure && method_getImplementation(existingFailure) != failureImplementation)) {
         return NO;
     }
-    return class_addMethod(delegateClass, success, successImplementation, "v@:@@") &&
-           class_addMethod(delegateClass, failure, failureImplementation, "v@:@@");
+    return (existingSuccess || class_addMethod(delegateClass, success, successImplementation, "v@:@@")) &&
+           (existingFailure || class_addMethod(delegateClass, failure, failureImplementation, "v@:@@"));
 }
 
-extern "C" void dcamp_ios_start_push(void) {
+extern "C" void dcamp_ios_start_push(void (*failure)(bool)) {
     dispatch_async(dispatch_get_main_queue(), ^{
+        onRegistrationFailure = failure;
         UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
-        if (!responseDelegate || center.delegate != responseDelegate || registrationPending) {
+        if (!responseDelegate || center.delegate != responseDelegate) {
+            onRegistrationFailure(false);
             return;
         }
 
         UIApplication *application = UIApplication.sharedApplication;
         if (!installRegistrationCallbacks(application.delegate)) {
             NSLog(@"dcamp push could not attach APNs registration callbacks");
+            onRegistrationFailure(false);
             return;
         }
 
-        registrationPending = YES;
         [center requestAuthorizationWithOptions:(UNAuthorizationOptionAlert |
                                                  UNAuthorizationOptionBadge |
                                                  UNAuthorizationOptionSound)
                               completionHandler:^(BOOL granted, NSError *error) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (!granted || error) {
-                    registrationPending = NO;
+                    onRegistrationFailure(!error);
                     if (error) {
                         NSLog(@"dcamp notification authorization failed (%@ %ld)", error.domain, (long)error.code);
                     }

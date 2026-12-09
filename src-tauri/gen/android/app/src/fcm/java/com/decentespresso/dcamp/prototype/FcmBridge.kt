@@ -32,7 +32,15 @@ internal class FcmBridge(private val activity: MainActivity) {
       ) {
         permissionRequests.add(onResult)
         if (permissionRequests.size == 1) {
-          permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+          try {
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+          } catch (_: IllegalStateException) {
+            permissionRequests.clear()
+            onResult(null, "fcm_unavailable")
+          } catch (_: SecurityException) {
+            permissionRequests.clear()
+            onResult(null, "fcm_unavailable")
+          }
         }
       } else {
         fetchToken(onResult)

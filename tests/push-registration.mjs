@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { chromium } from "playwright";
+
+const source = readFileSync(new URL("../src-tauri/src/push.js", import.meta.url), "utf8");
+const css = readFileSync(new URL("../baseline/spa/dcamp.css", import.meta.url), "utf8");
+const preferenceKey = "dcamp_prototype_push_member";
+const bindingKey = "dcamp_prototype_push_binding";
+
+async function fixture(run) {
+  const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+  try {
+    const context = await browser.newContext({ serviceWorkers: "block" });
+    const page = await context.newPage();
+    const writes = [];
+    let failRegistration = false;
+    let failUnregister = false;
+    await context.route("**/*", async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (request.method() === "GET" && url.href === "https://decentespresso.com/dcamp/") {
+        return route.fulfill({
+          contentType: "text/html",
+          body: '<link rel="stylesheet" href="/fixture.css"><main id="app"><div class="set-page"></div></main>',
+        });
+      }
+      if (request.method() === "GET" && url.href === "https://decentespresso.com/fixture.css") {
+        return route.fulfill({ contentType: "text/css", body: css });
+      }
+      if (request.method() === "POST" && url.pathname === "/support/dcamp/api.adp") {
+        const action = url.searchParams.get("action");
+        writes.push([action, Object.fromEntries(new URLSearchParams(request.postData() ?? ""))]);
+        if (action === "push_register" && failRegistration) return route.fulfill({ json: { ok: false } });
+        if (action === "push_unregister" && failUnregister) return route.abort();
+        return route.fulfill({ json: { ok: true } });
+      }
+      return route.abort();
+    });
+    await page.addInitScript(() => {
+      window.DCAMP_AUTHED = true;
+      window.dcampApp = { state: () => ({ me: { id: 17 } }), t: (text) => text };
+      window.setInterval = (callback) => { window.pollPush = callback; };
+      window.pushStarts = 0;
+      window.__TAURI_INTERNALS__ = {
+        invoke: async (command) => {
+          switch (command) {
+            case "plugin:dcamp-push|take_route":
+              return null;
+            case "plugin:dcamp-push|start":
+              window.pushStarts++;
+              return;
+            case "plugin:dcamp-push|token":
+              if (window.pushError) throw window.pushError;
+              return window.pushToken ?? null;
+            default:
+              throw new Error(command);
+          }
+        },
+      };
+    });
+    await page.addInitScript({ content: `const dcampPushPlatform = "apns";\n${source}` });
+    await page.goto("https://decentespresso.com/dcamp/");
+    await run({
+      page,
+      writes,
+      enable: page.getByRole("button", { name: "Enable device notifications" }),
+      disable: page.getByRole("button", { name: "Turn off device notifications" }),
+      retry: page.getByRole("button", { name: "Retry device notification registration" }),
+      status: (text) => page.getByRole("status").filter({ hasText: text }).waitFor(),
+      rejectRegistration: () => { failRegistration = true; },
+      acceptRegistration: () => { failRegistration = false; },
+      rejectUnregister: () => { failUnregister = true; },
+    });
+  } finally {
+    await browser.close();
+  }
+}
+
+test("push stays opt-in, reports native failures, and retries explicitly", () => fixture(async ({
+  page, writes, enable, disable, retry, status,
+}) => {
+  assert.equal(await page.evaluate(() => window.pushStarts), 0);
+  assert.deepEqual(writes, []);
+  assert.equal(await retry.isVisible(), false);
+  await enable.click();
+  await status("Waiting for device notification registration");
+  assert.equal(await retry.isVisible(), false);
+
+  await page.evaluate(() => {
+    window.pushError = "permission_denied";
+    window.pollPush();
+  });
+  await status("Allow notifications in system settings");
+  await retry.waitFor();
+  await page.evaluate(() => window.pollPush());
+  assert.equal(await page.evaluate(() => window.pushStarts), 1);
+  assert.deepEqual(writes, []);
+
+  await page.evaluate(() => { window.pushError = "registration_failed"; });
+  await retry.click();
+  await status("Couldn’t register this device");
+  assert.equal(await page.evaluate(() => window.pushStarts), 2);
+
+  await page.evaluate(() => {
+    window.pushError = "";
+    window.pushToken = "apns-token";
+  });
+  await retry.click();
+  await status("Device notifications are enabled");
+  assert.equal(await retry.isVisible(), false);
+  assert.equal(await page.evaluate(() => window.pushStarts), 3);
+  assert.deepEqual(writes, [["push_register", { platform: "apns", token: "apns-token" }]]);
+
+  await disable.click();
+  await enable.waitFor();
+  assert.deepEqual(writes.at(-1), ["push_unregister", { token: "apns-token" }]);
+  assert.deepEqual(await page.evaluate((keys) => keys.map((key) => localStorage.getItem(key)),
+    [preferenceKey, bindingKey]), [null, null]);
+}));
+
+test("server rejection can be retried without another native start, then logout unregisters", () => fixture(async ({
+  page, writes, enable, retry, status, rejectRegistration, acceptRegistration,
+}) => {
+  rejectRegistration();
+  await page.evaluate(() => { window.pushToken = "apns-token"; });
+  await enable.click();
+  await status("Couldn’t save device notification registration");
+  assert.equal(writes.length, 1);
+  await page.evaluate(() => window.pollPush());
+  acceptRegistration();
+  await retry.click();
+  await status("Device notifications are enabled");
+  assert.equal(await page.evaluate(() => window.pushStarts), 1);
+  assert.equal(writes.filter(([action]) => action === "push_register").length, 2);
+  await page.evaluate(() => fetch("/support/dcamp/api.adp?action=auth_logout", { method: "POST" }));
+  assert.deepEqual(writes.slice(-2), [
+    ["push_unregister", { token: "apns-token" }],
+    ["auth_logout", {}],
+  ]);
+  assert.deepEqual(await page.evaluate((keys) => keys.map((key) => localStorage.getItem(key)),
+    [preferenceKey, bindingKey]), [null, null]);
+}));
+
+test("logout tries to remove an unconfirmed binding and proceeds if cleanup fails", () => fixture(async ({
+  page, writes, enable, status, rejectRegistration, rejectUnregister,
+}) => {
+  rejectRegistration();
+  rejectUnregister();
+  await page.evaluate(() => { window.pushToken = "apns-token"; });
+  await enable.click();
+  await status("Couldn’t save device notification registration");
+  await page.evaluate(() => fetch("/support/dcamp/api.adp?action=auth_logout", { method: "POST" }));
+  assert.deepEqual(writes.slice(-2), [
+    ["push_unregister", { token: "apns-token" }],
+    ["auth_logout", {}],
+  ]);
+  assert.deepEqual(await page.evaluate((keys) => keys.map((key) => localStorage.getItem(key)),
+    [preferenceKey, bindingKey]), [null, JSON.stringify({ member: "17", token: "apns-token" })]);
+}));

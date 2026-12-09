@@ -18,4 +18,8 @@ The prototype keeps remote notifications disabled in ordinary builds. After a de
 
 ## Deployment acceptance
 
+My settings shows registration progress, permission denial, native errors, and backend errors. After a reported error, use **Retry device notification registration**. If permission was denied, allow notifications in the operating system settings first. A backend registration error can also retry on the next foreground poll after the 30-second delay.
+
+The client waits for the native completion callback while registration is pending. If the system is still waiting for an answer to its permission prompt or APNs is waiting for connectivity, the setting continues to show progress until the system responds. The client only offers native retry after the system reports a failure.
+
 After the decision to deploy, verify a real dcamp notification on each enabled platform from foreground, background, and cold launch. Cover permission denial, token refresh, sign-out while offline, account switching, and a tap on a notification from a previous account. Confirm cleanup and routing on a controlled backend before enabling delivery for production accounts.

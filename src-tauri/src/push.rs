@@ -3,12 +3,19 @@ use std::ffi::{c_char, CStr};
 use std::sync::Mutex;
 use tauri::{plugin::TauriPlugin, Runtime, Webview};
 
-static DEVICE_TOKEN: Mutex<Option<String>> = Mutex::new(None);
+enum Registration {
+    Idle,
+    Pending,
+    Ready(String),
+    Failed(&'static str),
+}
+
+static REGISTRATION: Mutex<Registration> = Mutex::new(Registration::Idle);
 static PENDING_ROUTE: Mutex<Option<String>> = Mutex::new(None);
 
 #[cfg(target_os = "ios")]
 extern "C" {
-    fn dcamp_ios_start_push();
+    fn dcamp_ios_start_push(failure: unsafe extern "C" fn(bool));
     fn dcamp_ios_prepare_push(
         token: unsafe extern "C" fn(*const c_char),
         route: unsafe extern "C" fn(*const c_char),
@@ -22,6 +29,15 @@ unsafe extern "C" fn dcamp_push_token(value: *const c_char) {
             receive_token(token);
         }
     }
+}
+
+#[cfg(target_os = "ios")]
+unsafe extern "C" fn dcamp_push_failure(denied: bool) {
+    receive_failure(if denied {
+        "permission_denied"
+    } else {
+        "registration_failed"
+    });
 }
 
 #[cfg(target_os = "ios")]
@@ -46,8 +62,14 @@ pub fn receive_token(token: &str) {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"_-:".contains(&b))
     {
-        *DEVICE_TOKEN.lock().unwrap() = Some(token.into());
+        *REGISTRATION.lock().unwrap() = Registration::Ready(token.into());
+    } else {
+        receive_failure("registration_failed");
     }
+}
+
+pub fn receive_failure(reason: &'static str) {
+    *REGISTRATION.lock().unwrap() = Registration::Failed(reason);
 }
 
 pub fn receive_route(route: &str) {
@@ -62,13 +84,23 @@ pub extern "system" fn Java_com_decentespresso_dcamp_prototype_MainActivity_nati
     mut env: jni::JNIEnv,
     _class: jni::objects::JClass,
     token: jni::objects::JString,
-    _error: jni::objects::JString,
+    error: jni::objects::JString,
 ) {
     if !token.is_null() {
         if let Ok(token) = env.get_string(&token) {
             receive_token(&token.to_string_lossy());
+            return;
         }
     }
+    let denied = !error.is_null()
+        && env
+            .get_string(&error)
+            .is_ok_and(|error| error.to_string_lossy() == "notification_permission_denied");
+    receive_failure(if denied {
+        "permission_denied"
+    } else {
+        "registration_failed"
+    });
 }
 
 #[cfg(target_os = "android")]
@@ -98,25 +130,50 @@ fn check_origin<R: Runtime>(webview: &Webview<R>) -> Result<(), String> {
 #[tauri::command]
 fn start<R: Runtime>(webview: Webview<R>) -> Result<(), String> {
     check_origin(&webview)?;
+    {
+        let mut registration = REGISTRATION.lock().unwrap();
+        if matches!(*registration, Registration::Pending) {
+            return Ok(());
+        }
+        *registration = Registration::Pending;
+    }
     #[cfg(target_os = "ios")]
-    let result = webview.run_on_main_thread(|| unsafe { dcamp_ios_start_push() });
+    let result = webview.run_on_main_thread(|| unsafe { dcamp_ios_start_push(dcamp_push_failure) });
     #[cfg(target_os = "macos")]
     let result = webview.run_on_main_thread(crate::macos_push::start);
     #[cfg(target_os = "android")]
     let result = webview.with_webview(|platform| {
         platform.jni_handle().exec(|env, activity, _| {
-            if let Err(error) = env.call_method(activity, "startPush", "()Z", &[]) {
-                eprintln!("Couldn't start Android notifications: {error}");
+            match env
+                .call_method(activity, "startPush", "()Z", &[])
+                .and_then(|value| value.z())
+            {
+                Ok(true) => {}
+                Ok(false) => receive_failure("registration_failed"),
+                Err(error) => {
+                    if matches!(error, jni::errors::Error::JavaException) {
+                        let _ = env.exception_clear();
+                    }
+                    eprintln!("Couldn't start Android notifications: {error}");
+                    receive_failure("registration_failed");
+                }
             }
         });
     });
-    result.map_err(|error| error.to_string())
+    result.map_err(|error| {
+        receive_failure("registration_failed");
+        error.to_string()
+    })
 }
 
 #[tauri::command]
 fn token<R: Runtime>(webview: Webview<R>) -> Result<Option<String>, String> {
     check_origin(&webview)?;
-    Ok(DEVICE_TOKEN.lock().unwrap().clone())
+    match &*REGISTRATION.lock().unwrap() {
+        Registration::Idle | Registration::Pending => Ok(None),
+        Registration::Ready(token) => Ok(Some(token.clone())),
+        Registration::Failed(reason) => Err((*reason).into()),
+    }
 }
 
 #[tauri::command]

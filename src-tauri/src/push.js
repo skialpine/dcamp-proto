@@ -14,7 +14,9 @@
   const binding = () => JSON.parse(localStorage.getItem(bindingKey) || "null");
   const enabledFor = (id) => !!id && localStorage.getItem(preferenceKey) === id;
   let running;
-  let started = false;
+  let nativeMember;
+  let registrationStatus = "";
+  let paintSetting = () => {};
   let loggingOut = false;
   let retryAfter = 0;
 
@@ -47,7 +49,12 @@
 
   function openRoute(envelope, id) {
     if (!envelope) return;
-    const notification = JSON.parse(envelope);
+    let notification;
+    try {
+      notification = JSON.parse(envelope);
+    } catch {
+      return;
+    }
     if (notification?.person_id !== id || typeof notification.route !== "string") return;
     const route = notification.route;
     const token = route.replace(/^#/, "");
@@ -59,34 +66,63 @@
 
   async function sync(id) {
     const saved = binding();
-    const route = await invoke("take_route");
+    const route = await invoke("take_route").catch(() => null);
     if (saved?.member === id && saved.confirmed && enabledFor(id) && member() === id && !loggingOut) {
       openRoute(route, id);
     }
     // A failed unregister leaves the previous binding in place. Do not reuse
     // that installation's token for another account without cleaning it up.
-    if (!enabledFor(id) || loggingOut || (saved && saved.member !== id)) return;
-    if (!started) {
-      await invoke("start");
-      started = true;
+    if (!enabledFor(id) || member() !== id || loggingOut || (saved && saved.member !== id)) return;
+    if (nativeMember !== id) {
+      nativeMember = id;
+      registrationStatus = "pending";
+      retryAfter = 0;
+      try {
+        await invoke("start");
+      } catch {
+        registrationStatus = "native_failed";
+      }
     }
-    const token = await invoke("token");
-    if (!token || (saved?.token === token && saved.confirmed) || Date.now() < retryAfter ||
-        loggingOut || member() !== id || !enabledFor(id)) return;
-    if (saved && saved.token !== token) await removeBinding(id);
-    if (loggingOut || member() !== id || !enabledFor(id)) return;
-    // Persist the attempted binding before making the request. A lost response
-    // may still mean the server accepted it, so logout must unregister it.
-    localStorage.setItem(bindingKey, JSON.stringify({ member: id, token }));
+    if (registrationStatus === "permission_denied" || registrationStatus === "native_failed") return;
+
+    let token;
+    try {
+      token = await invoke("token");
+    } catch (error) {
+      registrationStatus = error === "permission_denied" ? "permission_denied" : "native_failed";
+      return;
+    }
+    if (!token || loggingOut || member() !== id || !enabledFor(id)) return;
+    if (saved?.token === token && saved.confirmed) {
+      registrationStatus = "enabled";
+      return;
+    }
+    if (Date.now() < retryAfter) return;
+
     retryAfter = Date.now() + 30000;
-    await post("push_register", { platform: dcampPushPlatform, token });
-    localStorage.setItem(bindingKey, JSON.stringify({ member: id, token, confirmed: true }));
+    registrationStatus = "pending";
+    paintSetting();
+    try {
+      if (saved && saved.token !== token) await removeBinding(id);
+      if (loggingOut || member() !== id || !enabledFor(id)) return;
+      // A lost response may still mean the server accepted the binding.
+      // Persist the attempt before sending so opt-out and logout can remove it.
+      localStorage.setItem(bindingKey, JSON.stringify({ member: id, token }));
+      await post("push_register", { platform: dcampPushPlatform, token });
+      localStorage.setItem(bindingKey, JSON.stringify({ member: id, token, confirmed: true }));
+      registrationStatus = "enabled";
+    } catch {
+      registrationStatus = "server_failed";
+    }
   }
 
   function poll() {
     const id = member();
     if (!id || loggingOut || running || document.hidden || (!enabledFor(id) && !binding())) return;
-    running = sync(id).catch(() => {}).finally(() => { running = undefined; });
+    running = sync(id).catch(() => {}).finally(() => {
+      running = undefined;
+      paintSetting();
+    });
   }
 
   window.fetch = async (input, options) => {
@@ -110,50 +146,83 @@
   function mountSetting() {
     const settings = document.querySelector("#app .set-page");
     const id = member();
-    if (!settings || !id || settings.querySelector("#dcamp-push-setting")) return;
+    if (!settings || !id) return;
+    const existing = settings.querySelector("#dcamp-push-setting");
+    if (existing?.dataset.member === id) return;
+    existing?.remove();
     const field = document.createElement("div");
     const button = document.createElement("button");
     const status = document.createElement("p");
+    const retry = document.createElement("button");
+    let settingError = "";
     field.id = "dcamp-push-setting";
     field.className = "field";
+    field.dataset.member = id;
     button.type = "button";
     button.className = "btn";
+    retry.type = "button";
+    retry.className = "btn";
     status.setAttribute("role", "status");
     const t = (label) => window.dcampApp?.t(label) ?? label;
+    retry.textContent = t("Retry device notification registration");
     function paint() {
-      button.textContent = t(enabledFor(id) || binding()?.member === id
+      const buttonLabel = t(enabledFor(id) || binding()?.member === id
         ? "Turn off device notifications"
         : "Enable device notifications");
+      if (button.textContent !== buttonLabel) button.textContent = buttonLabel;
+      const state = enabledFor(id) ? (nativeMember === id ? registrationStatus : "pending") : "";
+      const message = settingError || {
+        pending: "Waiting for device notification registration…",
+        enabled: "Device notifications are enabled.",
+        permission_denied: "Notification permission is off. Allow notifications in system settings, then retry.",
+        native_failed: "Couldn’t register this device for notifications. Try again.",
+        server_failed: "Couldn’t save device notification registration. Try again.",
+      }[state];
+      const statusLabel = message ? t(message) : "";
+      if (status.textContent !== statusLabel) status.textContent = statusLabel;
+      const hideRetry = !["permission_denied", "native_failed", "server_failed"].includes(state);
+      retry.hidden = hideRetry;
+      retry.classList.toggle("hidden", hideRetry);
     }
+    retry.addEventListener("click", async () => {
+      await running;
+      if (member() !== id || !enabledFor(id) || loggingOut || retry.hidden) return;
+      if (registrationStatus !== "server_failed") nativeMember = undefined;
+      registrationStatus = "pending";
+      retryAfter = 0;
+      paint();
+      poll();
+    });
     button.addEventListener("click", async () => {
       if (member() !== id || loggingOut) return;
       button.disabled = true;
+      settingError = "";
       try {
         if (enabledFor(id) || binding()?.member === id) {
           localStorage.removeItem(preferenceKey);
           await running;
           await removeBinding(id);
+          nativeMember = undefined;
         } else {
           const saved = binding();
           if (saved && saved.member !== id) {
-            status.textContent = t("Sign in to the previous account to turn off its device notifications first.");
+            settingError = "Sign in to the previous account to turn off its device notifications first.";
             return;
           }
-          started = false;
-          retryAfter = 0;
+          nativeMember = undefined;
           localStorage.setItem(preferenceKey, id);
           poll();
         }
-        status.textContent = "";
       } catch {
-        status.textContent = t("Couldn’t update device notifications. Try again.");
+        settingError = "Couldn’t update device notifications. Try again.";
       } finally {
         paint();
         button.disabled = false;
       }
     });
+    paintSetting = paint;
     paint();
-    field.append(button, status);
+    field.append(button, status, retry);
     settings.prepend(field);
   }
 

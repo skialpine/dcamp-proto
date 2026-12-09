@@ -1,4 +1,4 @@
-use std::cell::{Cell, OnceCell};
+use std::cell::OnceCell;
 use std::ffi::CStr;
 use std::fmt::Write;
 use std::ptr;
@@ -19,7 +19,6 @@ use objc2_user_notifications::{
 thread_local! {
     // The notification center holds its delegate weakly.
     static RESPONSE_DELEGATE: OnceCell<Retained<ResponseDelegate>> = const { OnceCell::new() };
-    static REGISTRATION_PENDING: Cell<bool> = const { Cell::new(false) };
 }
 
 define_class!(
@@ -97,11 +96,7 @@ fn string_field(user_info: &NSDictionary, key: &str) -> Option<String> {
 }
 
 extern "C" fn did_register(_: &AnyObject, _: Sel, _: &NSApplication, token: &NSData) {
-    REGISTRATION_PENDING.set(false);
     let bytes = token.to_vec();
-    if bytes.is_empty() {
-        return;
-    }
     let mut hex = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
         let _ = write!(&mut hex, "{byte:02x}");
@@ -110,7 +105,7 @@ extern "C" fn did_register(_: &AnyObject, _: Sel, _: &NSApplication, token: &NSD
 }
 
 extern "C" fn did_fail_to_register(_: &AnyObject, _: Sel, _: &NSApplication, error: &NSError) {
-    REGISTRATION_PENDING.set(false);
+    crate::push::receive_failure("registration_failed");
     eprintln!(
         "dcamp APNs registration failed ({} {})",
         error.domain(),
@@ -192,9 +187,11 @@ pub fn prepare() {
 pub fn start() {
     let Some(main) = MainThreadMarker::new() else {
         eprintln!("dcamp push start requires the main thread");
+        crate::push::receive_failure("registration_failed");
         return;
     };
-    if REGISTRATION_PENDING.get() || NSBundle::mainBundle().bundleIdentifier().is_none() {
+    if NSBundle::mainBundle().bundleIdentifier().is_none() {
+        crate::push::receive_failure("registration_failed");
         return;
     }
 
@@ -207,11 +204,12 @@ pub fn start() {
     });
     if !owns_delegate || !install_registration_callbacks(&NSApplication::sharedApplication(main)) {
         eprintln!("dcamp push could not attach notification callbacks");
+        crate::push::receive_failure("registration_failed");
         return;
     }
 
-    REGISTRATION_PENDING.set(true);
     let completion = RcBlock::new(|granted: objc2::runtime::Bool, error: *mut NSError| {
+        let denied = !granted.as_bool() && error.is_null();
         let authorized = granted.as_bool() && error.is_null();
         if let Some(error) = unsafe { error.as_ref() } {
             eprintln!(
@@ -227,7 +225,11 @@ pub fn start() {
                     return;
                 }
             }
-            REGISTRATION_PENDING.set(false);
+            crate::push::receive_failure(if denied {
+                "permission_denied"
+            } else {
+                "registration_failed"
+            });
         });
     });
     center.requestAuthorizationWithOptions_completionHandler(
