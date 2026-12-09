@@ -140,6 +140,7 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - Android member flows (API 36 emulator): verified bookmark add and remove for topics and replies, exact reply landing, Search filters and stale links, Problems presets and Back, compact chat quotes and room drafts, and compact and tablet-width DM history and anchors. The topic composer opened and dismissed the native attachment picker, then recovered from mocked upload and submit failures. Settings changes reloaded from the mocked account. No fixture contacted the production API.
 - Android system bar insets (API 36 emulator): the signed-in toolbar starts below the status bar, and the WebView ends above the navigation bar after an in-place APK update.
 - Android live member walkthrough (API 36 emulator): Search returned results and in-app Back returned to Home. Bookmarks opened, New displayed unread rows inline, and General Forum returned to Home. An Android text share intent opened the signed-in DM recipient picker with the expected link and returned to Home when cancelled. No posts, messages, uploads, or explicit read changes were initiated.
+- Android native attachment selection (API 36 emulator): selected a fixture PNG through Downloads. Trix received the exact fixture bytes and displayed an attachment in the draft. The upload request was intercepted locally.
 
 ## Evidence still needed
 
