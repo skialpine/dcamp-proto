@@ -6,7 +6,7 @@ When a member opens a topic from New and taps Back, the current SPA renders Home
 
 Give New its own history destination and render the unread list directly on return. Reuse the existing list, refresh, pagination, and read actions. Restore the user's list position once the relevant rows are available.
 
-Verify that New → topic → Back returns to the list without rendering Home or requesting its summary, and that the viewed topic's read state and unread count update as expected. Check both the in-app Back control and browser Back.
+Verify that New → topic → Back returns to the list without rendering Home or requesting its summary, and that the viewed topic's read state and unread count update as expected. Check both the in-app Back control and browser Back. For keyboard navigation, place focus on the restored list or its New control so the user can continue without tabbing from the top of the page.
 
 The prototype currently waits for the inline list before showing the view again. The direct route is a follow-up improvement to the shared SPA.
 

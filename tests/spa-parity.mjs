@@ -323,7 +323,7 @@ try {
   await postedReply.getByRole("button", { name: "Share link", exact: true }).click();
   assert.equal(await page.evaluate(() => window.fixtureSharedURL), origin + replyPath);
   projectsDelay = true;
-  await page.getByRole("button", { name: "Go back" }).click();
+  await page.getByRole("button", { name: "Go back" }).press("Enter");
   await page.waitForFunction(
     () =>
       location.pathname === "/dcamp/" &&

@@ -5,7 +5,7 @@
   "scripts": {
     "tauri": "tauri",
     "build:spa": "node scripts/build-spa.mjs",
-    "test:spa": "node tests/spa-parity.mjs && node tests/popup-links.mjs && node tests/text-reflow.mjs && node tests/search-parity.mjs && node tests/dm-parity.mjs && node tests/new-feed-parity.mjs && node tests/permissions-parity.mjs",
+    "test:spa": "node --test --test-concurrency=3 tests/*.mjs",
     "build:linux": "tauri build --bundles deb --config src-tauri/desktop-bundle.json -- --locked",
     "build:windows": "tauri build --bundles nsis --config src-tauri/desktop-bundle.json -- --locked"
   },

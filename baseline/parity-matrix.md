@@ -91,6 +91,9 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - READ-06 (offline): the New list fixture verified unread counts, pagination cursors, duplicate suppression, and the final-page control. A pagination failure preserves the visible rows. Try again reloads the first page and makes pagination available again.
 - WRITE-01 and TALK-01/02 (role checks): the intercepted fixture verified that posting-enabled ordinary members have new topic, reply, chat, and DM controls. Read-only members can view the corresponding content, with posting controls absent and read-only notices shown on composer screens. Real account enforcement remains open.
 - NATIVE-01B (shortcut coverage): the intercepted test verified that the literal Plus key with the platform modifier increases text independently of the native Equal accelerator. The Mac View menu changed the visible text size and restored the previous setting. UI automation did not verify the physical key chord.
+- READ-07 (offline): the pinned SPA follow, unfollow, mute, and unmute flows sent the expected action parameters to intercepted endpoints. The controls reflected saved state after reload and recovered after rejected follow and mute requests.
+- WRITE-01 (offline draft): a full reload restored the unsent new-topic subject and bold body formatting. The intercepted fixture recorded zero write attempts.
+- NAV-01 (keyboard): Enter on the in-app Back button restored the inline New list. Automatic focus placement on the restored list remains open.
 
 ## Evidence still needed
 
