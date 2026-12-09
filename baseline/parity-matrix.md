@@ -138,6 +138,7 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - Android offline (API 36 emulator): cold launch with both Wi-Fi and mobile data disabled showed the offline screen. Restoring Wi-Fi reopened the hosted sign-in automatically.
 
 - Android member flows (API 36 emulator): verified bookmark add and remove for topics and replies, exact reply landing, Search filters and stale links, Problems presets and Back, compact chat quotes and room drafts, and compact and tablet-width DM history and anchors. The topic composer opened and dismissed the native attachment picker, then recovered from mocked upload and submit failures. Settings changes reloaded from the mocked account. No fixture contacted the production API.
+- Android system bar insets (API 36 emulator): the signed-in toolbar starts below the status bar, and the WebView ends above the navigation bar after an in-place APK update.
 
 ## Evidence still needed
 

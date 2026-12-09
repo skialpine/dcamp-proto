@@ -7,9 +7,13 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.util.Log
+import android.view.View
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import kotlin.math.roundToInt
 
 class MainActivity : TauriActivity() {
@@ -52,6 +56,15 @@ class MainActivity : TauriActivity() {
     if (savedInstanceState == null) sharedLinks.accept(intent)
     else sharedLinks.restore(savedInstanceState)
     super.onCreate(savedInstanceState)
+    val content = findViewById<View>(android.R.id.content)
+    ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+      val safeArea = insets.getInsets(
+        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+      )
+      view.updatePadding(safeArea.left, safeArea.top, safeArea.right, safeArea.bottom)
+      insets
+    }
+    ViewCompat.requestApplyInsets(content)
     connectivity.registerDefaultNetworkCallback(networkCallback)
   }
 
