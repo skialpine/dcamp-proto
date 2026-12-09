@@ -1,14 +1,17 @@
 package com.decentespresso.dcamp.prototype
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
+import kotlin.math.roundToInt
 
 class MainActivity : TauriActivity() {
   private val fcmBridge = FcmBridge(this)
   private val sharedLinks = SharedLinkInbox()
+  private var contentWebView: WebView? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -19,7 +22,18 @@ class MainActivity : TauriActivity() {
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
+    contentWebView = webView
+    updateTextZoom(resources.configuration)
     sharedLinks.attach(webView)
+  }
+
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    updateTextZoom(newConfig)
+  }
+
+  private fun updateTextZoom(config: Configuration) {
+    contentWebView?.settings?.textZoom = (config.fontScale * 100).roundToInt()
   }
 
   override fun onResume() {
@@ -39,6 +53,7 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onDestroy() {
+    contentWebView = null
     sharedLinks.detach()
     super.onDestroy()
   }

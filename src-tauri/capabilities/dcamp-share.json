@@ -1,9 +1,9 @@
 {
   "identifier": "dcamp-share",
-  "description": "Share dcamp conversation links through Apple’s system share controls.",
+  "description": "Share dcamp conversation links through the system share sheet.",
   "webviews": ["main"],
   "local": false,
   "remote": { "urls": ["https://decentespresso.com"] },
-  "platforms": ["iOS", "macOS"],
+  "platforms": ["iOS", "macOS", "android"],
   "permissions": ["dcamp-share:allow-share-link"]
 }

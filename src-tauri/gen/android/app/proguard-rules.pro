@@ -25,3 +25,8 @@
     private static native void nativeOnFcmRoute(java.lang.String);
     private static native void nativeOnFcmToken(java.lang.String, java.lang.String);
 }
+
+-keep class com.decentespresso.dcamp.prototype.DcampSharePlugin {
+    public <init>(android.app.Activity);
+    public void shareLink(app.tauri.plugin.Invoke);
+}

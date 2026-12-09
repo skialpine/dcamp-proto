@@ -16,7 +16,7 @@ mod pull_to_refresh;
     any(target_os = "ios", target_os = "macos", target_os = "android")
 ))]
 mod push;
-#[cfg(any(target_os = "ios", target_os = "macos"))]
+#[cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))]
 mod share;
 #[cfg(target_os = "ios")]
 mod text_size;
@@ -85,8 +85,12 @@ pub fn run() {
     );
 
     let script = format!(
-        "{script}\n(() => {{ const appleNativeShare = {};\n{}\n}})();",
-        cfg!(any(target_os = "ios", target_os = "macos")),
+        "{script}\n(() => {{ const dcampNativeShare = {};\n{}\n}})();",
+        cfg!(any(
+            target_os = "ios",
+            target_os = "macos",
+            target_os = "android"
+        )),
         include_str!("../../frontend/dcamp-share-link.js")
     );
     let navigation = tauri::plugin::Builder::<_, ()>::new("dcamp-navigation")
@@ -105,7 +109,7 @@ pub fn run() {
         .build();
 
     let builder = tauri::Builder::default();
-    #[cfg(any(target_os = "ios", target_os = "macos"))]
+    #[cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))]
     let builder = builder.plugin(share::plugin());
     #[cfg(target_os = "ios")]
     let builder = builder

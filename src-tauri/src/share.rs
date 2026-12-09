@@ -1,14 +1,24 @@
 #[cfg(target_os = "ios")]
 use objc2::MainThreadOnly;
+#[cfg(not(target_os = "android"))]
 use objc2::{runtime::AnyObject, MainThreadMarker};
+#[cfg(not(target_os = "android"))]
 use objc2_foundation::{NSArray, NSString, NSURL};
-use tauri::{plugin::TauriPlugin, webview::PlatformWebview, Runtime, Url, Webview};
+#[cfg(not(target_os = "android"))]
+use tauri::webview::PlatformWebview;
+#[cfg(target_os = "android")]
+use tauri::{plugin::PluginHandle, Manager};
+use tauri::{plugin::TauriPlugin, Runtime, Url, Webview};
 
 #[tauri::command]
 async fn share_link<R: Runtime>(webview: Webview<R>, url: String) -> Result<(), String> {
     let current = webview.url().map_err(|error| error.to_string())?;
     let url = Url::parse(&url).map_err(|_| "Invalid dcamp link")?;
+    let current_path = current.path();
     if !crate::is_dcamp_origin(&current)
+        || !(matches!(current_path, "/dcamp" | "/support/dcamp")
+            || current_path.starts_with("/dcamp/")
+            || current_path.starts_with("/support/dcamp/"))
         || !crate::is_dcamp_origin(&url)
         || !url.path().starts_with("/dcamp/")
         || !url.username().is_empty()
@@ -17,6 +27,23 @@ async fn share_link<R: Runtime>(webview: Webview<R>, url: String) -> Result<(), 
         return Err("Only dcamp links can be shared".into());
     }
 
+    #[cfg(target_os = "android")]
+    return webview
+        .state::<PluginHandle<R>>()
+        .run_mobile_plugin_with_webview_async(
+            &webview,
+            "shareLink",
+            std::collections::BTreeMap::from([("url", url.as_str())]),
+        )
+        .await
+        .map_err(|error| error.to_string());
+
+    #[cfg(not(target_os = "android"))]
+    share_on_apple(webview, url).await
+}
+
+#[cfg(not(target_os = "android"))]
+async fn share_on_apple<R: Runtime>(webview: Webview<R>, url: Url) -> Result<(), String> {
     let (sender, mut result) = tauri::async_runtime::channel(1);
     webview
         .with_webview(move |view| {
@@ -113,7 +140,14 @@ fn show_picker(
 }
 
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    tauri::plugin::Builder::<R, ()>::new("dcamp-share")
-        .invoke_handler(tauri::generate_handler![share_link])
-        .build()
+    let builder = tauri::plugin::Builder::<R, ()>::new("dcamp-share")
+        .invoke_handler(tauri::generate_handler![share_link]);
+    #[cfg(target_os = "android")]
+    let builder = builder.setup(|app, api| {
+        let handle =
+            api.register_android_plugin("com.decentespresso.dcamp.prototype", "DcampSharePlugin")?;
+        app.manage(handle);
+        Ok(())
+    });
+    builder.build()
 }

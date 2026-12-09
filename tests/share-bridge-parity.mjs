@@ -105,7 +105,7 @@ try {
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
   await page.addScriptTag({
-    content: `(() => { const appleNativeShare = true; ${source("frontend/dcamp-share-link.js")} })()`,
+    content: `(() => { const dcampNativeShare = true; ${source("frontend/dcamp-share-link.js")} })()`,
   });
   await page.getByRole("button", { name: "Actions" }).click();
   await page.getByRole("button", { name: "Share link", exact: true }).click();

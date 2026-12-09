@@ -20,7 +20,7 @@
     button.addEventListener("click", async click => {
       click.stopPropagation();
       try {
-        if (typeof appleNativeShare !== "undefined" && appleNativeShare) {
+        if (typeof dcampNativeShare !== "undefined" && dcampNativeShare) {
           await window.__TAURI_INTERNALS__.invoke("plugin:dcamp-share|share_link", { url: url.href });
         } else if (navigator.share) {
           await navigator.share({ url: url.href });
