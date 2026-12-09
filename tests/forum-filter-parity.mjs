@@ -5,6 +5,7 @@ import { expect } from "playwright/test";
 
 const origin = "https://decentespresso.com";
 const boardPath = "/dcamp/problems/";
+const solvedPath = `${boardPath}fixture-seal-issue`;
 const apiPath = "/support/dcamp/api.adp";
 const readAsset = (name) => readFileSync(new URL(`../baseline/spa/${name}`, import.meta.url));
 const html = readAsset("index.html").toString().replace(
@@ -28,7 +29,17 @@ const messages = [
   { id: 15, subject: "Canadian seal issue", author: member, country: "CA", comment_count: 14, status: "solved" },
 ].map((message) => ({ ...message, project_id: board.id, created_at: createdAt, lang: "en" }));
 
+const solvedTopic = { ...messages[4], slug: "fixture-seal-issue", body: "<p>Fixture seal topic body</p>" };
+
+const comments = [
+  { id: 51, created_at: createdAt - 120, body: "<p>Read before the last visit.</p>".repeat(30) },
+  { id: 52, created_at: createdAt - 30, body: "<p>First unread reply.</p>".repeat(30) },
+  { id: 53, created_at: createdAt - 10, body: "<p>Newest unread reply.</p>" },
+].map((comment) => ({ ...comment, author: neighbor, author_country: "CA", lang: "en" }));
+
 const fixtures = {
+  msg_link: { id: solvedTopic.id, project_id: board.id, slug: solvedTopic.slug, board_slug: board.slug },
+  message: { message: solvedTopic, comments, last_visit: createdAt - 60, project_name: board.name },
   bootstrap: { me: member, projects: [board], categories: [], lang: "en", bc_linked: 1 },
   categories: { categories: [] },
   activity_unread: { unread: 0 },
@@ -47,6 +58,9 @@ const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_C
 
 async function openBoard() {
   const context = await browser.newContext({ serviceWorkers: "block" });
+  await context.addInitScript({
+    content: readFileSync(new URL("../frontend/dcamp-back-navigation.js", import.meta.url), "utf8"),
+  });
   await context.routeWebSocket("**/*", (socket) => socket.close());
   // Every response is local. Only the two preset mutations can modify the in-memory fixture.
   await context.route("**/*", async (route) => {
@@ -126,8 +140,8 @@ const popular = { popular: "1" };
 const combined = { ...popular, countries: "CA,AU" };
 const expectedRequests = [];
 
-async function expectBoard(page, ids, filters = {}) {
-  expectedRequests.push({ ...unfiltered, ...filters });
+async function expectBoard(page, ids, ...filters) {
+  expectedRequests.push(...(filters.length ? filters : [{}]).map((params) => ({ ...unfiltered, ...params })));
   await expect.poll(() => boardRequests.length).toBe(expectedRequests.length);
   assert.deepEqual(boardRequests, expectedRequests);
   await expect(page.locator(".msg-list .msg-row h3")).toHaveText(
@@ -207,7 +221,25 @@ try {
   await page.reload();
   await expectBoard(page, combinedResults, combined);
   await page.getByRole("tab", { name: "Solved", exact: true }).click();
-  await expectBoard(page, [15], { ...combined, status: "solved" });
+  const solved = { ...combined, status: "solved" };
+  await expectBoard(page, [15], solved);
+
+  await page.getByRole("link", { name: /Canadian seal issue/ }).click();
+  await expect(page).toHaveURL(origin + solvedPath);
+  await expect(page.locator(".msg-detail").getByRole("heading", { name: solvedTopic.subject })).toBeVisible();
+  await expect(page.locator(".comments-h")).toHaveText("Comments: 3");
+  const unread = page.locator("#since-last-visit");
+  await expect(unread).toHaveText("Since your last visit");
+  await expect(page.locator("#since-last-visit + .comment")).toHaveAttribute("id", "c-52");
+  await expect(unread).toBeInViewport();
+  await expect(page.locator("#c-53")).not.toBeInViewport();
+
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(origin + boardPath);
+  // The overlay reselects Solved once the pinned SPA has rendered its default view.
+  await expectBoard(page, [15], combined, solved);
+  await expect(page.getByRole("tab", { name: "Solved", exact: true })).toHaveClass(/\bactive\b/);
+  await expect(page.locator(".filter-ctl .tf-lbl")).toHaveText("Popular · Canada, Australia");
 
   await editFilter(page);
   await popup(page).getByRole("button", { name: "Clear filter", exact: true }).click();
@@ -247,7 +279,7 @@ try {
   ]);
   assert.deepEqual(unexpectedWrites, []);
   assert.deepEqual(pageErrors, []);
-  console.log("Pinned SPA forum filters passed involvement, countries, status composition, reload persistence, and preset save, apply, and delete.");
+  console.log("Pinned SPA forum filters passed involvement, countries, first unread landing, status composition, browser Back, reload persistence, and preset save, apply, and delete.");
 } finally {
   await browser.close();
 }

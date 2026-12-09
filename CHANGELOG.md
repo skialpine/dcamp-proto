@@ -23,6 +23,8 @@
 - Allow pull-to-refresh on a topic with an empty reply editor and preserve unsent drafts and attachments.
 - Keep the inline New list open when pulling to refresh on iPhone.
 - Give individual topic reads in New a short Undo window.
+- Restore the reading row when going Back to New, forum lists, and Bookmarks. Restore the selected Problems status.
+- Keep the current reply visible when changing text size and restore unsaved comment edits when reopened.
 - Restore Search filters and sort when returning from a topic or reply.
 - Keep a linked reply in view when images above it load late, until the reader interacts.
 - Keep dcamp links opened from summaries inside the native app and hand external links to the system opener.

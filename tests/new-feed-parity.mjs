@@ -48,6 +48,7 @@ function newFeed(params) {
   if (params.limit === "30" && !params.before) {
     return { ...total, items: firstPage, next_cursor: cursor };
   }
+  if (params.limit === "32" && !params.before) return { ...total, items: topics };
   if (params.limit === "30" && params.before === cursor) {
     if (failNextPage) {
       failNextPage = false;
@@ -80,6 +81,7 @@ try {
   const markedRead = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.addInitScript({ path: "frontend/dcamp-new-undo.js" });
+  await page.addInitScript({ path: "frontend/dcamp-back-navigation.js" });
 
   // Fulfill locally or abort every request. The SPA never contacts the live service.
   await page.routeWebSocket("**/*", (socket) => socket.close());
@@ -97,7 +99,15 @@ try {
     }
     if (url.origin === origin && url.pathname === apiPath) {
       const { action, ...params } = Object.fromEntries(url.searchParams);
-      const data = action === "new_for_you" ? newFeed(params) : apiFixtures[action];
+      const data = action === "new_for_you" ? newFeed(params) :
+        action === "message" && params.id === "130" && params.c === "230" ? {
+          message: { id: 130, project_id: forum.id, slug: topics[30].slug, author,
+            subject: topics[30].subject, body: "<p>Fixture topic</p>", created_at: snapshot },
+          comments: Array.from({ length: 16 }, (_, index) => ({
+            id: index + 223, author, body: `<p>${"Fixture reply text. ".repeat(25)}</p>`,
+            created_at: snapshot + index, lang: "en",
+          })),
+        } : apiFixtures[action];
       if (!data) return route.abort();
       return route.fulfill({ json: { ok: true, ...data } });
     }
@@ -156,6 +166,19 @@ try {
   await expect(more).toHaveCount(0);
   await expect(error).toHaveCount(0);
   assert.deepEqual(newRequests, [countQuery, firstQuery, moreQuery, firstQuery, moreQuery]);
+  const unread = rows.nth(30).locator(".nfy-a");
+  const neighbor = panel.locator('.nfy-row[data-id="t129"] .nfy-a');
+  await unread.evaluate(row => row.scrollIntoView({ block: "center" }));
+  const top = () => neighbor.evaluate(row => row.getBoundingClientRect().top);
+  const previousTop = await top();
+  await unread.click();
+  await expect(page).toHaveURL(`${origin}/dcamp/${forum.slug}/${topics[30].slug}/230`);
+  await expect(page.locator("#c-230.flash")).toBeInViewport();
+  await page.getByRole("button", { name: "Go back" }).press("Enter");
+  await expect(newButton).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#app")).not.toHaveClass(/dcamp-prototype-back-pending/);
+  await expect.poll(async () => Math.abs(await top() - previousTop)).toBeLessThanOrEqual(12);
+  await expect(panel.locator('.nfy-row[data-id="t130"]')).toHaveCount(0);
   const first = panel.locator(`.nfy-row[data-id="t${topics[0].mid}"]`);
   const mark = first.getByRole("button", { name: "Mark read", exact: true });
   const undo = page.getByRole("button", { name: "Undo", exact: true });
@@ -176,7 +199,7 @@ try {
   assert.deepEqual(writeRequests, []);
   assert.deepEqual(pageErrors, []);
 
-  console.log("Pinned SPA New feed passed unread counts, pagination, recovery, and undo before marking read.");
+  console.log("New opened the exact first unread reply, restored the neighboring row on Back, and passed pagination and Undo.");
 } finally {
   await browser.close();
 }

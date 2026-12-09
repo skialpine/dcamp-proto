@@ -7,7 +7,7 @@
   window[installed] = true;
 
   const depthKey = "dcampPrototypeNavigationDepth";
-  const newScrollKey = "dcampPrototypeNewScroll";
+  const listKey = "dcampPrototypeListPosition";
   const isHome = () => /^\/(?:support\/)?dcamp\/?$/.test(location.pathname);
   const depth = () => history.state?.[depthKey] ?? 0;
   const push = history.pushState.bind(history);
@@ -16,6 +16,40 @@
   let backPending = false;
   let receivedBackEntry = false;
   let previousDepth = depth();
+  let openingNew;
+
+  function listPosition() {
+    const homeNew = isHome() &&
+      document.querySelector("#app .home-summary .nfy-go[aria-expanded='true']");
+    const bookmarks = document.querySelector("#app .bm-page");
+    const forum = document.querySelector("#app .msg-list .list-sentinel");
+    if (!homeNew && !bookmarks && !forum) return;
+    const selector = homeNew ? ".home-summary .nfy-a" :
+      bookmarks ? ".bm-page .bm-row a" : ".msg-list .msg-row";
+    const topbar = document.getElementById("topbar")?.getBoundingClientRect().bottom ?? 0;
+    const anchors = [...document.querySelectorAll("#app " + selector)].flatMap(row => {
+      const rect = row.getBoundingClientRect();
+      return rect.bottom > topbar && rect.top < innerHeight && row.getAttribute("href")
+        ? [{ href: row.getAttribute("href"), top: rect.top }] : [];
+    });
+    const tabs = [...document.querySelectorAll("#app .seg-filter .seg-btn")];
+    return {
+      kind: homeNew ? "new" : bookmarks ? "bookmarks" : "forum",
+      selector,
+      anchors,
+      scroll: window.scrollY,
+      rows: document.querySelectorAll("#app " + selector).length,
+      status: tabs.findIndex(tab => tab.classList.contains("active")),
+    };
+  }
+
+  document.addEventListener("click", event => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+        !event.target.closest?.("#app .home-summary .nfy-a")) return;
+    // New removes the opened row before its router writes history.
+    openingNew = listPosition();
+    queueMicrotask(() => { openingNew = undefined; });
+  }, true);
 
   function waitForDestination() {
     const app = document.getElementById("app");
@@ -23,21 +57,63 @@
     const previousPage = app.firstChild;
     backPending = true;
     receivedBackEntry = false;
+    let requestedMore = -1;
     app.classList.add("dcamp-prototype-back-pending");
     app.setAttribute("aria-busy", "true");
 
     const observer = new MutationObserver(() => {
       if (!receivedBackEntry || !app.firstChild || previousPage?.parentNode === app) return;
 
-      const newScroll = isHome() ? history.state?.[newScrollKey] : undefined;
-      if (typeof newScroll === "number") {
+      const saved = history.state?.[listKey];
+      if (saved?.kind === "new") {
         const newButton = app.querySelector(".home-summary .nfy-go");
         if (!newButton) return;
         if (newButton.getAttribute("aria-expanded") !== "true") {
           newButton.click();
         }
         if (!app.querySelector(".home-summary .nfy-out :is(.nfy-list, .act-empty, .nfy-retry)")) return;
-        window.scrollTo({ top: newScroll, behavior: "instant" });
+      } else if (saved?.kind === "bookmarks") {
+        const list = app.querySelector(".bm-page");
+        if (!list?.firstChild ||
+            list.querySelector(".act-empty")?.textContent === window.dcampApp?.t("Loading…")) return;
+      } else if (saved?.kind === "forum") {
+        if (!app.querySelector(".msg-list .list-sentinel")) return;
+        const status = app.querySelectorAll(".seg-filter .seg-btn")[saved.status];
+        if (status && !status.classList.contains("active")) {
+          status.click();
+          return;
+        }
+        const empty = app.querySelector(".msg-list .empty");
+        if (!app.querySelector(".msg-list .msg-row") && !empty?.getClientRects().length) return;
+      }
+
+      if (saved) {
+        const rows = [...app.querySelectorAll(saved.selector)];
+        const anchor = saved.anchors.find(({ href }) =>
+          rows.some(row => row.getAttribute("href") === href));
+        const target = anchor && rows.find(row => row.getAttribute("href") === anchor.href);
+        if (target) {
+          window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top - anchor.top,
+            behavior: "instant" });
+        } else {
+          // The opened unread row can disappear. Try the rest of the visible
+          // rows first, then page up to the depth the reader had already loaded.
+          if (rows.length < saved.rows) {
+            const more = app.querySelector(".home-summary .nfy-more");
+            if (more && requestedMore !== rows.length) {
+              if (more.disabled) return;
+              requestedMore = rows.length;
+              more.click();
+              return;
+            }
+            const sentinel = app.querySelector(".msg-list .list-sentinel");
+            if (sentinel?.getClientRects().length) {
+              sentinel.scrollIntoView({ block: "end", behavior: "instant" });
+              return;
+            }
+          }
+          window.scrollTo({ top: saved.scroll, behavior: "instant" });
+        }
       }
       finish();
     });
@@ -69,17 +145,18 @@
   for (const [method, write, step] of [["pushState", push, 1], ["replaceState", replace, 0]]) {
     history[method] = (state, title, url) => {
       const destination = new URL(url ?? location.href, location.href);
-      if (step && isHome() && isDcamp(destination)) {
-        const homeState = { ...history.state };
-        delete homeState[newScrollKey];
-        if (document.querySelector("#app .home-summary .nfy-go[aria-expanded='true']")) {
-          homeState[newScrollKey] = window.scrollY;
+      if (step && isDcamp(destination)) {
+        const saved = openingNew ?? listPosition();
+        if (saved || history.state?.[listKey]) {
+          const previousState = { ...history.state };
+          if (saved) previousState[listKey] = saved;
+          else delete previousState[listKey];
+          replace(previousState, "", location.href);
         }
-        replace(homeState, "", location.href);
       }
       const nextState = { ...state, [depthKey]: depth() + step };
-      if (!step && isHome() && typeof history.state?.[newScrollKey] === "number") {
-        nextState[newScrollKey] = history.state[newScrollKey];
+      if (!step && destination.pathname === location.pathname && history.state?.[listKey]) {
+        nextState[listKey] = history.state[listKey];
       }
       write(isDcamp(destination) ? nextState : state, title, url);
       previousDepth = depth();
@@ -88,8 +165,7 @@
   }
   addEventListener("popstate", () => {
     // Native swipes and browser history shortcuts bypass the toolbar click.
-    if (!backPending && depth() < previousDepth && isHome() &&
-        typeof history.state?.[newScrollKey] === "number") {
+    if (!backPending && depth() < previousDepth && history.state?.[listKey]) {
       waitForDestination();
     }
     previousDepth = depth();

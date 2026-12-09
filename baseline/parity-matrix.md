@@ -112,6 +112,14 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - TALK-02 (offline): wide and compact fixtures fetched two pages of older DMs with the expected cursor sequence. An exact DM permalink highlighted the intended message even when another message had identical text.
 - FIND-01 (offline keyboard and Back): Enter submitted a trimmed query, and Back restored that query after opening a result. The pinned SPA reset age, types, and sort. The gap is tracked in SPA improvements.
 
+- WRITE-01 (offline compose): compact Chromium verified that Quote & reply inserts linked attribution and places the caret below the quote. Keyboard mention selection inserted the correct profile link. Synthetic image paste and the toolbar picker uploaded fixture images. Back and re-entry restored the reply with its quote, mention, text, and images. Rejected submissions retained reply and edit content for retry, and a successful reply cleared its draft.
+- WRITE-01 (offline inline edit overlay): Back and re-entry restored unsaved edits. Drafts stayed separate by member and comment. Explicit Cancel cleared the current draft. A confirmed save cleared the submitted draft, while a newer edit typed during the request survived. Restored profile link formatting remains tracked in SPA-improvements.md. Native clipboard, picker, quote gestures, and device Back remain pending.
+- Reading (offline): New opened the exact first unread reply and Back kept a neighboring row in place after the read row disappeared. A topic opened from Problems landed at the first unread marker. Back restored the selected Problems status with Popular and country filters intact.
+- Reading (iPad simulator): increasing and decreasing the system text size kept the same replies on screen in a long thread with an image and New docked. The fixture also checks the visible paragraph offset independently of browser scroll anchoring.
+- Bookmarks (offline and macOS): fixtures verified exact topic and reply links and app Back restored the scrolled full list within one CSS pixel. The signed-in Mac build returned to a Solved topic's forum list and opened the saved Bookmarks list.
+- DMs (offline): at compact and desktop widths, unread conversations started at the newest message as in the iOS baseline. Both older pages and an incoming message kept the previous reading position within one CSS pixel while away from the end.
+- Batch builds: the updated Mac bundle passed signature verification, the iPhone and iPad simulators launched the final build, and the signed standard IPA installed over the paired iPhone prototype. Composer gestures and native attachment selection still need hardware evidence.
+
 ## Evidence still needed
 
 - An authenticated member walkthrough of each reference client and applicable member feature-flagged walkthroughs of the SPA. Read-only source review cannot establish that every path is reachable under the deployed configuration.

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { expect } from "playwright/test";
 
 const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 try {
@@ -23,6 +24,40 @@ try {
   await page.evaluate(() => window.setScale(1));
   await page.waitForFunction(() => getComputedStyle(document.querySelector("p")).fontSize === "14px");
   console.log("Text scaling followed viewport changes and reset to the responsive baseline");
+
+  await page.setContent(`
+    <style>
+      body { margin: 0; font: 17px/1.5 sans-serif; overflow-anchor: none; }
+      #topbar { position: sticky; top: 0; background: white; }
+      .comment { margin: 24px; }
+    </style>
+    <header id="topbar">dcamp</header>
+    <main id="app">
+      ${Array.from({ length: 12 }, (_, i) =>
+        `<div class="comment" id="c-${i}"><div class="content">
+          <p>${"Fixture reply with a few words. ".repeat(10)}</p>
+          ${i === 5 ? '<img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%2280%22/%3E" width="160" height="80" alt="Fixture image">' : ""}
+        </div></div>`).join("")}
+    </main>
+    <script>
+      (() => {
+      ${scaler}
+      let scale = 1;
+      const schedule = createTextScaler(() => scale);
+      window.setScale = (next) => { scale = next; schedule(); };
+      })();
+    </script>`);
+  const paragraph = page.locator("#c-5 p");
+  const relativeTop = () => paragraph.evaluate(node =>
+    node.getBoundingClientRect().top - document.querySelector("#topbar").getBoundingClientRect().bottom);
+  await paragraph.evaluate(node => window.scrollBy(0, node.getBoundingClientRect().top - 42));
+  const initial = await relativeTop();
+  for (const scale of [2, 1]) {
+    await page.evaluate(value => window.setScale(value), scale);
+    await expect(paragraph).toHaveCSS("font-size", `${17 * scale}px`);
+    await expect.poll(async () => Math.abs(await relativeTop() - initial)).toBeLessThanOrEqual(2);
+  }
+  console.log("The same reply stayed under the sticky header when increasing and decreasing text size.");
 } finally {
   await browser.close();
 }

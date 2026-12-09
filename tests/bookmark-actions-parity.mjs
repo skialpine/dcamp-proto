@@ -25,6 +25,7 @@ const topic = {
 };
 const reply = { id: 21, author: peer, body: "Fixture bookmark reply", created_at, lang: "en" };
 const topicPath = `/dcamp/${forum.slug}/${topic.slug}`;
+const replyPath = `${topicPath}/${reply.id}`;
 const bookmarksPath = "/dcamp/bookmarks";
 const topicToken = `#/message/${topic.id}`;
 const replyToken = `${topicToken}?c=${reply.id}`;
@@ -48,7 +49,10 @@ const unexpectedWrites = [];
 const pageErrors = [];
 const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 try {
-  const context = await browser.newContext({ serviceWorkers: "block" });
+  const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 260 } });
+  await context.addInitScript({
+    content: readFileSync(new URL("../frontend/dcamp-back-navigation.js", import.meta.url), "utf8"),
+  });
   await context.routeWebSocket("**/*", (socket) => socket.close());
   await context.route("**/*", async (route) => {
     const request = route.request();
@@ -91,7 +95,7 @@ try {
     if (isApi && Object.hasOwn(reads, action)) {
       return route.fulfill({ json: { ok: true, ...reads[action] } });
     }
-    if (url.origin === origin && [topicPath, bookmarksPath].includes(url.pathname) &&
+    if (url.origin === origin && [topicPath, replyPath, bookmarksPath].includes(url.pathname) &&
         request.isNavigationRequest()) {
       return route.fulfill({ body: html, contentType: "text/html" });
     }
@@ -172,6 +176,29 @@ try {
   await checkList(true, true);
   await page.reload();
   await checkList(true, true);
+  const replyTitle = `Comment on: ${topic.subject}`;
+  const [replyPage] = await Promise.all([
+    context.waitForEvent("page"),
+    bookmarkLink(replyTitle).click(),
+  ]);
+  await check(replyPage).toHaveURL(origin + replyPath);
+  await check(replyPage.locator(".comment.flash")).toHaveAttribute("id", `c-${reply.id}`);
+  await replyPage.close();
+  await checkList(true, true);
+
+  // The toolbar dropdown opens in the same tab, even over the full saved list.
+  await bookmarkLink(topic.subject).scrollIntoViewIfNeeded();
+  const scroll = await page.evaluate(() => scrollY);
+  assert.ok(scroll > 0, "the saved list is scrolled before opening a bookmark");
+  await page.locator("#bm-btn").click();
+  await page.locator("#bm-dropdown").getByText(replyTitle, { exact: true }).click();
+  await check(page).toHaveURL(origin + replyPath);
+  await check(page.locator(".comment.flash")).toHaveAttribute("id", `c-${reply.id}`);
+  await page.getByRole("button", { name: "Go back", exact: true }).click();
+  await check(page).toHaveURL(origin + bookmarksPath);
+  await checkList(true, true);
+  await check.poll(() => page.evaluate((before) => Math.abs(scrollY - before), scroll)).toBeLessThanOrEqual(1);
+
   const replyRow = list().locator(".bm-row").filter({ hasText: reply.body });
   await replyRow.getByRole("button", { name: "Remove bookmark", exact: true }).click();
   await checkList(true, false);
@@ -209,4 +236,4 @@ try {
   assert.deepEqual(pageErrors, [], "uncaught browser errors");
 }
 
-console.log("Offline pinned SPA bookmark actions passed for independent topic and reply saves, removals, and reloads.");
+console.log("Offline pinned SPA bookmark actions passed for exact topic and reply links, independent saves and removals, and Back to the saved list.");

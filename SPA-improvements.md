@@ -28,8 +28,30 @@ At the largest iPad accessibility text size, unread counts can outgrow their fix
 
 Changing the system text size while reading a long topic shifted the iPad simulator to an earlier reply. Reuse the SPA’s reading-position logic to capture the visible reply or paragraph before fonts reflow and restore it after layout settles. Verify both an increase and a decrease near a reply containing images, with the sidebar docked. A prototype scroll adjustment passed Chromium fixtures but still jumped in the iPad simulator, so it was removed.
 
+The current prototype captures the visible paragraph relative to the sticky header before applying a new native text size. The fixture verifies both scaling directions with browser scroll anchoring disabled. Native verification remains separate.
+
 ## Restore search filters when returning from a result
 
 Opening a search result and going Back restores the query but resets content types, age, and sort. Store the selected filters with the history entry and apply them before making the search request on return. Verify that using Enter to search, changing filters, opening a reply, and going Back restores the same narrowed results and ordering.
 
 Implemented in the prototype shell and local SPA. The offline check verifies one search request with the saved types and age per return, plus the selected sort and forum facet. The hosted SPA still needs its own implementation.
+
+## Restore the Problems status when returning from a topic
+
+Opening a topic from the Solved tab and going Back to Problems resets the status to Unsolved. The Popular filter and selected countries survive, so the returned list can look filtered while showing a different set of topics.
+
+Store the Problems status with the list's history entry and apply it before requesting topics on return. Verify that Solved combined with Popular and Canada and Australia returns with Solved active and the same results after opening a topic and going Back, without requesting the default Unsolved list first.
+
+The prototype restores the saved status after the pinned view renders. Applying it before the first request remains a shared SPA improvement.
+
+## Preserve unsaved comment edits when leaving a thread
+
+In the compact compose fixture, a rejected edit kept the revised text in the inline editor for retry. Using Back with an unsaved edit discarded the revision. Reopening Edit showed the last saved reply.
+
+Keep a separate draft for each signed-in member and edited comment. Restore it when Edit is reopened. Clear it on explicit Cancel or when the server confirms the submitted revision. Verify Back and re-entry, rejection and retry, account and comment isolation, and typing a newer revision while Save is in flight.
+
+The prototype overlay passed these checks in the intercepted compose fixture. The shared deployed SPA still needs the behavior.
+
+## Preserve mention formatting when restoring a draft
+
+Restoring a reply via Back retained the mention and quote attribution links, but Trix added bold formatting to both profile links on reload. Keep the serialized formatting stable when loading draft HTML, including when the author explicitly bolds a mention. Verify a reply with a quote attribution, a regular mention, and a bold mention across Back and reopen, then compare the submitted formatting to the draft.

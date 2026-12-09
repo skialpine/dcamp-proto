@@ -54,6 +54,8 @@ pub fn run() {
         "\n",
         include_str!("../../frontend/dcamp-back-navigation.js"),
         "\n",
+        include_str!("../../frontend/dcamp-comment-edit-drafts.js"),
+        "\n",
         include_str!("../../frontend/dcamp-new-undo.js"),
         "\n",
         include_str!("../../frontend/dcamp-reply-anchor.js"),

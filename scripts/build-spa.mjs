@@ -4,6 +4,7 @@ const baseline = new URL("../baseline/spa/index.html", import.meta.url);
 const frontend = new URL("../frontend/", import.meta.url);
 const scripts = [
   "dcamp-back-navigation.js",
+  "dcamp-comment-edit-drafts.js",
   "dcamp-login-autofill.js",
   "dcamp-new-undo.js",
   "dcamp-reply-anchor.js",

@@ -5,6 +5,25 @@ function createTextScaler(readScale) {
   let frame;
   let stylesheet;
   let adjusted = new Set();
+  let appliedScale = 1;
+
+  function visibleReadingAnchor() {
+    if (!window.scrollY || document.activeElement?.closest("trix-editor, input, textarea")) return;
+    const bar = document.getElementById("topbar");
+    const inset = bar?.getBoundingClientRect().bottom ?? 0;
+    const line = inset + 24;
+    for (const body of document.querySelectorAll("#app :is(.msg-detail, .comment[id]) .content")) {
+      const rect = body.getBoundingClientRect();
+      if (rect.bottom <= line || rect.top >= innerHeight || !rect.width) continue;
+      const paragraphs = body.querySelectorAll("p, li, pre, blockquote, figure");
+      const paragraph = [...paragraphs].find(block => {
+        const bounds = block.getBoundingClientRect();
+        return bounds.bottom > line && bounds.top < innerHeight;
+      });
+      const element = paragraph ?? body;
+      return { element, bar, offset: element.getBoundingClientRect().top - inset };
+    }
+  }
 
   function apply() {
     frame = undefined;
@@ -12,6 +31,7 @@ function createTextScaler(readScale) {
 
     const scale = readScale();
     if (!stylesheet && scale === 1) return;
+    const anchor = scale !== appliedScale ? visibleReadingAnchor() : undefined;
     if (!stylesheet) {
       stylesheet = document.createElement("style");
       stylesheet.textContent = `
@@ -77,6 +97,12 @@ function createTextScaler(readScale) {
     }
     adjusted = new Set(changes.keys());
     root.removeAttribute(measuring);
+    appliedScale = scale;
+    if (anchor?.element.isConnected) {
+      const inset = anchor.bar?.getBoundingClientRect().bottom ?? 0;
+      const delta = anchor.element.getBoundingClientRect().top - inset - anchor.offset;
+      window.scrollBy({ top: delta, behavior: "instant" });
+    }
   }
 
   function schedule() {

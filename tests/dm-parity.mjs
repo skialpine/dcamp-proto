@@ -23,7 +23,7 @@ const conversations = people.map((person, index) => ({
   id: 21 + index,
   members: [person],
   last: `Fixture message from ${person.name}`,
-  unread: 0,
+  unread: index === 0 ? 12 : 0,
 }));
 const threads = new Map(conversations.map((conversation, index) => {
   const message = {
@@ -55,6 +55,7 @@ historyThread.messages.unshift(...Array.from({ length: 24 }, (_, index) =>
 historyThread.has_more = true;
 const cursorFor = (message) => [String(message.created_at), String(message.id), "40"];
 const expectedCursors = [cursorFor(historyThread.messages[0]), cursorFor(olderPages[0][0])];
+const incoming = { ...latest, id: latest.id + 10, body: "Fixture incoming message" };
 
 const browser = await chromium.launch({
   executablePath: process.env.DCAMP_TEST_CHROMIUM,
@@ -66,6 +67,9 @@ try {
   const pageErrors = [];
   for (const width of [1280, 390]) {
     const requestedCursors = [];
+    let historyRead = false;
+    let incomingAvailable = false;
+    const incomingRequests = [];
     const context = await browser.newContext({
       viewport: { width, height: 844 },
       serviceWorkers: "block",
@@ -97,7 +101,11 @@ try {
               data = { me, projects: [], categories: [], can_post: 1, lang: "en" };
               break;
             case "dm_conversations":
-              data = { conversations };
+              data = { conversations: conversations.map((conversation) =>
+                historyRead && conversation.id === Number(historyId)
+                  ? { ...conversation, unread: 0 }
+                  : conversation,
+              ) };
               break;
             case "dm_thread":
               if (id === historyId && (url.searchParams.has("bca") || url.searchParams.has("bid"))) {
@@ -116,10 +124,20 @@ try {
                 break;
               }
               data = threads.get(id);
+              if (id === historyId) {
+                historyRead = true;
+                if (incomingAvailable) {
+                  incomingRequests.push("dm_thread");
+                  data = { ...data, messages: [...data.messages, incoming], max_id: incoming.id };
+                }
+              }
               if (data) requestedThreads.add(`${width}:${id}`);
               break;
             case "dm_poll":
-              if (threads.has(id)) data = { last_id: threads.get(id).max_id };
+              if (threads.has(id)) {
+                if (id === historyId && incomingAvailable) incomingRequests.push("dm_poll");
+                data = { last_id: id === historyId && incomingAvailable ? incoming.id : threads.get(id).max_id };
+              }
               break;
             case "dm_unread":
               data = { unread: 0 };
@@ -156,6 +174,31 @@ try {
       const picker = page.getByRole("combobox", { name: "Conversations" });
       const thread = page.locator(".ping-thread");
       const [first, second] = conversations;
+      const scroll = thread.locator(".ping-scroll");
+      const row = (message) => scroll.locator(`#dm-${message.id}`);
+      const position = (message) => row(message).evaluate((element) => {
+        const viewport = element.closest(".ping-scroll");
+        return element.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+      });
+      const assertPosition = async (message, previous, behavior) => {
+        const current = await position(message);
+        assert.ok(Math.abs(current - previous) <= 1,
+          `${width}px ${behavior}: message ${message.id} moved from ${previous}px to ${current}px`);
+      };
+      // The iOS DM view also anchors at the newest message on a normal open.
+      // An exact message permalink is a separate entry point checked below.
+      const waitForEnd = async () => {
+        await page.waitForFunction(() => {
+          const viewport = document.querySelector(".ping-scroll");
+          return viewport && viewport.scrollHeight > viewport.clientHeight &&
+            viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1;
+        });
+        assert.ok(await row(latest).evaluate((element) => {
+          const viewport = element.closest(".ping-scroll").getBoundingClientRect();
+          const message = element.getBoundingClientRect();
+          return message.top >= viewport.top && message.bottom <= viewport.bottom;
+        }), "The newest message must be visible at the end of the thread");
+      };
       const message = (conversation) => thread.locator(".dm-body").getByText(
         conversation.last, { exact: true },
       );
@@ -163,9 +206,11 @@ try {
       if (width === 1280) {
         const firstLink = list.getByRole("link", { name: /Fixture Ada/ });
         const secondLink = list.getByRole("link", { name: /Fixture Lin/ });
+        await firstLink.locator(".pip").getByText(String(first.unread), { exact: true }).waitFor();
         for (const [link, conversation] of [[firstLink, first], [secondLink, second]]) {
           await link.click();
           await message(conversation).waitFor();
+          if (conversation === first) await waitForEnd();
           await firstLink.waitFor();
           await secondLink.waitFor();
           const listBounds = await list.boundingBox();
@@ -177,9 +222,11 @@ try {
         console.log("Wide (1280×844): both conversations stayed visible beside each selected thread.");
       } else {
         await picker.waitFor();
+        await picker.locator(`option[value="${first.id}"]`).getByText(`(${first.unread})`).waitFor({ state: "attached" });
         assert.equal(await list.isVisible(), false);
         await picker.selectOption(String(first.id));
         await message(first).waitFor();
+        await waitForEnd();
 
         const draft = "Fixture draft kept unsent";
         const editor = thread.locator("trix-editor");
@@ -200,19 +247,35 @@ try {
       }
 
       await page.goto(`${origin}${dmPath}/${me.id}/${historyId}`);
-      const scroll = thread.locator(".ping-scroll");
       const rowIds = () => scroll.locator(".dm-row").evaluateAll((rows) => rows.map((row) => row.id));
       const ids = (messages) => messages.map(({ id }) => `dm-${id}`);
       await message(first).waitFor();
-      await page.waitForFunction(() => document.querySelector(".ping-scroll")?.scrollTop > 60);
+      await waitForEnd();
       assert.deepEqual(await rowIds(), ids(historyThread.messages));
       for (const [index, messages] of olderPages.entries()) {
-        await scroll.evaluate((element) => { element.scrollTop = 0; });
+        const previousFirst = index === 0 ? historyThread.messages[0] : olderPages[index - 1][0];
+        const previous = await row(previousFirst).evaluate((element) => {
+          const viewport = element.closest(".ping-scroll");
+          viewport.scrollTop = 0;
+          return element.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+        });
         await scroll.locator(`#dm-${messages[0].id}`).waitFor();
+        await assertPosition(previousFirst, previous, "older pagination");
         const loadedHistory = olderPages.slice(0, index + 1).reverse().flat();
         assert.deepEqual(await rowIds(), ids([...loadedHistory, ...historyThread.messages]));
         assert.deepEqual(requestedCursors, expectedCursors.slice(0, index + 1));
       }
+
+      const reading = historyThread.messages[5];
+      await row(reading).evaluate((element) => element.scrollIntoView({ block: "center" }));
+      const previous = await position(reading);
+      assert.ok(await scroll.evaluate((element) =>
+        element.scrollHeight - element.clientHeight - element.scrollTop > 80));
+      incomingAvailable = true;
+      await row(incoming).waitFor();
+      assert.deepEqual(incomingRequests, ["dm_poll", "dm_thread"]);
+      await assertPosition(reading, previous, "incoming poll");
+      incomingAvailable = false;
 
       requestedCursors.length = 0;
       await page.goto(`${origin}${dmPath}/${me.id}/${historyId}?m=${anchor.id}`);
@@ -222,7 +285,7 @@ try {
       assert.deepEqual(await scroll.locator(".dm-row.flash").evaluateAll((rows) =>
         rows.map((row) => row.id)), ids([anchor]));
       assert.deepEqual(requestedCursors, expectedCursors);
-      console.log(`Width ${width}: scroll loaded two older pages in order and the direct link highlighted the exact message.`);
+      console.log(`Width ${width}: an unread thread opened at the newest message, both older pages held the viewport, an incoming poll held the reading position, and the direct link highlighted the exact message.`);
     } finally {
       await context.close();
     }

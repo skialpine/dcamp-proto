@@ -52,7 +52,8 @@ const page = await browser.newPage({
   serviceWorkers: "block",
 });
 page.setDefaultTimeout(5000);
-page.on("pageerror", (e) => console.error("page error:", e.message));
+const pageErrors = [];
+page.on("pageerror", (error) => pageErrors.push(error.stack));
 try {
   await page.addInitScript({
     content: readFileSync("frontend/dcamp-back-navigation.js", "utf8"),
@@ -473,6 +474,7 @@ try {
   await startup.getByRole("button", { name: "Try again" }).waitFor();
   await startup.evaluate(() => { window.fixtureOnline = true; });
   await startup.getByRole("heading", { name: "Connected" }).waitFor();
+  assert.deepEqual(pageErrors, [], "Uncaught browser errors");
   console.log(
     "Offline pinned SPA passed, including topic and reply sharing and the bookmarks list. All API requests intercepted.",
   );
