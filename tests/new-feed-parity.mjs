@@ -193,9 +193,17 @@ try {
   await page.clock.runFor(4500);
   assert.deepEqual(markedRead, []);
   await mark.press("Enter");
-  await page.clock.runFor(4600);
+  await page.clock.runFor(1000);
+  const second = panel.locator(`.nfy-row[data-id="t${topics[1].mid}"]`);
+  await second.getByRole("button", { name: "Mark read", exact: true }).press("Enter");
+  await page.clock.runFor(3600);
   await expect.poll(() => markedRead).toEqual([`${topics[0].mid}:${topics[0].latest_at}`]);
   await expect(first).toHaveCount(0);
+  await expect(second).toBeHidden();
+  await page.clock.runFor(1000);
+  await expect.poll(() => markedRead).toEqual(topics.slice(0, 2).map(topic =>
+    `${topic.mid}:${topic.latest_at}`));
+  await expect(second).toHaveCount(0);
   assert.deepEqual(writeRequests, []);
   assert.deepEqual(pageErrors, []);
 

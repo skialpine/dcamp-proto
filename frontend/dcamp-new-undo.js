@@ -6,6 +6,7 @@
   let notice;
   let message;
   let undo;
+  const rowsFor = (id) => document.querySelectorAll(`.nfy-row[data-id="${id}"]`);
 
   function updateNotice() {
     if (!notice) return;
@@ -21,9 +22,10 @@
     if (!item) return;
     clearTimeout(item.timeout);
     pending.delete(id);
-    for (const row of item.rows) row.removeAttribute("data-dcamp-read-pending");
-    if (commit && item.button.isConnected && member() === item.member) {
-      // Reuse the SPA action and the unread snapshot from the original row.
+    for (const row of rowsFor(id)) row.removeAttribute("data-dcamp-read-pending");
+    if (commit && member() === item.member) {
+      // The original button still owns the SPA action and unread snapshot
+      // after a feed redraw. A replacement may represent newer unread posts.
       item.button.dataset.dcampCommitRead = "";
       item.button.click();
       delete item.button.dataset.dcampCommitRead;
@@ -51,11 +53,9 @@
     event.preventDefault();
     event.stopImmediatePropagation();
     if (pending.has(id)) return;
-    const copies = document.querySelectorAll(`.nfy-row[data-id="${id}"]`);
-    for (const copy of copies) copy.setAttribute("data-dcamp-read-pending", "");
+    for (const row of rowsFor(id)) row.setAttribute("data-dcamp-read-pending", "");
     pending.set(id, {
       button,
-      rows: copies,
       member: currentMember,
       timeout: setTimeout(() => clear(id, true), 4500),
     });
@@ -74,9 +74,12 @@
     undo.className = "btn small";
     undo.type = "button";
     undo.addEventListener("click", () => {
-      const original = [...pending.values()].at(-1)?.button;
+      const id = [...pending.keys()].at(-1);
       clearAll(false);
-      if (original?.isConnected) original.focus({ preventScroll: true });
+      if (id) {
+        const buttons = [...rowsFor(id)].map(row => row.querySelector(".nfy-mark"));
+        buttons.find(button => button?.getClientRects().length)?.focus({ preventScroll: true });
+      }
     });
     notice.append(message, undo);
     const css = document.createElement("style");
@@ -106,7 +109,8 @@
     document.body.appendChild(notice);
     new MutationObserver(() => {
       for (const [id, item] of pending) {
-        if (!item.button.isConnected || member() !== item.member) clear(id, false);
+        if (member() !== item.member) clear(id, false);
+        else for (const row of rowsFor(id)) row.setAttribute("data-dcamp-read-pending", "");
       }
     }).observe(document.body, { childList: true, subtree: true });
   }, { once: true });

@@ -255,6 +255,23 @@ try {
   await check.poll(() => page.evaluate((key) => localStorage.getItem(key), editDraftKey)).toBeNull();
   await check(editor).toHaveText("Final saved edit");
 
+  await editor.fill("Older edit from this tab");
+  const otherTab = await context.newPage();
+  await otherTab.addInitScript({ path: new URL("../frontend/dcamp-comment-edit-drafts.js", import.meta.url).pathname });
+  otherTab.on("pageerror", error => errors.push(error.message));
+  await otherTab.goto(origin + topicPath);
+  const otherComment = otherTab.locator("#c-11");
+  await otherComment.getByRole("button", { name: "Actions" }).click();
+  await otherComment.getByRole("button", { name: "Edit", exact: true }).click();
+  const otherEditor = otherComment.locator(".comment-edit trix-editor");
+  await check(otherEditor).toHaveText("Older edit from this tab");
+  await otherEditor.fill("Newer edit from a second tab");
+  await edit.getByRole("button", { name: "Cancel", exact: true }).click();
+  await check(comment.locator(".content")).toHaveText("Final saved edit");
+  await openEdit();
+  await check(editor).toHaveText("Newer edit from a second tab");
+  await otherTab.close();
+
   assert.equal(attempts.comment_create.length, 2);
   for (const payload of attempts.comment_create) {
     assert.equal(payload.get("message_id"), String(topic.id));

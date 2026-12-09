@@ -24,7 +24,9 @@
 
   function save(key, body) {
     try {
-      localStorage.setItem(key, JSON.stringify({ body, revision: crypto.randomUUID() }));
+      const value = JSON.stringify({ body, revision: crypto.randomUUID() });
+      localStorage.setItem(key, value);
+      return value;
     } catch {}
   }
 
@@ -44,9 +46,9 @@
     if (!id || member == null || !input || !editor.editor) return;
 
     const key = keyFor(member, id);
-    const edit = { key, cancelled: false };
-    edits.set(form, edit);
     const stored = read(key);
+    const edit = { key, revision: stored, cancelled: false };
+    edits.set(form, edit);
     const draft = draftBody(stored);
     if (typeof draft === "string") editor.editor.loadHTML(draft);
 
@@ -54,14 +56,14 @@
     // Trix may normalize HTML as it loads it. Keep the saved body aligned with
     // the actual payload, without replacing a draft another tab just changed.
     if (typeof draft === "string" && previousBody !== draft && read(key) === stored) {
-      save(key, previousBody);
+      edit.revision = save(key, previousBody);
     }
     editor.addEventListener("trix-change", () => {
       if (edit.cancelled || !form.isConnected || memberId() !== member) return;
       const body = input.value.trim();
       if (body === previousBody) return;
       previousBody = body;
-      save(key, body);
+      edit.revision = save(key, body);
     });
   }
 
@@ -73,7 +75,7 @@
     const edit = edits.get(cancel.closest(".comment-edit"));
     if (!edit) return;
     edit.cancelled = true;
-    clear(edit.key);
+    if (read(edit.key) === edit.revision) clear(edit.key);
   }, true);
 
   // Observe the pinned SPA's exact request without changing its response or timing.
