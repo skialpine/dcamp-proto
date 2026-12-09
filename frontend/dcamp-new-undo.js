@@ -1,0 +1,113 @@
+(() => {
+  if (!/^\/(?:support\/)?dcamp(?:\/|$)/.test(location.pathname)) return;
+
+  const pending = new Map();
+  const member = () => window.DCAMP_AUTHED && window.dcampApp?.state()?.me?.id;
+  let notice;
+  let message;
+  let undo;
+
+  function updateNotice() {
+    if (!notice) return;
+    notice.hidden = pending.size === 0;
+    if (notice.hidden) return;
+    const label = pending.size === 1 ? "Marking item read…" : "Marking items read…";
+    message.textContent = window.dcampApp?.t(label) ?? label;
+    undo.textContent = window.dcampApp?.t("Undo") ?? "Undo";
+  }
+
+  function clear(id, commit) {
+    const item = pending.get(id);
+    if (!item) return;
+    clearTimeout(item.timeout);
+    pending.delete(id);
+    for (const row of item.rows) row.removeAttribute("data-dcamp-read-pending");
+    if (commit && item.button.isConnected && member() === item.member) {
+      // Reuse the SPA action and the unread snapshot from the original row.
+      item.button.dataset.dcampCommitRead = "";
+      item.button.click();
+      delete item.button.dataset.dcampCommitRead;
+    }
+    updateNotice();
+  }
+
+  function clearAll(commit) {
+    for (const id of pending.keys()) clear(id, commit);
+  }
+
+  document.addEventListener("click", (event) => {
+    if (event.target.closest?.(".nfy-markall, #dc-sidebar .act-markall")) {
+      clearAll(false);
+      return;
+    }
+    const button = event.target.closest?.(".nfy-out .nfy-mark");
+    const row = button?.closest(".nfy-row[data-id]");
+    const id = row?.dataset.id;
+    const currentMember = member();
+    if (!id || !currentMember || !notice || "dcampCommitRead" in button.dataset) return;
+    // The original iOS undo stages topic reads. Leave mentions, reactions,
+    // and DMs to the SPA so their distinct read behavior stays intact.
+    if (!/^t\d+$/.test(id)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (pending.has(id)) return;
+    const copies = document.querySelectorAll(`.nfy-row[data-id="${id}"]`);
+    for (const copy of copies) copy.setAttribute("data-dcamp-read-pending", "");
+    pending.set(id, {
+      button,
+      rows: copies,
+      member: currentMember,
+      timeout: setTimeout(() => clear(id, true), 4500),
+    });
+    updateNotice();
+    if (event.detail === 0) undo.focus({ preventScroll: true });
+  }, true);
+
+  window.addEventListener("pagehide", () => clearAll(false));
+  document.addEventListener("DOMContentLoaded", () => {
+    notice = document.createElement("div");
+    notice.id = "dcamp-new-undo";
+    notice.hidden = true;
+    message = document.createElement("span");
+    message.setAttribute("role", "status");
+    undo = document.createElement("button");
+    undo.className = "btn small";
+    undo.type = "button";
+    undo.addEventListener("click", () => {
+      const original = [...pending.values()].at(-1)?.button;
+      clearAll(false);
+      if (original?.isConnected) original.focus({ preventScroll: true });
+    });
+    notice.append(message, undo);
+    const css = document.createElement("style");
+    css.textContent = `
+      .nfy-row[data-dcamp-read-pending] { display: none; }
+      #dcamp-new-undo:not([hidden]) {
+        position: fixed;
+        z-index: 100;
+        inset-inline: 1rem;
+        bottom: calc(1rem + env(safe-area-inset-bottom));
+        margin-inline: auto;
+        width: fit-content;
+        max-width: calc(100% - 2rem);
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        padding: .5rem .75rem;
+        border: 1px solid var(--line-strong, #777);
+        border-radius: .6rem;
+        background: var(--panel, #fff);
+        color: var(--ink, #222);
+        box-shadow: 0 3px 12px #0003;
+      }
+      #dcamp-new-undo button { min-height: 44px; }
+    `;
+    document.head.appendChild(css);
+    document.body.appendChild(notice);
+    new MutationObserver(() => {
+      for (const [id, item] of pending) {
+        if (!item.button.isConnected || member() !== item.member) clear(id, false);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  }, { once: true });
+})();

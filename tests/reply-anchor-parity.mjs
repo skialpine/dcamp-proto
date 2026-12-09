@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { chromium } from "playwright";
+import { expect } from "playwright/test";
+
+const origin = "https://decentespresso.com";
+const apiPath = "/support/dcamp/api.adp";
+const readAsset = (file) => readFileSync(new URL(`../baseline/spa/${file}`, import.meta.url));
+const html = readAsset("index.html").toString().replace(
+  "window.DCAMP_AUTHED = 0;",
+  "window.DCAMP_AUTHED = 1;",
+);
+const assets = new Map([
+  "trix.css", "all.min.css", "dcamp.css", "trix.js",
+  "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
+].map((file) => [file, readAsset(file)]));
+
+const member = { id: 1, name: "Fixture Member" };
+const author = { id: 2, name: "Fixture Peer" };
+const forum = { id: 8, slug: "general-forum", name: "General Forum", kind: "core" };
+const topic = {
+  id: 10, project_id: forum.id, slug: "reply-anchor", subject: "Reply anchor fixture",
+  author, body: "<p>Fixture topic body</p>", created_at: 1796800000, lang: "en",
+};
+const targetId = 14;
+const replyPath = `/dcamp/${forum.slug}/${topic.slug}/${targetId}`;
+const images = ["/fixture/first.svg", "/fixture/second.svg"];
+const comments = Array.from({ length: 24 }, (_, index) => {
+  const id = 11 + index;
+  const image = images[id - 12];
+  return {
+    id, author, created_at: topic.created_at + index + 1, lang: "en",
+    body: `<p>Fixture reply ${id}</p>${image ? `<img src="${image}" alt="Delayed image ${id}">` : ""}`,
+  };
+});
+
+async function withReply(check) {
+  const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+  const writes = [];
+  const errors = [];
+  const gates = new Map(images.map((path) => [path, Promise.withResolvers()]));
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      serviceWorkers: "block",
+    });
+    await context.routeWebSocket("**/*", (socket) => socket.close());
+    await context.route("**/*", async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const action = url.searchParams.get("action");
+      if (request.method() !== "GET") {
+        writes.push(`${request.method()} ${url.pathname} ${action ?? ""}`);
+        return route.abort();
+      }
+      if (url.origin === origin && url.pathname === apiPath) {
+        const reads = {
+          bootstrap: { me: member, projects: [forum], categories: [], lang: "en" },
+          categories: { categories: [] },
+          notif_poll: { items: [] },
+        };
+        let data = reads[action];
+        if (action === "resolve_msg" && url.searchParams.get("slug") === topic.slug &&
+            url.searchParams.get("project_id") === String(forum.id)) {
+          data = { id: topic.id, project_id: forum.id, slug: topic.slug, board_slug: forum.slug };
+        }
+        if (action === "message" && url.searchParams.get("id") === String(topic.id) &&
+            url.searchParams.get("c") === String(targetId)) {
+          data = { message: topic, comments, project_name: forum.name };
+        }
+        if (data) return route.fulfill({ json: { ok: true, ...data } });
+      }
+      if (url.origin === origin && url.pathname === replyPath && request.isNavigationRequest()) {
+        return route.fulfill({ body: html, contentType: "text/html" });
+      }
+      if (url.origin === origin && request.resourceType() === "image" && gates.has(url.pathname)) {
+        await gates.get(url.pathname).promise;
+        return route.fulfill({
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="500"><rect width="180" height="500" fill="teal"/></svg>',
+        });
+      }
+      const file = url.pathname.split("/").at(-1);
+      if ([origin, "https://fast.decentespresso.com"].includes(url.origin) && assets.has(file) &&
+          ["script", "stylesheet"].includes(request.resourceType())) {
+        return route.fulfill({
+          body: assets.get(file),
+          contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
+        });
+      }
+      return route.abort();
+    });
+
+    const page = await context.newPage();
+    await page.addInitScript({ path: "frontend/dcamp-reply-anchor.js" });
+    page.setDefaultTimeout(5000);
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(origin + replyPath, { waitUntil: "domcontentloaded" });
+    const target = page.locator(`#c-${targetId}`);
+    await expect(target).toContainText(`Fixture reply ${targetId}`, { timeout: 5000 });
+    await expect(page.locator(".comment.flash")).toHaveAttribute("id", `c-${targetId}`, {
+      timeout: 5000,
+    });
+    const position = (reply = target) => reply.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      return {
+        top: Math.round(rect.top),
+        centerOffset: Math.round(rect.top + rect.height / 2 - innerHeight / 2),
+        scrollY: Math.round(window.scrollY),
+      };
+    });
+    const initial = await position();
+    assert.ok(Math.abs(initial.centerOffset) <= 60, JSON.stringify({ initial }));
+    const pending = images.map((path) => page.locator(`img[src="${path}"]`));
+    for (const image of pending) {
+      assert.equal(await image.evaluate((element) => element.complete), false);
+    }
+    const release = async (index) => {
+      gates.get(images[index]).resolve();
+      await expect.poll(() => pending[index].evaluate((element) =>
+        element.complete && element.getBoundingClientRect().height
+      ), { timeout: 5000 }).toBeGreaterThan(300);
+    };
+    await check({ page, target, initial, position, release });
+  } finally {
+    for (const gate of gates.values()) gate.resolve();
+    await browser.close();
+    assert.deepEqual(writes, [], "unexpected write attempts (blocked)");
+    assert.deepEqual(errors, [], "uncaught browser errors");
+  }
+}
+
+test("reply permalink keeps the exact reply in view as images above it load", async () => {
+  await withReply(async ({ page, target, initial, position, release }) => {
+    await release(0);
+    await expect.poll(async () => Math.abs((await position()).centerOffset), {
+      timeout: 2500,
+    }).toBeLessThanOrEqual(120);
+
+    // Release the second image after the SPA's last scheduled correction (1800 ms).
+    await page.waitForTimeout(2200);
+    const beforeLateImage = await position();
+    await release(1);
+    await expect.poll(async () => Math.abs((await position()).centerOffset))
+      .toBeLessThanOrEqual(120);
+    const afterLateImage = await position();
+    console.log("Passive landing geometry:", { initial, beforeLateImage, afterLateImage });
+    await expect(target).toBeInViewport({ timeout: 500 });
+    assert.ok(Math.abs(afterLateImage.centerOffset) <= 120, JSON.stringify({ afterLateImage }));
+  });
+});
+
+test("wheel scrolling takes control while images above the reply are pending", async () => {
+  await withReply(async ({ page, initial, position, release }) => {
+    const readerReply = page.locator("#c-21");
+    await page.mouse.move(190, 500);
+    await page.mouse.wheel(0, 720);
+    await expect.poll(async () => (await position()).scrollY - initial.scrollY, {
+      timeout: 5000,
+    }).toBeGreaterThan(600);
+    const afterWheel = await position();
+    const readerPosition = await position(readerReply);
+    await release(0);
+    await release(1);
+
+    // Leave all scheduled corrections time to run after the real wheel input.
+    await page.waitForTimeout(2200);
+    const afterImages = await position();
+    const readerAfterImages = await position(readerReply);
+    console.log("Reader control geometry:", {
+      afterWheel, afterImages, readerPosition, readerAfterImages,
+    });
+    assert.ok(afterImages.top < 0, JSON.stringify({ afterWheel, afterImages }));
+    await expect(readerReply).toBeInViewport({ timeout: 500 });
+    assert.ok(Math.abs(readerAfterImages.top - readerPosition.top) <= 24,
+      JSON.stringify({ readerPosition, readerAfterImages }));
+  });
+});

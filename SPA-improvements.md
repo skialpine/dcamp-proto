@@ -27,3 +27,7 @@ At the largest iPad accessibility text size, unread counts can outgrow their fix
 ## Preserve reading position during text reflow
 
 Changing the system text size while reading a long topic shifted the iPad simulator to an earlier reply. Reuse the SPA’s reading-position logic to capture the visible reply or paragraph before fonts reflow and restore it after layout settles. Verify both an increase and a decrease near a reply containing images, with the sidebar docked. A prototype scroll adjustment passed Chromium fixtures but still jumped in the iPad simulator, so it was removed.
+
+## Restore search filters when returning from a result
+
+Opening a search result and going Back restores the query but resets content types, age, and sort. Store the selected filters with the history entry and apply them before making the search request on return. Verify that using Enter to search, changing filters, opening a reply, and going Back restores the same narrowed results and ordering.

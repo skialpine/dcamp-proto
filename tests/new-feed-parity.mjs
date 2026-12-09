@@ -77,7 +77,9 @@ try {
   page.setDefaultTimeout(5000);
   const pageErrors = [];
   const writeRequests = [];
+  const markedRead = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.addInitScript({ path: "frontend/dcamp-new-undo.js" });
 
   // Fulfill locally or abort every request. The SPA never contacts the live service.
   await page.routeWebSocket("**/*", (socket) => socket.close());
@@ -85,6 +87,11 @@ try {
     const request = route.request();
     const url = new URL(request.url());
     if (request.method() !== "GET") {
+      if (request.method() === "POST" && url.origin === origin && url.pathname === apiPath &&
+          url.searchParams.get("action") === "new_for_you_read") {
+        markedRead.push(new URLSearchParams(request.postData()).get("items"));
+        return route.fulfill({ json: { ok: true } });
+      }
       writeRequests.push(`${request.method()} ${url.pathname}`);
       return route.abort();
     }
@@ -149,10 +156,27 @@ try {
   await expect(more).toHaveCount(0);
   await expect(error).toHaveCount(0);
   assert.deepEqual(newRequests, [countQuery, firstQuery, moreQuery, firstQuery, moreQuery]);
+  const first = panel.locator(`.nfy-row[data-id="t${topics[0].mid}"]`);
+  const mark = first.getByRole("button", { name: "Mark read", exact: true });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await page.clock.install();
+  await mark.press("Enter");
+  await expect(first).toBeHidden();
+  await expect(undo).toBeFocused();
+  assert.deepEqual(markedRead, []);
+  await undo.press("Enter");
+  await expect(first).toBeVisible();
+  await expect(mark).toBeFocused();
+  await page.clock.runFor(4500);
+  assert.deepEqual(markedRead, []);
+  await mark.press("Enter");
+  await page.clock.runFor(4600);
+  await expect.poll(() => markedRead).toEqual([`${topics[0].mid}:${topics[0].latest_at}`]);
+  await expect(first).toHaveCount(0);
   assert.deepEqual(writeRequests, []);
   assert.deepEqual(pageErrors, []);
 
-  console.log("Pinned SPA New feed passed unread counts, cursor pagination, and error recovery.");
+  console.log("Pinned SPA New feed passed unread counts, pagination, recovery, and undo before marking read.");
 } finally {
   await browser.close();
 }

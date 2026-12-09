@@ -172,8 +172,24 @@ try {
   await expect(page.locator(".msg-detail")).toContainText("Maintenance topic body");
 
   await page.goBack();
+  await expect(page).toHaveURL(`${origin}${searchPath}/${encodeURIComponent(query)}`);
+  await expect(input).toHaveValue(query);
+  await expect(page.locator(".since-lbl")).toHaveText("1 year");
+  await expect(page.getByRole("radio", { name: "Relevance" })).toBeChecked();
   await expect(results).toHaveText(titles.slice(0, 2));
   assert.deepEqual(searchRequests, [...filters, filters[0]]);
+
+  const keyboardSearch = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return url.origin === origin && url.pathname === apiPath &&
+      url.searchParams.get("action") === "search";
+  });
+  await input.fill(`  ${query}  `);
+  await input.press("Enter");
+  await keyboardSearch;
+  await expect(results).toHaveText(titles.slice(0, 2));
+  assert.deepEqual(searchRequests, [...filters, filters[0], filters[0]]);
+
   await page.locator(".search-hit").filter({ hasText: titles[1] }).click();
   await expect(page).toHaveURL(`${origin}${topicPath}/${target.id}`);
   const anchoredReply = page.locator(`#c-${target.id}`);
@@ -188,6 +204,7 @@ try {
   assert.deepEqual(pageErrors, []);
 
   console.log("Pinned SPA search passed: type and age requests, forum and people facets, and newest sort.");
+  console.log("Back restored the query and default filters and sort. Enter submitted the trimmed query.");
   console.log(`Opened ${topicPath} and ${topicPath}/${target.id}; reply #c-${target.id} was highlighted in the viewport.`);
   console.log("Every browser request was fulfilled locally or blocked.");
 } finally {

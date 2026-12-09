@@ -39,6 +39,22 @@ const threads = new Map(conversations.map((conversation, index) => {
     max_id: message.id,
   }];
 }));
+const historyId = String(conversations[0].id);
+const historyThread = threads.get(historyId);
+const latest = historyThread.messages[0];
+const historyMessage = (id, body) => ({ ...latest, id, body, created_at: latest.created_at - 60 });
+const anchor = historyMessage(74, "Fixture repeated message");
+const olderPages = [
+  [historyMessage(75, anchor.body), historyMessage(76, "Fixture older message")],
+  [historyMessage(73, "Fixture oldest message"), anchor],
+];
+// Make the initial slice scrollable at both viewport widths.
+historyThread.messages.unshift(...Array.from({ length: 24 }, (_, index) =>
+  historyMessage(77 + index, `Fixture recent message ${index + 1}`),
+));
+historyThread.has_more = true;
+const cursorFor = (message) => [String(message.created_at), String(message.id), "40"];
+const expectedCursors = [cursorFor(historyThread.messages[0]), cursorFor(olderPages[0][0])];
 
 const browser = await chromium.launch({
   executablePath: process.env.DCAMP_TEST_CHROMIUM,
@@ -49,6 +65,7 @@ try {
   const unexpectedWrites = [];
   const pageErrors = [];
   for (const width of [1280, 390]) {
+    const requestedCursors = [];
     const context = await browser.newContext({
       viewport: { width, height: 844 },
       serviceWorkers: "block",
@@ -83,6 +100,21 @@ try {
               data = { conversations };
               break;
             case "dm_thread":
+              if (id === historyId && (url.searchParams.has("bca") || url.searchParams.has("bid"))) {
+                const cursor = ["bca", "bid", "limit"].map((key) => url.searchParams.get(key));
+                requestedCursors.push(cursor);
+                const index = expectedCursors.findIndex((expected) =>
+                  expected.every((value, key) => value === cursor[key]),
+                );
+                if (index >= 0) {
+                  data = {
+                    ...historyThread,
+                    messages: olderPages[index],
+                    has_more: index < olderPages.length - 1,
+                  };
+                }
+                break;
+              }
               data = threads.get(id);
               if (data) requestedThreads.add(`${width}:${id}`);
               break;
@@ -166,6 +198,31 @@ try {
         assert.equal(await thread.locator(".dm-body").getByText(draft, { exact: true }).count(), 0);
         console.log("Compact (390×844): the picker opened both threads and restored the unsent draft only in its original conversation.");
       }
+
+      await page.goto(`${origin}${dmPath}/${me.id}/${historyId}`);
+      const scroll = thread.locator(".ping-scroll");
+      const rowIds = () => scroll.locator(".dm-row").evaluateAll((rows) => rows.map((row) => row.id));
+      const ids = (messages) => messages.map(({ id }) => `dm-${id}`);
+      await message(first).waitFor();
+      await page.waitForFunction(() => document.querySelector(".ping-scroll")?.scrollTop > 60);
+      assert.deepEqual(await rowIds(), ids(historyThread.messages));
+      for (const [index, messages] of olderPages.entries()) {
+        await scroll.evaluate((element) => { element.scrollTop = 0; });
+        await scroll.locator(`#dm-${messages[0].id}`).waitFor();
+        const loadedHistory = olderPages.slice(0, index + 1).reverse().flat();
+        assert.deepEqual(await rowIds(), ids([...loadedHistory, ...historyThread.messages]));
+        assert.deepEqual(requestedCursors, expectedCursors.slice(0, index + 1));
+      }
+
+      requestedCursors.length = 0;
+      await page.goto(`${origin}${dmPath}/${me.id}/${historyId}?m=${anchor.id}`);
+      const target = scroll.locator(`#dm-${anchor.id}.flash`);
+      await target.waitFor();
+      assert.equal(await target.locator(".dm-body").innerText(), anchor.body);
+      assert.deepEqual(await scroll.locator(".dm-row.flash").evaluateAll((rows) =>
+        rows.map((row) => row.id)), ids([anchor]));
+      assert.deepEqual(requestedCursors, expectedCursors);
+      console.log(`Width ${width}: scroll loaded two older pages in order and the direct link highlighted the exact message.`);
     } finally {
       await context.close();
     }

@@ -2,7 +2,13 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 
 const baseline = new URL("../baseline/spa/index.html", import.meta.url);
 const frontend = new URL("../frontend/", import.meta.url);
-const scripts = ["dcamp-back-navigation.js", "dcamp-login-autofill.js", "dcamp-share-link.js"];
+const scripts = [
+  "dcamp-back-navigation.js",
+  "dcamp-login-autofill.js",
+  "dcamp-new-undo.js",
+  "dcamp-reply-anchor.js",
+  "dcamp-share-link.js",
+];
 const output = new URL("../dist/dcamp/", import.meta.url);
 
 const html = await readFile(baseline, "utf8");

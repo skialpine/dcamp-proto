@@ -101,6 +101,10 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - READ-04 (offline): the Problems board applied involvement and country filters together with status. Active, suspended, and cleared selections survived reload. Named presets could be saved, applied, and deleted from fresh browser contexts using the same fixture account.
 - READ-05 (offline): a read-only member saved and removed topic and reply bookmarks independently. The thread controls and Bookmarks list reflected the stored state after reload, and the remaining topic bookmark opened the correct thread. Real cross-client persistence remains open.
 - NATIVE-03 (implementation only): added opt-in APNs clients for iOS and macOS and an opt-in Android FCM client. Ordinary builds keep push disabled. Feature builds passed local compiler checks, including an unsigned iOS archive. Live registration, delivery, cold taps, and backend account cleanup are deployment checks. Windows and Linux provider adapters are pending that decision. See [deployment requirements](../REMOTE-NOTIFICATIONS.md).
+- READ-06 (offline undo): the shared prototype delays the pinned SPA’s individual topic read action. Undo restores the row and keyboard focus without sending a write. Letting the window expire sends exactly one write for the original unread snapshot. The bulk action and notification, reaction, and DM rows use existing SPA behavior.
+- READ-02 (offline): two images above a deep-linked reply were delayed. The second one moved the target out of view in the pinned SPA. The prototype kept it in view after either image loaded and preserved the reader’s position after manual scrolling.
+- TALK-02 (offline): wide and compact fixtures fetched two pages of older DMs with the expected cursor sequence. An exact DM permalink highlighted the intended message even when another message had identical text.
+- FIND-01 (offline keyboard and Back): Enter submitted a trimmed query, and Back restored that query after opening a result. The pinned SPA reset age, types, and sort. The gap is tracked in SPA improvements.
 
 ## Evidence still needed
 
