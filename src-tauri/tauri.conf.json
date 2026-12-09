@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "dcamp Prototype",
+  "version": "0.1.0",
+  "identifier": "com.decentespresso.dcamp.prototype",
+  "build": { "frontendDist": "startup" },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "dcamp Prototype",
+        "url": "index.html",
+        "width": 1100,
+        "height": 780
+      }
+    ]
+  },
+  "bundle": { "active": false }
+}

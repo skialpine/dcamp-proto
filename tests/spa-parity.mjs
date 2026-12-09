@@ -1,0 +1,385 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { chromium } from "playwright";
+const browser = await chromium.launch({
+  executablePath: process.env.DCAMP_TEST_CHROMIUM,
+});
+const origin = "https://decentespresso.com",
+  base = "baseline/spa/";
+const html = readFileSync(base + "index.html", "utf8").replace(
+  "window.DCAMP_AUTHED = 0;",
+  "window.DCAMP_AUTHED = 1;",
+);
+const source = (name) => readFileSync(base + name);
+const pixel = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0XQAAAAASUVORK5CYII=",
+  "base64",
+);
+const author = { id: 1, name: "Fixture Member" };
+const forum = {
+  id: 8,
+  slug: "general-forum",
+  name: "General Forum",
+  kind: "core",
+  color: "#3578a8",
+};
+const now = Math.floor(Date.now() / 1000);
+const msg = {
+  id: 10,
+  project_id: 8,
+  slug: "fixture-topic",
+  subject: "Fixture topic",
+  author,
+  body: "<div>Fixture body</div>",
+  created_at: now,
+  lang: "en",
+};
+let comments = [],
+  postBody,
+  uploadBody,
+  projectsDelay = false;
+const requests = [];
+// Route every request to in-memory fixture data or pinned local assets.
+// An unmatched request is aborted, so this test never posts to production.
+const page = await browser.newPage({
+  viewport: { width: 390, height: 844 },
+  userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_4 like Mac OS X) AppleWebKit/605.1.15",
+  serviceWorkers: "block",
+});
+page.setDefaultTimeout(5000);
+page.on("pageerror", (e) => console.error("page error:", e.message));
+try {
+  await page.addInitScript({
+    content: readFileSync("frontend/dcamp-back-navigation.js", "utf8"),
+  });
+  await page.addInitScript({
+    content: readFileSync("src-tauri/src/compact-home.js", "utf8"),
+  });
+  await page.addInitScript({
+    content: readFileSync("src-tauri/src/offline-status.js", "utf8"),
+  });
+  await page.addInitScript({
+    content: `Object.defineProperty(navigator, "share", {
+      value: async ({ url }) => { window.fixtureSharedURL = url; }
+    });\n${readFileSync("frontend/dcamp-share-link.js", "utf8")}`,
+  });
+  await page.addInitScript({
+    content: `(() => {
+      ${readFileSync("src-tauri/src/text-scaler.js", "utf8")}
+      ${readFileSync("src-tauri/src/desktop-text-size.js", "utf8")}
+    })();`,
+  });
+  await page.route("**/*", async (route) => {
+    const request = route.request(),
+      url = new URL(request.url());
+    const file = url.pathname.split("/").at(-1);
+    if (file === "api.adp" && url.origin === origin) {
+      const body = request.postData() || "";
+      const action =
+        url.searchParams.get("action") ||
+        new URLSearchParams(body).get("action") ||
+        (body.includes('name="action"') ? "upload" : "");
+      requests.push(action);
+      let data = { ok: true };
+      switch (action) {
+        case "bootstrap":
+          data = {
+            ...data,
+            me: author,
+            projects: [forum],
+            categories: [],
+            can_post: 1,
+            bc_linked: 1,
+            lang: "en",
+          };
+          break;
+        case "projects":
+          if (projectsDelay) await new Promise((r) => setTimeout(r, 120));
+          data.projects = [forum];
+          break;
+        case "home_summary_info":
+          if (projectsDelay) await new Promise((r) => setTimeout(r, 360));
+          data.hours = 24;
+          break;
+        case "new_for_you":
+          data = {
+            ...data,
+            total_topics: 1,
+            snapshot: now,
+            items: [
+              {
+                mid: 10,
+                project_id: 8,
+                slug: msg.slug,
+                subject: msg.subject,
+                preview: "New unread reply",
+                unread: 1,
+                is_new_topic: 1,
+                latest_at: now,
+                latest_author: author,
+                forum: forum.name,
+              },
+            ],
+          };
+          break;
+        case "activity_feed":
+          data.items = [];
+          break;
+        case "dm_conversations":
+          data.conversations = [];
+          break;
+        case "categories":
+          data.categories = [];
+          break;
+        case "resolve_msg":
+        case "msg_link":
+          data = {
+            ...data,
+            id: 10,
+            slug: msg.slug,
+            board_slug: forum.slug,
+            project_id: 8,
+          };
+          break;
+        case "message":
+          data = {
+            ...data,
+            message: msg,
+            comments,
+            project_name: forum.name,
+            collapsed: 0,
+            last_visit: 0,
+            bookmarks: { m: 0, c: [] },
+          };
+          break;
+        case "upload":
+          uploadBody = body;
+          data = {
+            ...data,
+            url: origin + "/fixture-photo.png",
+            is_image: 1,
+            filename: "fixture-photo.png",
+          };
+          break;
+        case "comment_create":
+          postBody = new URLSearchParams(body).get("body");
+          comments = [
+            { id: 11, author, body: postBody, created_at: now, lang: "en" },
+          ];
+          data.id = 11;
+          break;
+        default:
+          data = {
+            ...data,
+            items: [],
+            notifications: [],
+            comments: [],
+            lines: [],
+            conversations: [],
+            strings: {},
+          };
+      }
+      return route.fulfill({ json: data });
+    }
+    if (url.origin === origin && file === "fixture-photo.png")
+      return route.fulfill({ body: pixel, contentType: "image/png" });
+    if (
+      [
+        "trix.js",
+        "emoji.js",
+        "countries.js",
+        "dcamp.js",
+        "agent_tools.js",
+        "trix.css",
+        "all.min.css",
+        "dcamp.css",
+      ].includes(file)
+    ) {
+      return route.fulfill({
+        body: source(file),
+        contentType: file.endsWith("css")
+          ? "text/css"
+          : "application/javascript",
+      });
+    }
+    if (
+      url.origin === origin &&
+      url.pathname.startsWith("/dcamp") &&
+      request.isNavigationRequest()
+    ) {
+      return route.fulfill({ body: html, contentType: "text/html" });
+    }
+    return route.abort();
+  });
+  await page.goto(origin + "/dcamp/");
+  const summarySize = await page.locator(".home-summary .sum-go").evaluate(
+    async (button) => {
+      const size = () => parseFloat(getComputedStyle(button).fontSize);
+      const change = async (detail) => {
+        window.dispatchEvent(new CustomEvent("dcamp-desktop-text-size", { detail }));
+        await new Promise(requestAnimationFrame);
+      };
+      const initial = size();
+      await change("smaller");
+      await change("smaller");
+      const minimum = size();
+      const repeated = [];
+      for (let i = 0; i < 5; i++) {
+        // Exercise the observer as the hosted SPA replaces the button label.
+        button.textContent = i % 2 ? "Summarize" : "Show summary";
+        await change("smaller");
+        repeated.push(size());
+      }
+      await change("default");
+      return { initial, minimum, repeated, reset: size() };
+    },
+  );
+  assert.ok(Math.abs(summarySize.minimum - summarySize.initial * 0.8) < 0.02, JSON.stringify(summarySize));
+  assert.ok(summarySize.repeated.every((size) => size === summarySize.minimum));
+  assert.equal(summarySize.reset, summarySize.initial);
+  await page.locator(".nfy-go").click();
+  await page.locator(".nfy-list .nfy-a").first().click();
+  await page.locator("trix-editor").waitFor({ timeout: 10000 });
+  await page.locator(".msg-detail .am-btn").click();
+  await page.getByRole("button", { name: "Share link", exact: true }).click();
+  assert.equal(await page.evaluate(() => window.fixtureSharedURL),
+    `${origin}/dcamp/general-forum/fixture-topic`);
+  await page.locator("trix-editor").fill("Fixture reply");
+  await page.context().setOffline(true);
+  await page.locator("#dcamp-prototype-offline").waitFor({ state: "visible" });
+  await page.context().setOffline(false);
+  await page.locator("#dcamp-prototype-offline").waitFor({ state: "hidden" });
+  assert.match(await page.locator("trix-editor").innerText(), /Fixture reply/);
+  const pullToRefresh = readFileSync("src-tauri/src/pull-to-refresh.js", "utf8");
+  await page.evaluate(pullToRefresh);
+  assert.match(await page.locator("trix-editor").innerText(), /Fixture reply/);
+  await page
+    .locator(".composer trix-toolbar input[type=file]")
+    .setInputFiles({
+      name: "fixture-photo.png",
+      mimeType: "image/png",
+      buffer: pixel,
+    });
+  await page.waitForFunction(() =>
+    document
+      .querySelector("trix-editor")
+      ?.innerHTML.includes("fixture-photo.png"),
+  );
+  await page
+    .getByRole("button", { name: "Add comment", exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await page.locator("#c-11 img").waitFor({ timeout: 10000 });
+  assert.ok(uploadBody.includes('filename="fixture-photo.png"'));
+  assert.ok(postBody.includes("Fixture reply"));
+  assert.ok(postBody.includes("fixture-photo.png"));
+  const postedImage = page.locator("#c-11 img");
+  const photoURL =
+    (await postedImage.getAttribute("data-full")) ||
+    (await postedImage.getAttribute("src"));
+  assert.match(photoURL, /fixture-photo.png/);
+  projectsDelay = true;
+  await page.getByRole("button", { name: "Go back" }).click();
+  await page.waitForFunction(
+    () =>
+      location.pathname === "/dcamp/" &&
+      document.querySelector("#app.dcamp-prototype-back-pending"),
+  );
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".nfy-go[aria-expanded=true]") &&
+      !document.querySelector("#app.dcamp-prototype-back-pending"),
+  );
+  await page.evaluate(() => history.forward());
+  await page.locator("trix-editor").waitFor();
+  await page.evaluate(() => history.back());
+  await page.waitForFunction(
+    () =>
+      location.pathname === "/dcamp/" &&
+      document.querySelector("#app.dcamp-prototype-back-pending"),
+  );
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".nfy-go[aria-expanded=true]") &&
+      !document.querySelector("#app.dcamp-prototype-back-pending"),
+  );
+  assert.equal(await page.locator(".nfy-go").getAttribute("aria-expanded"), "true");
+  assert.equal(
+    requests.filter((action) => action === "comment_create").length,
+    1,
+  );
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.evaluate(pullToRefresh),
+  ]);
+  await page.locator(".home-summary .sum-go").waitFor();
+  await page.evaluate(() => localStorage.setItem("dcamp_sidebar", JSON.stringify({
+    open: true,
+    desc: { kind: "bookmarks", label: "Bookmarks" },
+  })));
+  await page.goto(origin + "/dcamp/bookmarks");
+  await page.getByRole("heading", { name: "Bookmarks", exact: true }).waitFor();
+  await page.locator("#dc-sidebar").waitFor({ state: "attached" });
+  assert.equal(await page.locator("#dc-sidebar").isVisible(), false);
+  assert.equal(await page.getByRole("button", { name: "Show in sidebar" }).count(), 0);
+  await page.setViewportSize({ width: 900, height: 844 });
+  await page.locator("#dc-sidebar").waitFor({ state: "visible" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.keyboard.press("Escape");
+  await page.locator(".home-summary .sum-go").waitFor();
+  assert.equal(await page.evaluate(() => location.pathname), "/dcamp/");
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.dcamp_sidebar).desc.kind), "bookmarks");
+  await page.evaluate(() => localStorage.setItem("dcamp_sidebar", JSON.stringify({
+    open: true,
+    desc: { kind: "new", label: "New" },
+  })));
+  await page.setViewportSize({ width: 900, height: 844 });
+  await page.reload();
+  await page.locator(".nfy-docked .nfy-list").waitFor();
+  const refreshRequest = page.waitForRequest(
+    (request) => new URL(request.url()).searchParams.get("action") === "new_for_you",
+  );
+  await page.evaluate(pullToRefresh);
+  await refreshRequest;
+  assert.equal(await page.locator("#dc-sidebar").isVisible(), true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.locator("#dc-sidebar").isVisible(), false);
+  await page.locator(".home-summary .nfy-go").click();
+  await page.locator(".home-summary ~ .nfy-out .nfy-list, .home-summary .nfy-list").waitFor();
+  const startup = await browser.newPage({ serviceWorkers: "block" });
+  await startup.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === "http://tauri.localhost") {
+      const script = url.pathname === "/startup.js";
+      return route.fulfill({
+        body: readFileSync(script ? "src-tauri/startup/startup.js" : "src-tauri/startup/index.html"),
+        contentType: script ? "application/javascript" : "text/html",
+      });
+    }
+    return url.href === origin + "/dcamp/"
+      ? route.fulfill({ body: "<h1>Connected</h1>", contentType: "text/html" })
+      : route.abort();
+  });
+  await startup.context().setOffline(true);
+  await startup.goto("http://tauri.localhost/");
+  await startup.getByRole("button", { name: "Try again" }).click();
+  assert.match(await startup.getByRole("status").innerText(), /offline/);
+  const startupHistoryLength = await startup.evaluate(() => history.length);
+  await startup.context().setOffline(false);
+  await startup.getByRole("heading", { name: "Connected" }).waitFor();
+  assert.equal(await startup.evaluate(() => history.length), startupHistoryLength);
+  await startup.addInitScript(() => {
+    window.fixtureOnline = false;
+    Object.defineProperty(navigator, "onLine", { get: () => window.fixtureOnline });
+  });
+  await startup.goto("http://tauri.localhost/");
+  await startup.getByRole("button", { name: "Try again" }).waitFor();
+  await startup.evaluate(() => { window.fixtureOnline = true; });
+  await startup.getByRole("heading", { name: "Connected" }).waitFor();
+  console.log(
+    "Offline pinned SPA passed: New → topic → Trix photo reply → Back to New. All API requests intercepted.",
+  );
+} finally {
+  await browser.close();
+}

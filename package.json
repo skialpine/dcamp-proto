@@ -1,0 +1,16 @@
+{
+  "name": "dcamp-prototype",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "tauri": "tauri",
+    "build:spa": "node scripts/build-spa.mjs",
+    "test:spa": "node tests/spa-parity.mjs",
+    "build:linux": "tauri build --bundles deb --config src-tauri/desktop-bundle.json -- --locked",
+    "build:windows": "tauri build --bundles nsis --config src-tauri/desktop-bundle.json -- --locked"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0",
+    "playwright": "1.65.2"
+  }
+}

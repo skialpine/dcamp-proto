@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dcamp</title>
+<script>/* #12: apply the saved theme before first paint to avoid a flash */try{var _m=document.cookie.match(/(?:^|; )dcamp_theme=([^;]*)/);var _th=_m?decodeURIComponent(_m[1]):"";if(_th==="dark"||_th==="light")document.documentElement.setAttribute("data-theme",_th);}catch(e){}</script>
+<script>
+/* First-load progress (DCBOOT).  Lives inline so it works before dcamp.js has
+   downloaded.  dcamp.js advances it with DCBOOT.stage(pct, msg); it finishes by
+   itself once a view replaces #dc-boot.  It never hangs silently: a failed script
+   download / dcamp.js error / DCBOOT.fail() shows the error with a Retry button,
+   and after 15s a "taking longer than usual" note + Reload appears.  Slow (>10s)
+   or failed boots send a diagnostic beacon to the boot_report API action. */
+(function () {
+  var t0 = Date.now(), B = { pct: 0, target: 10, cap: 33, stageName: "html", msg: "Downloading dcamp…", marks: ["html:0"], done: false, failed: false, reported: false };
+  function $(id) { return document.getElementById(id); }
+  function paint() {
+    var f = $("dc-boot-fill"), m = $("dc-boot-msg");
+    if (f) f.style.width = B.pct.toFixed(1) + "%";
+    if (m && !B.failed) m.textContent = B.msg;
+  }
+  // ease toward the stage's target, then creep (never past cap) so it never looks frozen
+  var tick = setInterval(function () {
+    if (B.done || B.failed) { clearInterval(tick); return; }
+    if (B.pct < B.target) B.pct = Math.min(B.target, B.pct + Math.max(0.4, (B.target - B.pct) * 0.2));
+    else if (B.pct < B.cap) B.pct += (B.cap - B.pct) * 0.01;
+    paint();
+  }, 150);
+  function report(outcome, err) {
+    if (B.reported) return; B.reported = true;
+    try {
+      var fd = new FormData();
+      fd.append("action", "boot_report"); fd.append("outcome", outcome); fd.append("stage", B.stageName);
+      fd.append("ms", String(Date.now() - t0)); fd.append("marks", B.marks.join(",")); fd.append("err", String(err || "").slice(0, 200));
+      navigator.sendBeacon && navigator.sendBeacon("/support/dcamp/api.adp", fd);
+    } catch (e) {}
+  }
+  function actionBtn(label) {
+    var a = $("dc-boot-act"); if (!a) return;
+    a.innerHTML = ""; var b = document.createElement("button");
+    b.className = "btn primary"; b.type = "button"; b.textContent = label;
+    b.addEventListener("click", function () { location.reload(); });
+    a.appendChild(b); a.classList.remove("hidden");
+  }
+  B.stage = function (name, pct, msg, cap) {
+    if (B.done || B.failed) return;
+    B.stageName = name; B.target = pct; B.cap = cap || Math.min(97, pct + 18); if (msg) B.msg = msg;
+    B.marks.push(name + ":" + (Date.now() - t0)); paint();
+  };
+  B.fail = function (msg, detail) {
+    if (B.done || B.failed) return;
+    B.failed = true;
+    var box = $("dc-boot");
+    if (box) {
+      box.classList.add("failed");
+      $("dc-boot-msg").textContent = msg;
+      var sub = $("dc-boot-sub"); sub.textContent = detail || ""; sub.classList.toggle("hidden", !detail);
+      actionBtn(B.retryLabel || "Retry");
+    }
+    report("fail", msg + (detail ? " | " + detail : ""));
+  };
+  B.boxShown = function () { return !!$("dc-boot"); };
+  window.DCBOOT = B;
+  // a boot-critical script failed to download
+  B.scriptFailed = function (name) { B.fail("Couldn’t download dcamp.", "Check your internet connection, then try again. (" + name + ")"); };
+  // dcamp.js threw while starting (only while the boot screen is still up)
+  window.addEventListener("error", function (e) {
+    // a CDN-loaded (cross-origin) script's error arrives as "Script error." with no filename
+    if (B.done || !e || (e.filename && e.filename.indexOf("/support/dcamp/") < 0)) return;
+    B.fail("Something went wrong starting dcamp.", e.message || "");
+  });
+  setTimeout(function () {
+    if (B.done || B.failed) return;
+    var sub = $("dc-boot-sub");
+    if (sub) { sub.textContent = B.slowText || "This is taking longer than usual…"; sub.classList.remove("hidden"); }
+    actionBtn(B.reloadLabel || "Reload");
+  }, 15000);
+  setTimeout(function () { if (!B.done && !B.failed) report("slow", ""); }, 10000);
+  document.addEventListener("DOMContentLoaded", function () {
+    paint();
+    // already replaced before parsing finished (logged-out: the login card renders
+    // synchronously from dcamp.js) -> done now, or the 10s/15s timers misfire
+    if (!$("dc-boot")) { if (!B.failed) { B.done = true; B.marks.push("shown:" + (Date.now() - t0)); } return; }
+    var app = $("app"); if (!app || !window.MutationObserver) return;
+    // finished = some view has replaced the boot panel
+    var mo = new MutationObserver(function () {
+      if ($("dc-boot")) return;
+      mo.disconnect(); if (B.failed) return;
+      B.done = true; B.marks.push("shown:" + (Date.now() - t0));
+      if (Date.now() - t0 > 10000) { B.reported = false; report("slow_done", ""); }
+    });
+    mo.observe(app, { childList: true, subtree: true });
+  });
+})();
+</script>
+<link rel="stylesheet" href="//fast.decentespresso.com/support/dcamp/vendor/trix.css?v=1">
+<link rel="stylesheet" href="//fast.decentespresso.com/css/all.min.css">
+<link rel="stylesheet" href="//fast.decentespresso.com/support/dcamp/dcamp.css?v=246">
+<script src="//fast.decentespresso.com/support/dcamp/vendor/trix.js?v=1" onerror="DCBOOT.scriptFailed('trix')"></script>
+<script src="//fast.decentespresso.com/js/emoji.js?v=3" onerror="DCBOOT.scriptFailed('emoji')"></script>
+<script src="//fast.decentespresso.com/js/data/countries.js?v=1" onerror="DCBOOT.scriptFailed('countries')"></script>
+</head>
+<body>
+<header id="topbar">
+  <div class="topbar-inner">
+    <a href="#/" class="brand"><img class="brand-mark" src="/support/dcamp/dcamp-icon.png?v=2" alt="DE1"> dcamp</a>
+    <div id="thread-nav" class="thread-nav hidden">
+      <button id="thread-prev" class="tnav-btn" type="button" title="Previous" aria-label="Previous thread"><i class="fad fa-chevron-left"></i></button>
+      <button id="thread-next" class="tnav-btn" type="button" title="Next" aria-label="Next thread"><i class="fad fa-chevron-right"></i></button>
+    </div>
+    <nav id="crumbs"></nav>
+    <div class="topbar-right">
+      <a href="#/search" id="search-link" class="ghost-link" title="Search" aria-label="Search"><i class="fad fa-magnifying-glass"></i></a>
+      <a href="#/help" id="help-link" class="ghost-link" title="Help" aria-label="Help"><i class="fad fa-circle-question"></i></a>
+      <div class="notif-menu hidden" id="notif-menu">
+        <button id="notif-bell" class="notif-bell" type="button" title="Notifications" aria-label="Notifications"></button>
+        <div id="notif-dropdown" class="notif-dropdown hidden"></div>
+      </div>
+      <div class="notif-menu bm-menu hidden" id="bm-menu">
+        <button id="bm-btn" class="notif-bell bm-btn" type="button" title="Bookmarks" aria-label="Bookmarks"></button>
+        <div id="bm-dropdown" class="notif-dropdown bm-dropdown hidden"></div>
+      </div>
+      <div class="lang-menu" id="lang-menu">
+        <button id="lang-chip" class="lang-chip" title="Language" aria-label="Language"><i class="fad fa-globe"></i></button>
+        <div id="lang-dropdown" class="lang-dropdown hidden"></div>
+      </div>
+      <div class="me-menu" id="me-menu">
+        <button id="me-chip" class="me-chip" title="Your account" aria-label="Your account"></button>
+        <div id="me-dropdown" class="me-dropdown hidden"></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div id="bc-expired-banner" class="hidden" role="alert"></div>
+<div id="dc-shell">
+  <aside id="dc-sidebar" class="hidden" aria-label="Pinned summary"></aside>
+  <div id="dc-splitter" class="hidden" title="Drag to resize the sidebar"></div>
+  <div id="app-wrap"><main id="app"><div class="dc-boot" id="dc-boot" role="status" aria-live="polite"><div class="dc-boot-msg" id="dc-boot-msg">Downloading dcamp…</div><div class="dc-boot-track"><i id="dc-boot-fill"></i></div><div class="dc-boot-sub hidden" id="dc-boot-sub"></div><div class="dc-boot-act hidden" id="dc-boot-act"></div></div></main></div>
+</div>
+
+<footer id="status-banner" class="hidden"></footer>
+
+<!-- modal host -->
+<div id="modal-overlay" class="hidden"><div id="modal"></div></div>
+
+<script>window.DCAMP_AUTHED = 0;</script>
+<script src="//fast.decentespresso.com/support/dcamp/dcamp.js?v=406" onerror="DCBOOT.scriptFailed('dcamp.js')"></script>
+<script src="/support/dcamp/agent_tools.js?v=26"></script>
+</body>
+</html>

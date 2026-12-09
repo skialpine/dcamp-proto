@@ -1,0 +1,23 @@
+# dcamp Prototype changelog
+
+## [0.1.0]
+
+### Major changes
+
+- Introduce the Tauri prototype for iPhone, iPad, macOS, Android, Windows, and Linux, using the existing dcamp SPA and backend. The release workflow also builds the browser SPA preview.
+- Add an in-app Back control for navigating conversations without browser chrome and a Share link action for topics and replies.
+- Enable WebKit history swipes on iOS and macOS.
+- Restore iOS pull-to-refresh on browsing screens while protecting active forms and drafts.
+- Show when the native app loses its connection and clear the notice on reconnect.
+- Show a bundled retry screen when the native app starts offline and open dcamp when it reconnects.
+- Add iOS system and manual text sizing, plus desktop View menu commands for increasing, decreasing, and resetting text size.
+
+### Bug fixes
+
+- Keep the New list inline on compact iPhones and preserve its docked sidebar preference for wider screens.
+- Hide docked Bookmarks, Activity, and summaries on compact phones while retaining the saved pin for wider layouts.
+- Let Escape return to Home from a directly opened page, matching the in-app Back button.
+- Refresh docked feeds in place when pulling to refresh on iPad.
+- Wait for New to reopen before revealing the screen on Back and restore the previous scroll position.
+- Stop Home controls such as Show summary from shrinking beyond the minimum font size when the SPA re-renders them.
+- Label login fields and identify the email step as a username for password managers. Mac 1Password Autofill compatibility is still under investigation.

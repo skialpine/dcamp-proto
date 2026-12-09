@@ -1,0 +1,8 @@
+{
+  "identifier": "dcamp-links",
+  "description": "Open links from the hosted dcamp frontend in native apps.",
+  "webviews": ["main"],
+  "local": false,
+  "remote": { "urls": ["https://decentespresso.com"] },
+  "permissions": ["opener:allow-open-url", "opener:allow-default-urls"]
+}

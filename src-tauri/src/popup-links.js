@@ -1,0 +1,35 @@
+(() => {
+  if (location.origin !== "https://decentespresso.com") return;
+
+  function openExternally(href) {
+    let url;
+    try {
+      url = new URL(href, document.baseURI);
+    } catch {
+      return false;
+    }
+    if (!["https:", "http:", "mailto:", "tel:"].includes(url.protocol)) return false;
+
+    window.__TAURI_INTERNALS__.invoke("plugin:opener|open_url", { url: url.href })
+      .catch((error) => console.error("Could not open dcamp link", error));
+    return true;
+  }
+
+  // iOS WebKit has no Tauri new-window callback. Route the SPA's explicit
+  // popups and new-tab links through the same OS handoff as ordinary links.
+  const originalOpen = window.open;
+  window.open = function (url, target, features) {
+    if (url && (!target || target.toLowerCase() === "_blank") && openExternally(url)) {
+      return null;
+    }
+    return originalOpen.call(this, url, target, features);
+  };
+
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    const link = event.target.closest?.("a[href]");
+    if (link?.target.toLowerCase() === "_blank" && openExternally(link.href)) {
+      event.preventDefault();
+    }
+  });
+})();

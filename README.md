@@ -1,0 +1,77 @@
+# dcamp prototype
+
+The first Tauri shell loads the existing dcamp SPA from `https://decentespresso.com/dcamp/`. It uses a distinct bundle identifier and keeps same-origin navigation in the webview. The [baseline](baseline/README.md) contains a readable snapshot and references for the member-facing parity audit.
+
+## iOS simulator build
+
+Install Node, Rust and its Apple targets, Xcode with an iOS simulator runtime, XcodeGen, and CocoaPods. Ensure `cargo`, `rustc`, and `npm` are on the build environment’s PATH.
+
+```sh
+npm ci
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+npm run tauri -- ios init
+npm run tauri -- ios dev --no-watch
+```
+
+If the Tauri CLI opens Xcode instead of building the installed simulator runtime, keep that command running and use a second terminal:
+
+```sh
+xcodebuild -project src-tauri/gen/apple/dcamp-prototype.xcodeproj \
+  -scheme dcamp-prototype_iOS -configuration debug \
+  -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath /tmp/dcamp-tauri-simulator CODE_SIGNING_ALLOWED=NO build
+xcrun simctl install booted '/tmp/dcamp-tauri-simulator/Build/Products/debug-iphonesimulator/dcamp Prototype.app'
+xcrun simctl launch booted com.decentespresso.dcamp.prototype
+```
+
+The native project and simulator build were verified with Xcode 27.2 and an iOS 26.4 iPad simulator. The simulator displayed the live dcamp sign-in screen.
+
+## Signed iPhone build
+
+With an Apple Development team configured in Xcode, set `APPLE_DEVELOPMENT_TEAM` to its team ID and run:
+
+```sh
+npm run tauri -- ios build --debug --ci --export-method debugging
+```
+
+The signed IPA passed signature verification and launched on the paired iPhone after replacing the old sideloaded dcamp build. The device still needs an authenticated session persistence and Trix reply with attachment check.
+
+## Browser SPA build
+
+Run `npm run build:spa` to produce `dist/dcamp/index.html` and the shared Back and login accessibility scripts. Serve the document for `/dcamp/` and nested dcamp routes, with both scripts served as static assets under `/dcamp/`. It uses the same Back implementation as the Tauri shell. The deployed dcamp template can also load the shared scripts immediately before its main SPA script.
+
+The local build uses the downloaded signed-out HTML. An authenticated deployment needs the shared script in the server-rendered SPA template, which supplies the signed-in boot state and existing same-origin API. The prototype continues to load the current deployed SPA.
+
+## macOS and Android
+
+The native builds load the deployed SPA. For a local macOS app bundle:
+
+```sh
+npm run tauri -- build --debug --bundles app --config '{"bundle":{"active":true,"icon":["icons/icon.icns"]}}'
+```
+
+The bundle is in `src-tauri/target/debug/bundle/macos/`. The verified local build uses ad hoc signing.
+
+For Android, configure the Android SDK, NDK, JDK, and the Rust Android target, then build a debug APK:
+
+```sh
+npm run tauri -- android build --debug --apk --target aarch64
+```
+
+## iOS text size
+
+The installed iOS app follows the effective system preferred text size by default. In **My settings → Text size**, choose a device-local override or return to **Follow iOS**. The bridge adjusts the hosted page without recreating the editor or changing the production SPA.
+
+## Offline SPA regression
+
+Run `npx playwright install chromium` once, then `npm run test:spa`. This exercises the pinned SPA and shared Back control with synthetic New, topic, upload, and comment responses. Every browser request is fulfilled locally or blocked. No production posts or uploads are made.
+
+On macOS, use **View → Bigger Font Size, Smaller Font Size, or Default Font Size**. The selected size is stored on that Mac.
+
+## GitHub release builds
+
+Continue building iOS and macOS locally for development using the commands above. The **Release build** GitHub Actions workflow also builds both on hosted macOS runners, alongside Android, Windows, Linux, and the browser SPA on hosted runners.
+
+Before tagging a release, update the app versions and add the matching version to [CHANGELOG.md](CHANGELOG.md), with **Major changes** and **Bug fixes** since the previous release. Pushing a `v*` version tag runs the full matrix. A manual run builds every target for the selected ref and uses the package version for the notes when the ref is a branch.
+
+The workflow uploads a universal Mac DMG, iPhone/iPad device archive, Android APK and AAB, Windows x64 installer, Linux x64 Debian package, browser SPA output, and release notes. It also puts the notes in the run summary. These are build artifacts. Store signing, notarization, and publishing need separate configuration.

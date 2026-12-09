@@ -1,0 +1,13 @@
+# Repository instructions
+
+When work on the prototype or a parity review reveals an opportunity to improve the shared dcamp SPA, record it in [SPA-improvements.md](SPA-improvements.md). Update an existing entry when it covers the same issue. Include the observed behavior, the proposed improvement, and how to verify it.
+
+Keep the prototype on the current deployed SPA. Defer implementing tracked SPA improvements until the user explicitly asks to take one on.
+
+## Prototype parity testing
+
+Work through several related parity gaps before requesting another device check. Use the baseline parity matrix to pick the batch and record the evidence for each behavior. Run the intercepted SPA tests for shared flows and use the signed-in iPhone simulator for compact layouts, navigation, and other interactions that Device Hub can reproduce. Use the iPad simulator for regular-width layouts and the local macOS build for desktop controls. Keep Android, Windows, and Linux testing for the later platform pass.
+
+Build and install one physical iPhone update after the batch passes local checks. Give the user one short checklist for the remaining hardware-dependent checks, such as touch gestures Device Hub could not reproduce, real network changes, or notification delivery. Continue independent work while those checks are pending. Use intercepted fixtures for posts, messages, and uploads until the user has a real reason to perform the corresponding production action.
+
+Commit each completed batch after its local checks pass. Record any platform or hardware verification still pending in the parity matrix.

@@ -1,0 +1,20 @@
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+
+const baseline = new URL("../baseline/spa/index.html", import.meta.url);
+const frontend = new URL("../frontend/", import.meta.url);
+const scripts = ["dcamp-back-navigation.js", "dcamp-login-autofill.js", "dcamp-share-link.js"];
+const output = new URL("../dist/dcamp/", import.meta.url);
+
+const html = await readFile(baseline, "utf8");
+const marker = '<script src="//fast.decentespresso.com/support/dcamp/dcamp.js?';
+if (html.split(marker).length !== 2) {
+  throw new Error("Expected exactly one dcamp SPA entry script");
+}
+
+// Install Back before the router writes its first history entry. Use an
+// absolute path so reloading a nested conversation loads the same script.
+const tags = scripts.map(file => `<script src="/dcamp/${file}"></script>\n`).join("");
+await mkdir(output, { recursive: true });
+for (const file of scripts) await copyFile(new URL(file, frontend), new URL(file, output));
+await writeFile(new URL("index.html", output), html.replace(marker, tags + marker));
+console.log("Built the dcamp SPA document and shared frontend scripts in dist/dcamp/");

@@ -1,0 +1,21 @@
+# dcamp SPA improvements
+
+## Open New directly when returning from a topic
+
+When a member opens a topic from New and taps Back, the current SPA renders Home, loads its summary controls, and then restores the inline New list. This delays the destination and can briefly show Home.
+
+Give New its own history destination and render the unread list directly on return. Reuse the existing list, refresh, pagination, and read actions. Restore the user's list position once the relevant rows are available.
+
+Verify that New → topic → Back returns to the list without rendering Home or requesting its summary, and that the viewed topic's read state and unread count update as expected. Check both the in-app Back control and browser Back.
+
+The prototype currently waits for the inline list before showing the view again. The direct route is a follow-up improvement to the shared SPA.
+
+## Improve sign-in form semantics for password managers
+
+1Password Universal Autofill failed in the macOS prototype while the same setup worked in other apps. The hosted sign-in form exposes an unnamed email field in macOS accessibility and marks it as `autocomplete="email"`, although the value is the account username. Associate each visible label with its input and use `autocomplete="username"` for the email step. Preserve `autocomplete="current-password"` on the password step.
+
+Test both steps with 1Password Universal Autofill in the macOS shell and with browser autofill in Safari. This markup correction is worth verifying independently of the reported 1Password field-detection issue in another macOS WKWebView app.
+
+The label and autocomplete changes are implemented in the prototype shell and the local SPA build. Both steps passed the pinned-SPA fixture check. Actual 1Password filling and production deployment remain open.
+
+The corrected fields still did not autofill in the Mac prototype. The Mac-specific 1Password investigation is tracked in the OpenSpec post-evaluation follow-ups.
