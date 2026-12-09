@@ -41,11 +41,24 @@
     operation = undefined;
   }
 
-  cancel.addEventListener("click", () => {
+  function dismiss() {
     cancelOperation();
+    shared = undefined;
     dialog.close();
+  }
+
+  cancel.addEventListener("click", dismiss);
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    dismiss();
   });
-  dialog.addEventListener("cancel", cancelOperation);
+  window.addEventListener("keydown", event => {
+    if (!dialog.open || event.key !== "Escape" ||
+        event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    dismiss();
+  }, true);
 
   function waitForComposer(token, names, previousHeader, signal) {
     return new Promise(resolve => {
@@ -235,10 +248,13 @@
       return;
     }
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return;
+    // A cancelable event requests confirmation that this link reached the dialog.
+    if (event.cancelable && (!dialog.isConnected || dialog.open || !hasMember() || document.hidden)) return;
     cancelOperation();
     const title = event.detail.title;
     shared = { url: url.href, title: typeof title === "string" ? title.trim() : "" };
     showWhenReady();
+    if (dialog.open) event.preventDefault();
   });
 
   // Ready means the event listener is installed, even while the SPA is booting.

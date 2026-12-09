@@ -19,7 +19,7 @@ fn main() {
             )
             .plugin(
                 "dcamp-share-inbox",
-                tauri_build::InlinedPlugin::new().commands(&["take"]),
+                tauri_build::InlinedPlugin::new().commands(&["peek", "ack"]),
             )
             .plugin(
                 "dcamp-push",

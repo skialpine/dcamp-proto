@@ -2,23 +2,37 @@
   if (location.origin !== "https://decentespresso.com" ||
       !/^\/(?:support\/)?dcamp(?:\/|$)/.test(location.pathname)) return;
 
-  let taking = false;
-  async function takeSharedLink() {
-    // Keep a cold-start share in native storage during sign-in and SPA startup.
-    if (taking || document.hidden || !window.dcampApp?.state().me ||
-        document.querySelector("#dcamp-share-to-dm[open]")) return;
-    taking = true;
+  let polling = false;
+  let pendingAck;
+  const canDeliver = () => !document.hidden && window.DCAMP_AUTHED &&
+    window.dcampApp?.state().me && !document.querySelector("#dcamp-share-to-dm[open]");
+
+  async function pollSharedLink() {
+    if (polling || document.hidden || (!pendingAck && !canDeliver())) return;
+    polling = true;
     try {
-      const link = await window.__TAURI_INTERNALS__.invoke("plugin:dcamp-share-inbox|take");
-      if (link) window.dispatchEvent(new CustomEvent("dcamp:shared-link", { detail: link }));
+      const invoke = window.__TAURI_INTERNALS__.invoke;
+      if (!pendingAck) {
+        const link = await invoke("plugin:dcamp-share-inbox|peek");
+        // Sign-in, visibility and dialog state may change while peek is in flight.
+        if (!link || !canDeliver()) return;
+        const accepted = !window.dispatchEvent(new CustomEvent("dcamp:shared-link", {
+          detail: link, cancelable: true,
+        }));
+        if (!accepted) return;
+        pendingAck = link.id;
+      }
+      if (await invoke("plugin:dcamp-share-inbox|ack", { id: pendingAck })) {
+        pendingAck = undefined;
+      }
     } catch (error) {
-      console.warn("Couldn’t read the dcamp share inbox", error);
+      console.warn("Couldn’t process the dcamp share inbox", error);
     } finally {
-      taking = false;
+      polling = false;
     }
   }
 
-  document.addEventListener("visibilitychange", takeSharedLink);
-  window.addEventListener("focus", takeSharedLink);
-  window.setInterval(takeSharedLink, 2000);
+  document.addEventListener("visibilitychange", pollSharedLink);
+  window.addEventListener("focus", pollSharedLink);
+  window.setInterval(pollSharedLink, 2000);
 })();

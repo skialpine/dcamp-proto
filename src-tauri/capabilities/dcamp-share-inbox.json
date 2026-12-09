@@ -5,5 +5,5 @@
   "local": false,
   "remote": { "urls": ["https://decentespresso.com"] },
   "platforms": ["iOS"],
-  "permissions": ["dcamp-share-inbox:allow-take"]
+  "permissions": ["dcamp-share-inbox:allow-peek", "dcamp-share-inbox:allow-ack"]
 }

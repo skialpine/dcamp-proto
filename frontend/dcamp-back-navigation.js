@@ -198,7 +198,7 @@
           event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ||
           button.hidden || depth() > 0) return;
       if (event.target.closest?.("input, textarea, select, [contenteditable], trix-editor") ||
-          document.querySelector(".dc-pop, #modal-overlay:not(.hidden), #lightbox:not(.hidden), .am-list:not(.hidden)")) return;
+          document.querySelector(".dc-pop, #modal-overlay:not(.hidden), #lightbox:not(.hidden), .am-list:not(.hidden), #dcamp-share-to-dm[open]")) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       button.click();

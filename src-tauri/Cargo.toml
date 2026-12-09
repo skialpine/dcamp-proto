@@ -25,7 +25,7 @@ jni = { version = "0.21", optional = true }
 block2 = "0.6"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSNotification", "NSOperation", "NSString", "NSArray", "NSURL"] }
-objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "UIAction", "UIContentSizeCategory", "UIControl", "UIFont", "UIFontDescriptor", "UIActivity", "UIActivityViewController", "UIMenuElement", "UIPopoverPresentationController", "UIRefreshControl", "UIResponder", "UIScrollView", "UIView", "UIViewController"] }
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "UIAction", "UIContentSizeCategory", "UIControl", "UIFont", "UIFontDescriptor", "UIActivity", "UIActivityViewController", "UIMenuElement", "UIPopoverPresentationController", "UIRefreshControl", "UIResponder", "UIScrollView", "UIView", "UIViewController", "UIWindow"] }
 
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -33,6 +33,6 @@ block2 = "0.6"
 dispatch2 = { version = "0.3", optional = true }
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSBundle", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSString", "NSURL", "objc2-core-foundation"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSSharingService", "NSView"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSSharingService", "NSView", "NSWindow"] }
 objc2-user-notifications = { version = "0.3", optional = true, default-features = false, features = ["std", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationTrigger", "UNUserNotificationCenter"] }
 serde_json = { version = "1", optional = true }

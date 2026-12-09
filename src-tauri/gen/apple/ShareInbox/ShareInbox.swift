@@ -41,18 +41,33 @@ struct ShareInbox {
         try JSONEncoder().encode(record).write(to: file, options: .atomic)
     }
 
-    func take() -> SharedLink? {
+    func peek() -> (id: String, link: SharedLink)? {
         let manager = FileManager.default
         let files = (try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         for file in files.filter({ $0.pathExtension == "json" }).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             guard let data = try? Data(contentsOf: file) else { continue }
-            guard (try? manager.removeItem(at: file)) != nil else { continue }
             if let record = try? JSONDecoder().decode([String: String].self, from: data),
                let value = record["url"], let url = URL(string: value),
                let link = SharedLink(url: url, title: record["title"]) {
-                return link
+                return (file.deletingPathExtension().lastPathComponent, link)
             }
+            // An invalid record cannot be delivered.
+            try? manager.removeItem(at: file)
         }
         return nil
+    }
+
+    func acknowledge(_ id: String) -> Bool {
+        let fields = id.split(separator: "-", maxSplits: 1)
+        guard fields.count == 2, Int64(fields[0]) != nil,
+              UUID(uuidString: String(fields[1])) != nil else { return false }
+
+        let file = directory.appendingPathComponent(id).appendingPathExtension("json")
+        do {
+            try FileManager.default.removeItem(at: file)
+            return true
+        } catch let error as NSError {
+            return error.domain == NSCocoaErrorDomain && error.code == NSFileNoSuchFileError
+        }
     }
 }

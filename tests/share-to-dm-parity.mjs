@@ -201,6 +201,17 @@ try {
       await dialog.getByRole("button", { name: "Cancel" }).click();
       assert.equal(await editor.getByText("https://example.test/cancelled").count(), 0);
 
+      const beforeEscape = page.url();
+      for (const focusSearch of [false, true]) {
+        await share({ url: "https://example.test/escape" });
+        await dialog.waitFor();
+        if (focusSearch) await dialog.getByRole("searchbox").focus();
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+        assert.equal(page.url(), beforeEscape);
+        assert.equal(await editor.getByText("https://example.test/escape").count(), 0);
+      }
+
       const nextURL = "https://example.test/new";
       await share({ url: nextURL });
       await search("Fixture New");

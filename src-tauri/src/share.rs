@@ -5,7 +5,7 @@ use objc2_foundation::{NSArray, NSString, NSURL};
 use tauri::{plugin::TauriPlugin, webview::PlatformWebview, Runtime, Url, Webview};
 
 #[tauri::command]
-fn share_link<R: Runtime>(webview: Webview<R>, url: String) -> Result<(), String> {
+async fn share_link<R: Runtime>(webview: Webview<R>, url: String) -> Result<(), String> {
     let current = webview.url().map_err(|error| error.to_string())?;
     let url = Url::parse(&url).map_err(|_| "Invalid dcamp link")?;
     if !crate::is_dcamp_origin(&current)
@@ -17,30 +17,43 @@ fn share_link<R: Runtime>(webview: Webview<R>, url: String) -> Result<(), String
         return Err("Only dcamp links can be shared".into());
     }
 
+    let (sender, mut result) = tauri::async_runtime::channel(1);
     webview
         .with_webview(move |view| {
-            let Some(marker) = MainThreadMarker::new() else {
-                return;
-            };
-            let Some(url) = NSURL::URLWithString(&NSString::from_str(url.as_str())) else {
-                return;
-            };
-            let item: &AnyObject = &url;
-            show_picker(view, &NSArray::from_slice(&[item]), marker);
+            let outcome = (|| {
+                let marker =
+                    MainThreadMarker::new().ok_or("Share picker requires the main thread")?;
+                let url = NSURL::URLWithString(&NSString::from_str(url.as_str()))
+                    .ok_or("Invalid native share URL")?;
+                let item: &AnyObject = &url;
+                show_picker(view, &NSArray::from_slice(&[item]), marker)
+            })();
+            let _ = sender.try_send(outcome);
         })
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    result
+        .recv()
+        .await
+        .ok_or("Share picker was unavailable")??;
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]
-fn show_picker(view: PlatformWebview, items: &NSArray, _marker: MainThreadMarker) {
+fn show_picker(
+    view: PlatformWebview,
+    items: &NSArray,
+    _marker: MainThreadMarker,
+) -> Result<(), &'static str> {
     use objc2::AnyThread;
     use objc2_app_kit::{NSSharingServicePicker, NSView};
     use objc2_foundation::{NSPoint, NSRect, NSRectEdge, NSSize};
 
     // The Tauri handle for WKWebView is also an AppKit NSView.
-    let Some(view) = (unsafe { view.inner().cast::<NSView>().as_ref() }) else {
-        return;
-    };
+    let view = unsafe { view.inner().cast::<NSView>().as_ref() }
+        .ok_or("Share picker has no source view")?;
+    if !view.window().is_some_and(|window| window.isVisible()) {
+        return Err("Share picker has no visible window");
+    }
     let bounds = view.bounds();
     let anchor = NSRect::new(
         NSPoint::new(bounds.size.width - 24., bounds.size.height - 48.),
@@ -49,22 +62,28 @@ fn show_picker(view: PlatformWebview, items: &NSArray, _marker: MainThreadMarker
     let picker =
         unsafe { NSSharingServicePicker::initWithItems(NSSharingServicePicker::alloc(), items) };
     picker.showRelativeToRect_ofView_preferredEdge(anchor, view, NSRectEdge::MinY);
+    Ok(())
 }
 
 #[cfg(target_os = "ios")]
-fn show_picker(view: PlatformWebview, items: &NSArray, marker: MainThreadMarker) {
+fn show_picker(
+    view: PlatformWebview,
+    items: &NSArray,
+    marker: MainThreadMarker,
+) -> Result<(), &'static str> {
     use objc2_ui_kit::{UIActivityViewController, UIViewController};
 
     // Tauri supplies the window's UIKit controller on the main thread.
-    let Some(controller) = (unsafe { view.view_controller().cast::<UIViewController>().as_ref() })
-    else {
-        return;
-    };
-    let Some(source) = controller.view() else {
-        return;
-    };
-    if controller.presentedViewController().is_some() {
-        return;
+    let controller = unsafe { view.view_controller().cast::<UIViewController>().as_ref() }
+        .ok_or("Share picker has no presenting controller")?;
+    let source = controller
+        .viewIfLoaded()
+        .ok_or("Share picker has no source view")?;
+    if source.window().is_none()
+        || controller.isBeingDismissed()
+        || controller.presentedViewController().is_some()
+    {
+        return Err("Share picker cannot be presented right now");
     }
 
     let picker = unsafe {
@@ -79,6 +98,10 @@ fn show_picker(view: PlatformWebview, items: &NSArray, marker: MainThreadMarker)
         popover.setSourceRect(source.bounds());
     }
     controller.presentViewController_animated_completion(&picker, true, None);
+    picker
+        .presentingViewController()
+        .map(|_| ())
+        .ok_or("Share picker presentation was declined")
 }
 
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
