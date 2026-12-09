@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-build-${{ github.ref }}
+
 jobs:
   release-notes:
     name: Validate and collect release notes
@@ -145,7 +148,7 @@ jobs:
   spa:
     name: Browser SPA build and checks
     needs: release-notes
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -161,3 +164,46 @@ jobs:
           name: dcamp-spa
           path: dist/dcamp/
           if-no-files-found: error
+  github-release:
+    name: Assemble draft GitHub Release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [release-notes, spa, desktop, ios, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dcamp-*
+          path: artifacts
+      - name: Attach packages and notes to draft
+        shell: bash
+        run: |
+          shopt -s nullglob globstar
+          notes=artifacts/dcamp-release-notes/release-notes.md
+          test -s "$notes"
+          (cd artifacts/dcamp-spa && zip -qr ../../dcamp-spa.zip .)
+          packages=(
+            dcamp-spa.zip
+            artifacts/dcamp-android-aab/**/*.aab
+            artifacts/dcamp-android-apk/**/*.apk
+            artifacts/dcamp-ios-unsigned/**/*.zip
+            artifacts/dcamp-linux-x64/**/*.deb
+            artifacts/dcamp-macos-universal/**/*.dmg
+            artifacts/dcamp-windows-x64/**/*.exe
+          )
+          test "${#packages[@]}" -eq 7
+
+          if draft="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"; then
+            if [ "$draft" != true ]; then
+              echo "::error::The release already exists and has been published."
+              exit 1
+            fi
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file "$notes"
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --draft --title "dcamp Prototype $GITHUB_REF_NAME" --notes-file "$notes"
+          fi
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber "${packages[@]}"

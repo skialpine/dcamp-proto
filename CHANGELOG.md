@@ -14,6 +14,9 @@
 - Add iOS system and manual text sizing, plus desktop View menu commands for increasing, decreasing, and resetting text size.
 - Add deployment-gated notification client support for Apple and Android. Ordinary prototype builds keep it disabled.
 
+- Add Android system Back, pull-to-refresh, share sheets, and device-local text sizing with Follow Android.
+- Add tagged GitHub builds and draft releases with packages for every target and a readable SPA archive.
+
 ### Bug fixes
 
 - Keep the New list inline on compact iPhones and preserve its docked sidebar preference for wider screens.
@@ -34,3 +37,6 @@
 - Wait for New to reopen before revealing the screen on Back and restore the previous scroll position.
 - Stop Home controls such as Show summary from shrinking beyond the minimum font size when the SPA re-renders them.
 - Label login fields and identify the email step as a username for password managers. Mac 1Password Autofill compatibility is still under investigation.
+- Keep the Android toolbar and content clear of system bars and recover automatically after an offline launch.
+- Open saved reply links through the native shell's SPA router.
+- Restore keyboard focus on Back from New and Bookmarks, and support keyboard Undo for pending topic reads.
