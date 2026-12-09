@@ -47,6 +47,8 @@ try {
   const unexpectedRequests = [];
   const pageErrors = [];
   const uploads = [];
+  const submissions = [];
+  let subjectChecks = 0;
 
   // Serve the pinned SPA and fixtures. Every other request is blocked.
   await context.routeWebSocket("**/*", (socket) => socket.close());
@@ -55,6 +57,14 @@ try {
     const url = new URL(request.url());
     const action = url.searchParams.get("action");
     if (url.origin === origin && url.pathname === apiPath && request.method() === "POST") {
+      if (action === "subject_check") {
+        subjectChecks++;
+        return route.fulfill({ json: { verdict: "good" } });
+      }
+      if (action === "message_create") {
+        submissions.push(new URLSearchParams(request.postData()));
+        return route.fulfill({ json: { ok: false, error: "Fixture server declined the post" } });
+      }
       const contentType = request.headers()["content-type"];
       if (contentType?.startsWith("multipart/form-data;")) {
         const form = await new Response(request.postDataBuffer(), {
@@ -157,6 +167,19 @@ try {
   await check(attachments).toHaveCount(1);
   await check(attachments.locator("img")).toHaveAttribute("src", photoURL);
 
+  assert.equal(submissions.length, 0, "Restoring an attachment must never submit a draft");
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    await post.click();
+    await check.poll(() => submissions.length).toBe(attempt);
+    await check(page.getByText("Fixture server declined the post", { exact: false }).last()).toBeVisible();
+    await check(subject).toHaveValue(subjectText);
+    await check(editor).toContainText(bodyText);
+    await check(attachments.locator("img")).toHaveAttribute("src", photoURL);
+    await check(post).toBeEnabled();
+    assert.equal(submissions[attempt - 1].get("subject"), subjectText);
+    assert.match(submissions[attempt - 1].get("body"), /fixture-photo\.png/);
+  }
+  assert.equal(subjectChecks, 1, "A manual retry must not rerun the subject check");
   assert.equal(uploads.length, 2, "Only the initial selection and manual retry may upload");
   for (const file of uploads) {
     assert.equal(file?.name, photo.name);
@@ -166,7 +189,7 @@ try {
   await context.close();
   assert.deepEqual(unexpectedRequests, [], "Unexpected requests, including any automatic submission");
   assert.deepEqual(pageErrors, [], "Uncaught browser errors");
-  console.log("Pinned SPA preserved the draft after upload failure, accepted a manual retry, and restored the attachment without submitting.");
+  console.log("Pinned SPA recovered from upload and submit failures, restored the attachment, and retried only on explicit action.");
 } finally {
   firstUpload.resolve();
   await browser.close();
