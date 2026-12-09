@@ -77,6 +77,12 @@ pub fn run() {
             include_str!("share-inbox.js")
         )
     );
+    #[cfg(target_os = "android")]
+    let script = format!(
+        "{script}\n(() => {{ const refreshDcamp = () => {{ {} }};\n{}\n}})();",
+        include_str!("pull-to-refresh.js"),
+        include_str!("android-gestures.js")
+    );
     #[cfg(desktop)]
     let script = format!(
         "{script}\n(() => {{\n{}\n{}\n}})();",

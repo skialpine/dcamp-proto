@@ -2,9 +2,13 @@ package com.decentespresso.dcamp.prototype
 
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.util.Log
 import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import kotlin.math.roundToInt
 
@@ -12,24 +16,63 @@ class MainActivity : TauriActivity() {
   private val fcmBridge = FcmBridge(this)
   private val sharedLinks = SharedLinkInbox()
   private var contentWebView: WebView? = null
+  private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
+  private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+    override fun onAvailable(network: Network) = runOnUiThread { updateNetworkState() }
+    override fun onLost(network: Network) = runOnUiThread { updateNetworkState() }
+  }
+  private val dcampBack = object : OnBackPressedCallback(true) {
+    private var checking = false
+
+    override fun handleOnBackPressed() {
+      val view = contentWebView ?: return systemBack()
+      if (checking) return
+      checking = true
+      view.evaluateJavascript(
+        """!window.dispatchEvent(new Event("dcamp-android-back", { cancelable: true }))""",
+      ) { handled ->
+        checking = false
+        if (contentWebView === view && handled != "true") systemBack()
+      }
+    }
+
+    private fun systemBack() {
+      isEnabled = false
+      try {
+        onBackPressedDispatcher.onBackPressed()
+      } finally {
+        isEnabled = true
+      }
+    }
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     if (savedInstanceState == null) sharedLinks.accept(intent)
     else sharedLinks.restore(savedInstanceState)
     super.onCreate(savedInstanceState)
+    connectivity.registerDefaultNetworkCallback(networkCallback)
   }
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     contentWebView = webView
+    updateNetworkState()
     updateTextZoom(resources.configuration)
     sharedLinks.attach(webView)
+    dcampBack.remove()
+    onBackPressedDispatcher.addCallback(this, dcampBack)
   }
 
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
     updateTextZoom(newConfig)
+  }
+
+  private fun updateNetworkState() {
+    val view = contentWebView ?: return
+    val capabilities = connectivity.activeNetwork?.let(connectivity::getNetworkCapabilities)
+    view.setNetworkAvailable(capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true)
   }
 
   private fun updateTextZoom(config: Configuration) {
@@ -54,6 +97,7 @@ class MainActivity : TauriActivity() {
 
   override fun onDestroy() {
     contentWebView = null
+    connectivity.unregisterNetworkCallback(networkCallback)
     sharedLinks.detach()
     super.onDestroy()
   }

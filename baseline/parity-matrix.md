@@ -134,7 +134,8 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - WEB-02 (offline Basecamp notices): the pinned SPA showed eligible administrator routes, refused ordinary member access, and previewed changes before an explicitly initiated mock apply. The fixture enters notice text directly. Saved template loading still needs separate verification.
 - Android font scaling (API 36 emulator): changing system font size from 100% to 150% enlarged the measurement from 209 to 313 CSS pixels in the same WebView document. The emulator setting was restored after the check. Draft and selection checks in an authenticated conversation remain open.
 - Android outbound share (API 36 emulator): the compiled bridge rejected a non-dcamp destination, opened the Android Sharesheet for a dcamp topic URL, and returned to dcamp after dismissal. No share target was chosen. The shared Actions menu and retry behavior also passed the offline fixture.
-- The next Android navigation checks cover system Back from a dialog, an in-app route, and a direct link, followed by pull-to-refresh with the same draft protection as iOS.
+- Android Back and refresh (API 36 emulator): system Back dismissed a fixture dialog before invoking the app's Back control and returned to the launcher from sign-in. An emulator swipe exercised the shared refresh action and preserved unsent fixture text. Offline tests covered compact refresh, dialogs, nested scrolling, and cancelled gestures. Signed-in route restoration and physical predictive Back remain open.
+- Android offline (API 36 emulator): cold launch with both Wi-Fi and mobile data disabled showed the offline screen. Restoring Wi-Fi reopened the hosted sign-in automatically.
 
 ## Evidence still needed
 
