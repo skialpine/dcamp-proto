@@ -1,0 +1,23 @@
+name: Rust compiler cache
+description: Restore and save one sccache directory per native build target
+inputs:
+  target:
+    description: Cache partition for the native package target
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v5
+      with:
+        path: ${{ runner.temp }}/dcamp-sccache
+        key: sccache-disk-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-${{ hashFiles('src-tauri/Cargo.lock') }}-${{ github.sha }}
+        restore-keys: |
+          sccache-disk-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-${{ hashFiles('src-tauri/Cargo.lock') }}-
+          sccache-disk-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-
+    - uses: mozilla-actions/sccache-action@v0.0.11
+    - name: Configure disk-backed sccache
+      shell: bash
+      env:
+        COMPILER_CACHE_DIRECTORY: ${{ runner.temp }}/dcamp-sccache
+      run: |
+        printf 'SCCACHE_DIR=%s\nSCCACHE_GHA_ENABLED=false\nRUSTC_WRAPPER=sccache\n' "$COMPILER_CACHE_DIRECTORY" >> "$GITHUB_ENV"

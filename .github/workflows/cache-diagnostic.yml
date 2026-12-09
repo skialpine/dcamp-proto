@@ -1,6 +1,13 @@
 name: Compiler cache diagnostic
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      backend:
+        description: Cache backend to test
+        type: choice
+        options: [direct, archive]
+        default: direct
 
 permissions:
   contents: read
@@ -25,8 +32,21 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup override set stable
       - run: npm ci
+      - uses: ./.github/actions/rust-compiler-cache
+        if: inputs.backend == 'archive'
+        with:
+          target: linux-x64
+      - name: Measure build using the platform archive
+        if: inputs.backend == 'archive'
+        shell: bash
+        run: |
+          start=$SECONDS
+          npm run build:linux
+          printf 'Linux build with archive cache took %s seconds.\n' "$((SECONDS - start))" >> "$GITHUB_STEP_SUMMARY"
       - uses: mozilla-actions/sccache-action@v0.0.11
+        if: inputs.backend == 'direct'
       - name: Measure two builds of the same commit
+        if: inputs.backend == 'direct'
         shell: bash
         env:
           RUSTC_WRAPPER: sccache
