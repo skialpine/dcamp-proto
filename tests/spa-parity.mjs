@@ -352,6 +352,7 @@ try {
     requests.filter((action) => action === "comment_create").length,
     1,
   );
+  await page.locator(".home-summary .nfy-go").click();
   await Promise.all([
     page.waitForEvent("load"),
     page.evaluate(pullToRefresh),
@@ -427,6 +428,15 @@ try {
   assert.equal(await page.locator("#dc-sidebar").isVisible(), false);
   await page.locator(".home-summary .nfy-go").click();
   await page.locator(".home-summary ~ .nfy-out .nfy-list, .home-summary .nfy-list").waitFor();
+  await page.waitForLoadState("networkidle");
+  const refreshInline = page.waitForRequest(
+    (request) => new URL(request.url()).searchParams.get("action") === "new_for_you",
+  );
+  const homeNavigationCount = await page.evaluate(() => performance.timeOrigin);
+  await page.evaluate(pullToRefresh);
+  await refreshInline;
+  assert.equal(await page.evaluate(() => performance.timeOrigin), homeNavigationCount);
+  assert.equal(await page.locator(".home-summary .nfy-go").getAttribute("aria-expanded"), "true");
   const startup = await browser.newPage({ serviceWorkers: "block" });
   await startup.route("**/*", (route) => {
     const url = new URL(route.request().url());

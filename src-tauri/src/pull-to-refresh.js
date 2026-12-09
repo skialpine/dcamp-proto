@@ -12,6 +12,16 @@
     return;
   }
 
+  const inlineNew = app.querySelector(".home-summary .nfy-go[aria-expanded=true]");
+  if (inlineNew) {
+    // Reopening New uses the SPA's own refresh and keeps Home in place.
+    const offset = window.scrollY;
+    inlineNew.click();
+    inlineNew.click();
+    window.scrollTo({ top: offset, behavior: "instant" });
+    return;
+  }
+
   // The hosted composer saves drafts on a timer and may be uploading a file.
   // Leave focused editors, unsent content, and visible account fields intact.
   const editing = [...app.querySelectorAll("trix-editor")].some((editor) =>

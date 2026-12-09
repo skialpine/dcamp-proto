@@ -19,6 +19,7 @@
 - Let Escape return to Home from a directly opened page, matching the in-app Back button.
 - Refresh docked feeds in place when pulling to refresh on iPad.
 - Allow pull-to-refresh on a topic with an empty reply editor and preserve unsent drafts and attachments.
+- Keep the inline New list open when pulling to refresh on iPhone.
 - Keep dcamp links opened from summaries inside the native app and hand external links to the system opener.
 - Keep unread badges readable and give forum cards and the docked sidebar room to reflow at large text sizes.
 - Recalculate the selected text scale when the viewport crosses a responsive breakpoint.

@@ -64,7 +64,7 @@ The installed iOS app follows the effective system preferred text size by defaul
 
 ## Offline SPA regression
 
-Run `npx playwright install chromium` once, then `npm run test:spa`. This exercises the pinned SPA and shared Back control with synthetic New, topic, upload, and comment responses. Every browser request is fulfilled locally or blocked. No production posts or uploads are made.
+Run `npx playwright install chromium` once, then `npm run test:spa`. The command runs the intercepted fixtures in parallel and reports each file separately. The fixtures exercise the pinned SPA and the shell’s shared controls, including navigation, search, unread feeds, posting permissions, drafts, and upload recovery. Every browser request is fulfilled locally or blocked.
 
 On macOS, use **View → Bigger Font Size, Smaller Font Size, or Default Font Size**. The selected size is stored on that Mac.
 

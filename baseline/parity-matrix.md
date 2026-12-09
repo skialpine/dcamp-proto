@@ -97,6 +97,9 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - iOS refresh (offline regression check): Home and a topic with an empty reply editor reload. A topic with an unsent reply keeps its editor content. A visible docked feed refreshes in place.
 - META-01 (offline): verified unread notification counts, mention navigation and scoped reads, full activity grouping, reaction cards and read state after reload, and Mark all read.
 - WRITE-01 (offline upload recovery): an intercepted HTTP 413 removed only the failed attachment. Manual retry restored the image without submitting the draft. The fixture also verified that Post is blocked while an upload is in progress.
+- READ-06 (offline refresh): pulling to refresh while inline New is open fetches the unread feed again through the SPA while keeping New expanded and Home in place.
+- READ-04 (offline): the Problems board applied involvement and country filters together with status. Active, suspended, and cleared selections survived reload. Named presets could be saved, applied, and deleted from fresh browser contexts using the same fixture account.
+- READ-05 (offline): a read-only member saved and removed topic and reply bookmarks independently. The thread controls and Bookmarks list reflected the stored state after reload, and the remaining topic bookmark opened the correct thread. Real cross-client persistence remains open.
 
 ## Evidence still needed
 
