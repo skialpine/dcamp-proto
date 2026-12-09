@@ -3,6 +3,8 @@ use tauri::Manager;
 use tauri::Url;
 use tauri_plugin_opener::OpenerExt;
 
+#[cfg(target_os = "android")]
+mod android_text_size;
 #[cfg(desktop)]
 mod desktop_text_size;
 #[cfg(target_os = "ios")]
@@ -79,9 +81,10 @@ pub fn run() {
     );
     #[cfg(target_os = "android")]
     let script = format!(
-        "{script}\n(() => {{ const refreshDcamp = () => {{ {} }};\n{}\n}})();",
+        "{script}\n(() => {{ const refreshDcamp = () => {{ {} }};\n{}\n}})();\n{}",
         include_str!("pull-to-refresh.js"),
-        include_str!("android-gestures.js")
+        include_str!("android-gestures.js"),
+        include_str!("android-text-size.js")
     );
     #[cfg(desktop)]
     let script = format!(
@@ -115,6 +118,8 @@ pub fn run() {
         .build();
 
     let builder = tauri::Builder::default();
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(android_text_size::plugin());
     #[cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))]
     let builder = builder.plugin(share::plugin());
     #[cfg(target_os = "ios")]

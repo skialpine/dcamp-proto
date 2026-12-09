@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
+import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const homePath = "/dcamp/";
@@ -18,10 +19,12 @@ const assets = new Map([
 ].map((name) => [name, readAsset(name)]));
 
 const check = expect.configure({ timeout: 5000 });
-const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const android = await connectAndroidFixture();
+const browser = android?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 
 async function checkSettings(role, canPost, canSeeProblems) {
-  const context = await browser.newContext({ offline: true, serviceWorkers: "block" });
+  const context = android?.page.context() ?? await browser.newContext({ offline: true, serviceWorkers: "block" });
+  const routes = android?.page ?? context;
   const writes = [];
   const unexpectedWrites = [];
   const pageErrors = [];
@@ -35,8 +38,8 @@ async function checkSettings(role, canPost, canSeeProblems) {
 
   try {
     // Keep account state in the fixture. Every request is fulfilled locally or blocked.
-    await context.routeWebSocket("**/*", (socket) => socket.close());
-    await context.route("**/*", async (route) => {
+    await routes.routeWebSocket("**/*", (socket) => socket.close());
+    await routes.route("**/*", async (route) => {
       const request = route.request();
       const url = new URL(request.url());
       const action = url.searchParams.get("action");
@@ -104,7 +107,7 @@ async function checkSettings(role, canPost, canSeeProblems) {
       return route.abort();
     });
 
-    const page = await context.newPage();
+    const page = android?.page ?? await context.newPage();
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => pageErrors.push(error.message));
     const account = page.locator("#me-chip");
@@ -156,6 +159,36 @@ async function checkSettings(role, canPost, canSeeProblems) {
     await page.goto(origin + homePath);
     await check(account).toHaveAccessibleName("Your account: Fixture Member");
     await openSettings();
+    if (android) {
+      const textSize = page.getByLabel("Text size", { exact: true });
+      await check(textSize).toBeEnabled();
+      const initial = await textSize.inputValue();
+      const headingWidth = () => page.getByRole("heading", { name: "My settings", exact: true })
+        .evaluate(element => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect().width;
+        });
+      await textSize.selectOption("standard");
+      await check(textSize).toHaveValue("standard");
+      await check(textSize).toBeEnabled();
+      const standard = await headingWidth();
+      try {
+        await textSize.selectOption("extraExtraLarge");
+        await check.poll(headingWidth).toBeGreaterThan(standard * 1.3);
+        await page.reload();
+        await check(textSize).toHaveValue("extraExtraLarge");
+        await check.poll(headingWidth).toBeGreaterThan(standard * 1.3);
+        await textSize.selectOption("system");
+        await check(textSize).toHaveValue("system");
+        await check(textSize).toBeEnabled();
+      } finally {
+        await textSize.selectOption(initial);
+        await check(textSize).toHaveValue(initial);
+        await check(textSize).toBeEnabled();
+      }
+      assert.deepEqual(writes, [], "Android text size changes are device-local");
+    }
     await check(name).toHaveValue("Fixture Member");
     await check(about).toHaveValue("Initial bio");
     await check(city).toHaveValue("Denver");
@@ -195,7 +228,8 @@ async function checkSettings(role, canPost, canSeeProblems) {
     await expectSavedSettings();
 
     // Removing the cookie makes bootstrap the sole source of the theme on reload.
-    await context.clearCookies({ name: "dcamp_theme" });
+    if (android) await page.evaluate(() => { document.cookie = "dcamp_theme=; Max-Age=0; Path=/"; });
+    else await context.clearCookies({ name: "dcamp_theme" });
     await page.reload();
     await check(page.getByRole("heading", { name: "My settings", exact: true })).toBeVisible();
     await expectSavedSettings();
@@ -213,7 +247,7 @@ async function checkSettings(role, canPost, canSeeProblems) {
     ]);
     assert.equal(location.show_location, canPost ? 0 : 1);
   } finally {
-    await context.close();
+    if (!android) await context.close();
   }
   assert.deepEqual(unexpectedWrites, [], `${role}: unexpected write attempts`);
   assert.deepEqual(pageErrors, [], `${role}: browser errors`);
@@ -222,8 +256,11 @@ async function checkSettings(role, canPost, canSeeProblems) {
 
 try {
   await checkSettings("posting member with Problems access", true, true);
-  await checkSettings("posting member without Problems access", true, false);
-  await checkSettings("read-only member without Problems access", false, false);
+  if (!android) {
+    await checkSettings("posting member without Problems access", true, false);
+    await checkSettings("read-only member without Problems access", false, false);
+  }
 } finally {
-  await browser.close();
+  if (android) await android.close();
+  else await browser.close();
 }

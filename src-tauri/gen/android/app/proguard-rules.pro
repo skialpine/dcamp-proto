@@ -30,3 +30,8 @@
     public <init>(android.app.Activity);
     public void shareLink(app.tauri.plugin.Invoke);
 }
+
+-keep class com.decentespresso.dcamp.prototype.DcampTextSizePlugin {
+    public <init>(android.app.Activity);
+    public void textSize(app.tauri.plugin.Invoke);
+}

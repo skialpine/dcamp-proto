@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
+import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
@@ -47,14 +48,16 @@ const saved = new Set();
 const writes = [];
 const unexpectedWrites = [];
 const pageErrors = [];
-const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const android = await connectAndroidFixture();
+const browser = android?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 try {
-  const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 260 } });
-  await context.addInitScript({
+  const context = android?.page.context() ?? await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 260 } });
+  const routes = android?.page ?? context;
+  if (!android) await context.addInitScript({
     content: readFileSync(new URL("../frontend/dcamp-back-navigation.js", import.meta.url), "utf8"),
   });
-  await context.routeWebSocket("**/*", (socket) => socket.close());
-  await context.route("**/*", async (route) => {
+  await routes.routeWebSocket("**/*", (socket) => socket.close());
+  await routes.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const action = url.searchParams.get("action");
@@ -112,7 +115,7 @@ try {
 
   context.setDefaultTimeout(5000);
   context.on("weberror", (error) => pageErrors.push(error.error().message));
-  let page = await context.newPage();
+  let page = android?.page ?? await context.newPage();
   const check = expect.configure({ timeout: 5000 });
   const topicDetail = () => page.locator(".msg-detail");
   const replyDetail = () => page.locator(`#c-${reply.id}`);
@@ -177,19 +180,28 @@ try {
   await page.reload();
   await checkList(true, true);
   const replyTitle = `Comment on: ${topic.subject}`;
-  const [replyPage] = await Promise.all([
-    context.waitForEvent("page"),
-    bookmarkLink(replyTitle).click(),
-  ]);
+  async function openFullPageBookmark(title) {
+    if (android) {
+      await bookmarkLink(title).click();
+      return page;
+    }
+    const [tab] = await Promise.all([context.waitForEvent("page"), bookmarkLink(title).click()]);
+    return tab;
+  }
+
+  const replyPage = await openFullPageBookmark(replyTitle);
   await check(replyPage).toHaveURL(origin + replyPath);
   await check(replyPage.locator(".comment.flash")).toHaveAttribute("id", `c-${reply.id}`);
-  await replyPage.close();
+  if (android) {
+    android.back();
+    await check(page).toHaveURL(origin + bookmarksPath);
+  } else await replyPage.close();
   await checkList(true, true);
 
   // The toolbar dropdown opens in the same tab, even over the full saved list.
   await bookmarkLink(topic.subject).scrollIntoViewIfNeeded();
   const scroll = await page.evaluate(() => scrollY);
-  assert.ok(scroll > 0, "the saved list is scrolled before opening a bookmark");
+  if (!android) assert.ok(scroll > 0, "the saved list is scrolled before opening a bookmark");
   await page.locator("#bm-btn").click();
   await page.locator("#bm-dropdown").getByText(replyTitle, { exact: true }).click();
   await check(page).toHaveURL(origin + replyPath);
@@ -207,11 +219,7 @@ try {
   await page.reload();
   await checkList(true, false);
   // Full-page bookmark links open a new tab and keep the list available.
-  const [threadPage] = await Promise.all([
-    context.waitForEvent("page"),
-    bookmarkLink(topic.subject).click(),
-  ]);
-  page = threadPage;
+  page = await openFullPageBookmark(topic.subject);
   await check(page).toHaveURL(origin + topicPath);
   await checkThread(true, false);
 
@@ -233,7 +241,8 @@ try {
     [0, 1], [reply.id, 1], [reply.id, 0], [reply.id, 1], [0, 0], [reply.id, 0],
   ], "exact topic and reply bookmark writes");
 } finally {
-  await browser.close();
+  if (android) await android.close();
+  else await browser.close();
   assert.deepEqual(unexpectedWrites, [], "unexpected write attempts");
   assert.deepEqual(pageErrors, [], "uncaught browser errors");
 }

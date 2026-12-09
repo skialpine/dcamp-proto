@@ -17,6 +17,7 @@ try {
         contentType: "text/html",
         body: `<button onclick="window.open('${topic}', '_blank', 'noopener')">Summary topic</button>
           <a href="${topic}" target="_blank">Topic link</a>
+          <a href="#/message/12?c=34" target="_blank">Saved reply</a>
           <a href="https://example.test/article" target="_blank"><span>Outside article</span></a>
           <a href="/admin/billing" target="_blank">Billing</a>`,
       });
@@ -40,6 +41,13 @@ try {
     await page.goBack();
     assert.equal(page.url(), summary);
   }
+
+  await page.evaluate(() => {
+    window.dcampApp = { go: (token) => { window.fixtureRoute = token; } };
+  });
+  await page.getByText("Saved reply").click();
+  assert.equal(await page.evaluate(() => window.fixtureRoute), "#/message/12?c=34");
+  assert.equal(page.url(), summary);
 
   await page.getByText("Outside article").click();
   await page.getByText("Billing").click();

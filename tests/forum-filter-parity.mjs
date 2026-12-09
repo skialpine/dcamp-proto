@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
+import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const boardPath = "/dcamp/problems/";
@@ -54,16 +55,28 @@ const pageErrors = [];
 const savedFilters = new Map();
 const savedId = "71";
 const savedName = "Popular in Canada and Australia";
-const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const android = await connectAndroidFixture();
+const browser = android?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+
+let androidOpenedBoard = false;
 
 async function openBoard() {
-  const context = await browser.newContext({ serviceWorkers: "block" });
-  await context.addInitScript({
+  if (android) {
+    await android.page.evaluate(() => localStorage.removeItem("dcamp_forum_filter"));
+    if (androidOpenedBoard) {
+      await android.page.goto(origin + boardPath);
+      return android.page;
+    }
+    androidOpenedBoard = true;
+  }
+  const context = android?.page.context() ?? await browser.newContext({ serviceWorkers: "block" });
+  const routes = android?.page ?? context;
+  if (!android) await context.addInitScript({
     content: readFileSync(new URL("../frontend/dcamp-back-navigation.js", import.meta.url), "utf8"),
   });
-  await context.routeWebSocket("**/*", (socket) => socket.close());
+  await routes.routeWebSocket("**/*", (socket) => socket.close());
   // Every response is local. Only the two preset mutations can modify the in-memory fixture.
-  await context.route("**/*", async (route) => {
+  await routes.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const method = request.method();
@@ -125,7 +138,7 @@ async function openBoard() {
     return route.abort();
   });
 
-  const page = await context.newPage();
+  const page = android?.page ?? await context.newPage();
   page.setDefaultTimeout(5000);
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto(origin + boardPath);
@@ -234,7 +247,8 @@ try {
   await expect(unread).toBeInViewport();
   await expect(page.locator("#c-53")).not.toBeInViewport();
 
-  await page.evaluate(() => history.back());
+  if (android) android.back();
+  else await page.evaluate(() => history.back());
   await expect(page).toHaveURL(origin + boardPath);
   // The overlay reselects Solved once the pinned SPA has rendered its default view.
   await expectBoard(page, [15], combined, solved);
@@ -281,5 +295,6 @@ try {
   assert.deepEqual(pageErrors, []);
   console.log("Pinned SPA forum filters passed involvement, countries, first unread landing, status composition, browser Back, reload persistence, and preset save, apply, and delete.");
 } finally {
-  await browser.close();
+  if (android) await android.close();
+  else await browser.close();
 }

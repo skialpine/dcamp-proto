@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const dmPath = "/dcamp/dm";
@@ -57,27 +58,31 @@ const cursorFor = (message) => [String(message.created_at), String(message.id), 
 const expectedCursors = [cursorFor(historyThread.messages[0]), cursorFor(olderPages[0][0])];
 const incoming = { ...latest, id: latest.id + 10, body: "Fixture incoming message" };
 
-const browser = await chromium.launch({
+const android = await connectAndroidFixture();
+const browser = android?.browser ?? await chromium.launch({
   executablePath: process.env.DCAMP_TEST_CHROMIUM,
 });
+
+const widths = android ? [await android.page.evaluate(() => innerWidth)] : [1280, 390];
 
 try {
   const requestedThreads = new Set();
   const unexpectedWrites = [];
   const pageErrors = [];
-  for (const width of [1280, 390]) {
+  for (const width of widths) {
     const requestedCursors = [];
     let historyRead = false;
     let incomingAvailable = false;
     const incomingRequests = [];
-    const context = await browser.newContext({
+    const context = android?.page.context() ?? await browser.newContext({
       viewport: { width, height: 844 },
       serviceWorkers: "block",
     });
+    const routes = android?.page ?? context;
     try {
       // Serve the pinned SPA and fixture API entirely through interception.
-      await context.routeWebSocket("**/*", (socket) => socket.close());
-      await context.route("**/*", async (route) => {
+      await routes.routeWebSocket("**/*", (socket) => socket.close());
+      await routes.route("**/*", async (route) => {
         const request = route.request();
         const url = new URL(request.url());
         const action = url.searchParams.get("action");
@@ -164,7 +169,7 @@ try {
         return route.abort();
       });
 
-      const page = await context.newPage();
+      const page = android?.page ?? await context.newPage();
       page.setDefaultTimeout(5000);
       page.on("pageerror", (error) => pageErrors.push(error.message));
       await page.goto(origin + dmPath);
@@ -203,7 +208,7 @@ try {
         conversation.last, { exact: true },
       );
 
-      if (width === 1280) {
+      if (width > 960) {
         const firstLink = list.getByRole("link", { name: /Fixture Ada/ });
         const secondLink = list.getByRole("link", { name: /Fixture Lin/ });
         await firstLink.locator(".pip").getByText(String(first.unread), { exact: true }).waitFor();
@@ -219,7 +224,7 @@ try {
             "The conversation list must remain beside the open thread");
           assert.equal(await picker.isVisible(), false);
         }
-        console.log("Wide (1280×844): both conversations stayed visible beside each selected thread.");
+        console.log(`Wide (${width}px): both conversations stayed visible beside each selected thread.`);
       } else {
         await picker.waitFor();
         await picker.locator(`option[value="${first.id}"]`).getByText(`(${first.unread})`).waitFor({ state: "attached" });
@@ -243,7 +248,7 @@ try {
         await message(first).waitFor();
         assert.equal((await editor.innerText()).trim(), draft);
         assert.equal(await thread.locator(".dm-body").getByText(draft, { exact: true }).count(), 0);
-        console.log("Compact (390×844): the picker opened both threads and restored the unsent draft only in its original conversation.");
+        console.log(`Compact (${width}px): the picker opened both threads and restored the unsent draft only in its original conversation.`);
       }
 
       await page.goto(`${origin}${dmPath}/${me.id}/${historyId}`);
@@ -287,14 +292,15 @@ try {
       assert.deepEqual(requestedCursors, expectedCursors);
       console.log(`Width ${width}: an unread thread opened at the newest message, both older pages held the viewport, an incoming poll held the reading position, and the direct link highlighted the exact message.`);
     } finally {
-      await context.close();
+      if (!android) await context.close();
     }
   }
 
-  assert.deepEqual([...requestedThreads].sort(), ["1280:21", "1280:22", "390:21", "390:22"]);
+  assert.deepEqual([...requestedThreads].sort(), widths.flatMap(width => [`${width}:21`, `${width}:22`]).sort());
   assert.deepEqual(unexpectedWrites, []);
   assert.deepEqual(pageErrors, []);
   console.log("All traffic intercepted. Both threads fetched at each width, with zero send attempts or page errors.");
 } finally {
-  await browser.close();
+  if (android) await android.close();
+  else await browser.close();
 }

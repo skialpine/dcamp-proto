@@ -12,7 +12,13 @@
 
     if (url.origin === location.origin &&
         (url.pathname === "/dcamp" || url.pathname.startsWith("/dcamp/"))) {
-      location.assign(url.href);
+      // Internal tokens need the SPA router, even when a link asked for a
+      // new tab. A same-document hash change does not render the destination.
+      if (url.hash.startsWith("#/") && window.dcampApp?.go) {
+        window.dcampApp.go(url.hash);
+      } else {
+        location.assign(url.href);
+      }
       return true;
     }
 

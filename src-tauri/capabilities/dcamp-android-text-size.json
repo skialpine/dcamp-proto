@@ -1,0 +1,9 @@
+{
+  "identifier": "dcamp-android-text-size",
+  "description": "Read or change Android text size in dcamp settings.",
+  "webviews": ["main"],
+  "local": false,
+  "remote": { "urls": ["https://decentespresso.com/dcamp/settings", "https://decentespresso.com/dcamp/settings/"] },
+  "platforms": ["android"],
+  "permissions": ["dcamp-android-text-size:allow-text-size"]
+}

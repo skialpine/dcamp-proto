@@ -14,6 +14,10 @@ fn main() {
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .plugin(
+                "dcamp-android-text-size",
+                tauri_build::InlinedPlugin::new().commands(&["text_size"]),
+            )
+            .plugin(
                 "dcamp-share",
                 tauri_build::InlinedPlugin::new().commands(&["share_link"]),
             )

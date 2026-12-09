@@ -15,6 +15,7 @@ import kotlin.math.roundToInt
 class MainActivity : TauriActivity() {
   private val fcmBridge = FcmBridge(this)
   private val sharedLinks = SharedLinkInbox()
+  private val textPreferences by lazy { getSharedPreferences("dcamp_text_size", MODE_PRIVATE) }
   private var contentWebView: WebView? = null
   private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
   private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -75,8 +76,18 @@ class MainActivity : TauriActivity() {
     view.setNetworkAvailable(capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true)
   }
 
+  internal fun textSize(choice: String?): String? {
+    if (choice != null) {
+      if (choice != "system" && choice !in textZoomChoices) return null
+      textPreferences.edit().putString("choice", choice).apply()
+      updateTextZoom(resources.configuration)
+    }
+    return textPreferences.getString("choice", "system")
+  }
+
   private fun updateTextZoom(config: Configuration) {
-    contentWebView?.settings?.textZoom = (config.fontScale * 100).roundToInt()
+    val zoom = textZoomChoices[textSize(null)] ?: (config.fontScale * 100).roundToInt()
+    contentWebView?.settings?.textZoom = zoom
   }
 
   override fun onResume() {
@@ -120,6 +131,11 @@ class MainActivity : TauriActivity() {
   fun startPush(): Boolean = fcmBridge.start(::nativeOnFcmToken)
 
   companion object {
+    private val textZoomChoices = mapOf(
+      "small" to 88, "standard" to 100, "large" to 112,
+      "extraLarge" to 135, "extraExtraLarge" to 165,
+    )
+
     @JvmStatic
     private external fun nativeOnFcmRoute(route: String)
 

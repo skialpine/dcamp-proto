@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
+import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const homePath = "/dcamp/";
@@ -61,7 +62,7 @@ function newFeed(params) {
 }
 
 const apiFixtures = {
-  bootstrap: { me: author, projects: [forum], categories: [], lang: "en", bc_linked: 1 },
+  bootstrap: { me: author, projects: [forum], categories: [], lang: "en", bc_linked: 1, can_post: 1 },
   projects: { projects: [forum] },
   categories: { categories: [] },
   home_summary_info: { hours: 24 },
@@ -72,16 +73,19 @@ const apiFixtures = {
   dm_conversations: { conversations: [] },
 };
 
-const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const android = await connectAndroidFixture();
+const browser = android?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 try {
-  const page = await browser.newPage({ serviceWorkers: "block" });
+  const page = android?.page ?? await browser.newPage({ serviceWorkers: "block" });
   page.setDefaultTimeout(5000);
   const pageErrors = [];
   const writeRequests = [];
   const markedRead = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await page.addInitScript({ path: "frontend/dcamp-new-undo.js" });
-  await page.addInitScript({ path: "frontend/dcamp-back-navigation.js" });
+  if (!android) {
+    await page.addInitScript({ path: "frontend/dcamp-new-undo.js" });
+    await page.addInitScript({ path: "frontend/dcamp-back-navigation.js" });
+  }
 
   // Fulfill locally or abort every request. The SPA never contacts the live service.
   await page.routeWebSocket("**/*", (socket) => socket.close());
@@ -174,12 +178,44 @@ try {
   await unread.click();
   await expect(page).toHaveURL(`${origin}/dcamp/${forum.slug}/${topics[30].slug}/230`);
   await expect(page.locator("#c-230.flash")).toBeInViewport();
-  await page.getByRole("button", { name: "Go back" }).press("Enter");
+  if (android) {
+    const editor = page.locator(".composer trix-editor");
+    await editor.fill("Unsent Android reply");
+    const draft = () => editor.evaluate(element => ({
+      text: element.textContent,
+      selection: element.editor.getSelectedRange(),
+    }));
+    const textWidth = () => page.locator(".msg-detail h1").evaluate(heading => {
+      const range = document.createRange();
+      const text = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT).nextNode();
+      range.setStart(text, 0);
+      range.setEnd(text, 6);
+      return range.getBoundingClientRect().width;
+    });
+    await editor.evaluate(element => element.editor.setSelectedRange([7, 14]));
+    const before = await draft();
+    const width = await textWidth();
+    assert.deepEqual(before.selection, [7, 14]);
+    await android.withFontScale(1.8, async () => {
+      await expect.poll(textWidth).toBeGreaterThan(width * 1.2);
+      assert.deepEqual(await draft(), before);
+    });
+    await expect.poll(textWidth).toBeCloseTo(width, 0);
+    await editor.fill("");
+    if (android.keyboardVisible()) {
+      android.back();
+      await expect.poll(android.keyboardVisible).toBe(false);
+      await expect(page.locator("#c-230")).toBeAttached();
+    }
+    android.back();
+  } else {
+    await page.getByRole("button", { name: "Go back" }).press("Enter");
+  }
   await expect(newButton).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#app")).not.toHaveClass(/dcamp-prototype-back-pending/);
   await expect.poll(async () => Math.abs(await top() - previousTop)).toBeLessThanOrEqual(12);
   await expect(panel.locator('.nfy-row[data-id="t130"]')).toHaveCount(0);
-  await expect(panel.locator(".nfy-a:focus")).toBeInViewport();
+  if (!android) await expect(panel.locator(".nfy-a:focus")).toBeInViewport();
   const first = panel.locator(`.nfy-row[data-id="t${topics[0].mid}"]`);
   const mark = first.getByRole("button", { name: "Mark read", exact: true });
   const undo = page.getByRole("button", { name: "Undo", exact: true });
@@ -225,5 +261,6 @@ try {
 
   console.log("New opened the exact first unread reply, restored the neighboring row on Back, and passed pagination and Undo.");
 } finally {
-  await browser.close();
+  if (android) await android.close();
+  else await browser.close();
 }

@@ -68,6 +68,23 @@ npm run tauri -- android build --debug --apk --target aarch64
 
 The installed iOS app follows the effective system preferred text size by default. In **My settings → Text size**, choose a device-local override or return to **Follow iOS**. The bridge adjusts the hosted page without recreating the editor or changing the production SPA.
 
+## Android text size and emulator checks
+
+Android follows the system font size by default. In **My settings → Text size**, choose a size for dcamp or select **Follow Android** to restore system control. This preference stays on the device.
+
+The Search, New, Bookmarks, forum filter, Settings, attachment, chat, and DM fixtures can also run in an installed debug APK on a dedicated Android emulator. Start dcamp and wait for the hosted sign-in screen. Forward the app's WebView debug socket and run one fixture at a time.
+
+```sh
+export DCAMP_TEST_ANDROID_SERIAL=emulator-5554
+export DCAMP_TEST_ADB="$ANDROID_HOME/platform-tools/adb"
+pid="$("$DCAMP_TEST_ADB" -s "$DCAMP_TEST_ANDROID_SERIAL" shell pidof com.decentespresso.dcamp.prototype)"
+"$DCAMP_TEST_ADB" -s "$DCAMP_TEST_ANDROID_SERIAL" forward tcp:9228 "localabstract:webview_devtools_remote_$pid"
+DCAMP_TEST_ANDROID_CDP=http://127.0.0.1:9228 node --test tests/new-feed-parity.mjs
+"$DCAMP_TEST_ADB" -s "$DCAMP_TEST_ANDROID_SERIAL" forward --remove tcp:9228
+```
+
+The fixture terminates the app before removing request interception. Relaunch it and forward the new process's debug socket for each run. Use the corresponding fixture filename for the other checks.
+
 ## Offline SPA regression
 
 Run `npx playwright install chromium` once, then `npm run test:spa`. The command runs the intercepted fixtures in parallel and reports each file separately. The fixtures exercise the pinned SPA and the shell’s shared controls, including navigation, search, unread feeds, posting permissions, drafts, and upload recovery. Every browser request is fulfilled locally or blocked.

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 import { expect } from "playwright/test";
 
 const origin = "https://decentespresso.com";
@@ -38,15 +39,19 @@ const typing = { ...line(23, bot, "Start with a rinse"), streaming: 1 };
 const partial = { ...typing, body: "Start with a rinse, then wait" };
 const completed = { ...partial, body: "Start with a rinse, then wait for the group to warm up.", streaming: 0 };
 
-const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const android = await connectAndroidFixture();
+const browser = android?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 const check = expect.configure({ timeout: 10000 });
 
+const widths = android ? [await android.page.evaluate(() => innerWidth)] : [1280, 390];
+
 try {
-  for (const width of [1280, 390]) {
-    const context = await browser.newContext({
+  for (const width of widths) {
+    const context = android?.page.context() ?? await browser.newContext({
       viewport: { width, height: 844 },
       serviceWorkers: "block",
     });
+    const routes = android?.page ?? context;
     const writes = [];
     const errors = [];
     const roomReads = [];
@@ -59,8 +64,8 @@ try {
 
     try {
       // The pinned SPA, including timers and Trix, runs with every request intercepted.
-      await context.routeWebSocket("**/*", (socket) => socket.close());
-      await context.route("**/*", async (route) => {
+      await routes.routeWebSocket("**/*", (socket) => socket.close());
+      await routes.route("**/*", async (route) => {
         const request = route.request();
         const url = new URL(request.url());
         const action = url.searchParams.get("action");
@@ -138,7 +143,7 @@ try {
         return route.abort();
       });
 
-      const page = await context.newPage();
+      const page = android?.page ?? await context.newPage();
       await page.clock.install();
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(origin + homePath);
@@ -219,7 +224,7 @@ try {
       assert.deepEqual(roomReads, ["main", room, "main", room]);
     } finally {
       allowStream.resolve();
-      await context.close();
+      if (!android) await context.close();
     }
 
     assert.deepEqual(writes, [], `${width}px: unexpected writes`);
@@ -227,5 +232,6 @@ try {
     console.log(`TALK-01 passed at ${width}px: room routing, grouped lines, room-scoped quote draft, and bot stream recovery.`);
   }
 } finally {
-  await browser.close();
+  if (android) await android.close();
+  else await browser.close();
 }

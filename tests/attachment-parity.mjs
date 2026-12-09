@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
+import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
@@ -40,10 +41,12 @@ const reads = {
   notif_poll: { items: [] },
 };
 
-const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const android = await connectAndroidFixture();
+const browser = android?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 const firstUpload = Promise.withResolvers();
 try {
-  const context = await browser.newContext({ serviceWorkers: "block" });
+  const context = android?.page.context() ?? await browser.newContext({ serviceWorkers: "block" });
+  const routes = android?.page ?? context;
   const unexpectedRequests = [];
   const pageErrors = [];
   const uploads = [];
@@ -51,8 +54,8 @@ try {
   let subjectChecks = 0;
 
   // Serve the pinned SPA and fixtures. Every other request is blocked.
-  await context.routeWebSocket("**/*", (socket) => socket.close());
-  await context.route("**/*", async (route) => {
+  await routes.routeWebSocket("**/*", (socket) => socket.close());
+  await routes.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const action = url.searchParams.get("action");
@@ -111,7 +114,7 @@ try {
     return route.abort();
   });
 
-  const page = await context.newPage();
+  const page = android?.page ?? await context.newPage();
   page.setDefaultTimeout(5000);
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const check = expect.configure({ timeout: 5000 });
@@ -130,6 +133,18 @@ try {
   await subject.fill(subjectText);
   await editor.fill(bodyText);
 
+  if (android) {
+    if (android.keyboardVisible()) {
+      android.back();
+      await check.poll(android.keyboardVisible).toBe(false);
+    }
+    await page.locator("trix-toolbar .trix-button--icon-attach").click();
+    await check.poll(android.foregroundActivity).toMatch(/documentsui|photopicker|chooser/i);
+    android.back();
+    await check.poll(android.foregroundActivity).toContain("com.decentespresso.dcamp.prototype");
+    await check(editor).toHaveText(bodyText);
+    assert.deepEqual(uploads, []);
+  }
   await picker.setInputFiles(photo);
   await check.poll(() => uploads.length).toBe(1);
   await check(attachments).toHaveCount(1);
@@ -186,11 +201,12 @@ try {
     assert.equal(file.type, photo.mimeType);
     assert.deepEqual(Buffer.from(await file.arrayBuffer()), photo.buffer);
   }
-  await context.close();
+  if (!android) await context.close();
   assert.deepEqual(unexpectedRequests, [], "Unexpected requests, including any automatic submission");
   assert.deepEqual(pageErrors, [], "Uncaught browser errors");
   console.log("Pinned SPA recovered from upload and submit failures, restored the attachment, and retried only on explicit action.");
 } finally {
   firstUpload.resolve();
-  await browser.close();
+  if (android) await android.close();
+  else await browser.close();
 }

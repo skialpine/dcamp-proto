@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
+import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const searchPath = "/dcamp/search";
@@ -59,11 +60,12 @@ const searchRequests = [];
 const messageRequests = [];
 const resolveRequests = [];
 
-const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const android = await connectAndroidFixture();
+const browser = android?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 try {
-  const page = await browser.newPage({ serviceWorkers: "block" });
+  const page = android?.page ?? await browser.newPage({ serviceWorkers: "block" });
   const frontend = ["dcamp-back-navigation.js", "dcamp-search-history.js"];
-  await page.addInitScript({ content: frontend.map(name =>
+  if (!android) await page.addInitScript({ content: frontend.map(name =>
     readFileSync(new URL(`../frontend/${name}`, import.meta.url), "utf8")).join("\n") });
   page.setDefaultTimeout(5000);
   const pageErrors = [];
@@ -183,7 +185,8 @@ try {
   await expect(page).toHaveURL(origin + topicPath);
   await expect(page.locator(".msg-detail")).toContainText("Maintenance topic body");
 
-  await page.goBack();
+  if (android) android.back();
+  else await page.goBack();
   await expect(page).toHaveURL(`${origin}${searchPath}/${encodeURIComponent(query)}`);
   await expect(input).toHaveValue(query);
   await expect(page.locator(".since-lbl")).toHaveText("All time");
@@ -238,5 +241,6 @@ try {
   console.log("Stale topic and reply links both recovered through an all-time search.");
   console.log("Every browser request was fulfilled locally or blocked.");
 } finally {
-  await browser.close();
+  if (android) await android.close();
+  else await browser.close();
 }
