@@ -11,3 +11,7 @@ Work through several related parity gaps before requesting another device check.
 Build and install one physical iPhone update after the batch passes local checks. Give the user one short checklist for the remaining hardware-dependent checks, such as touch gestures Device Hub could not reproduce, real network changes, or notification delivery. Continue independent work while those checks are pending. Use intercepted fixtures for posts, messages, and uploads until the user has a real reason to perform the corresponding production action.
 
 Commit each completed batch after its local checks pass. Record any platform or hardware verification still pending in the parity matrix.
+
+## Pre-commit code audit
+
+Before each commit that includes code changes, run the project’s [audit-code skill](.agents/skills/audit-code/SKILL.md) on the exact set of changes intended for that commit, including new files. If code changes after the audit, rerun the audit on the updated set before committing.
