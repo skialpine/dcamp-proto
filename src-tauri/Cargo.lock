@@ -655,7 +655,7 @@ dependencies = [
 
 [[package]]
 name = "dcamp-prototype"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "block2",
  "cc",

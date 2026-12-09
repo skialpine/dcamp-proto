@@ -1,6 +1,6 @@
 # dcamp Prototype changelog
 
-## [0.1.0]
+## [0.1.0-beta.1]
 
 ### Major changes
 
@@ -40,3 +40,4 @@
 - Keep the Android toolbar and content clear of system bars and recover automatically after an offline launch.
 - Open saved reply links through the native shell's SPA router.
 - Restore keyboard focus on Back from New and Bookmarks, and support keyboard Undo for pending topic reads.
+- Keep keyboard focus in New when a background refresh redraws the unread list after Back.
