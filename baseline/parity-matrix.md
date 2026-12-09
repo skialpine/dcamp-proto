@@ -93,6 +93,7 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - NATIVE-01B (shortcut coverage): the intercepted test verified that the literal Plus key with the platform modifier increases text independently of the native Equal accelerator. The Mac View menu changed the visible text size and restored the previous setting. UI automation did not verify the physical key chord.
 - READ-07 (offline): the pinned SPA follow, unfollow, mute, and unmute flows sent the expected action parameters to intercepted endpoints. The controls reflected saved state after reload and recovered after rejected follow and mute requests.
 - WRITE-01 (offline draft): a full reload restored the unsent new-topic subject and bold body formatting. The intercepted fixture recorded zero write attempts.
+- NATIVE-02 (offline keyboard Undo): Command-Z and Control-Z restore the pending unread row and focus without a write. The shortcuts leave focused text fields alone. Native Edit menu routing, held-key behavior, and context menus remain to be verified.
 - NAV-01 (keyboard): Enter on the in-app Back button restored the inline New list. Automatic focus placement on the restored list remains open.
 - iOS refresh (offline regression check): Home and a topic with an empty reply editor reload. A topic with an unsent reply keeps its editor content. A visible docked feed refreshes in place.
 - META-01 (offline): verified unread notification counts, mention navigation and scoped reads, full activity grouping, reaction cards and read state after reload, and Mark all read.

@@ -63,6 +63,16 @@
     if (event.detail === 0) undo.focus({ preventScroll: true });
   }, true);
 
+  document.addEventListener("keydown", (event) => {
+    if (!pending.size || event.defaultPrevented || event.isComposing || event.repeat ||
+        event.key.toLowerCase() !== "z" || event.metaKey === event.ctrlKey ||
+        event.altKey || event.shiftKey) return;
+    if (event.target.closest?.("input, textarea, select, [contenteditable], trix-editor") ||
+        document.querySelector("dialog[open], #modal-overlay:not(.hidden), #lightbox:not(.hidden)")) return;
+    event.preventDefault();
+    undo.click();
+  });
+
   window.addEventListener("pagehide", () => clearAll(false));
   document.addEventListener("DOMContentLoaded", () => {
     notice = document.createElement("div");
@@ -73,6 +83,7 @@
     undo = document.createElement("button");
     undo.className = "btn small";
     undo.type = "button";
+    undo.setAttribute("aria-keyshortcuts", "Meta+Z Control+Z");
     undo.addEventListener("click", () => {
       const id = [...pending.keys()].at(-1);
       clearAll(false);

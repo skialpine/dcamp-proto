@@ -192,6 +192,21 @@ try {
   await expect(mark).toBeFocused();
   await page.clock.runFor(4500);
   assert.deepEqual(markedRead, []);
+  for (const shortcut of ["Meta+z", "Control+z"]) {
+    await mark.press("Enter");
+    await expect(undo).toBeFocused();
+    const field = await page.evaluateHandle(() =>
+      document.body.appendChild(document.createElement("textarea")));
+    await field.focus();
+    await page.keyboard.press(shortcut);
+    await expect(first).toBeHidden();
+    await field.evaluate((element) => element.remove());
+    await undo.focus();
+    await page.keyboard.press(shortcut);
+    await expect(first).toBeVisible();
+    await expect(mark).toBeFocused();
+  }
+  assert.deepEqual(markedRead, []);
   await mark.press("Enter");
   await page.clock.runFor(1000);
   const second = panel.locator(`.nfy-row[data-id="t${topics[1].mid}"]`);
