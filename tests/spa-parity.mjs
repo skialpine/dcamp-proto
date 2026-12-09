@@ -264,6 +264,18 @@ try {
   assert.ok(Math.abs(summarySize.minimum - summarySize.initial * 0.8) < 0.02, JSON.stringify(summarySize));
   assert.ok(summarySize.repeated.every((size) => size === summarySize.minimum));
   assert.equal(summarySize.reset, summarySize.initial);
+  await page.evaluate(() => {
+    const mac = /Mac/.test(navigator.platform);
+    window.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "+", metaKey: mac, ctrlKey: !mac, shiftKey: true, cancelable: true,
+    }));
+  });
+  await page.waitForFunction((initial) =>
+    Math.abs(parseFloat(getComputedStyle(document.querySelector(".home-summary .sum-go")).fontSize) -
+      initial * 1.1) < 0.02, summarySize.initial);
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent("dcamp-desktop-text-size", { detail: "default" }));
+  });
   await page.locator(".nfy-go").click();
   await page.locator(".nfy-list .nfy-a").first().click();
   await page.locator("trix-editor").waitFor({ timeout: 10000 });

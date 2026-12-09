@@ -87,6 +87,9 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - FIND-01 (partial): the intercepted SPA checked type and age request parameters, forum and people facets, ordering, and opening an exact reply in view. The signed-in iPad simulator also verified that toggling a result type updates search results alongside a docked New panel.
 - TALK-03 (offline): the pinned SPA kept both conversations visible beside the selected thread at regular width. At compact width, switching through the conversation picker restored a draft only in the conversation where it was typed. All requests were intercepted, and the fixture observed no send attempts.
 - NATIVE-01 (partial): added an automated check that a viewport change recalculates the requested text scale and resetting uses the responsive baseline size. The signed-in iPad simulator still shifted to an earlier reply when a long topic reflowed. The attempted scroll adjustment was removed after native verification, and the gap is tracked in SPA improvements.
+- READ-06 (offline): the New list fixture verified unread counts, pagination cursors, duplicate suppression, and the final-page control. A pagination failure preserves the visible rows. Try again reloads the first page and makes pagination available again.
+- WRITE-01 and TALK-01/02 (role checks): the intercepted fixture verified that posting-enabled ordinary members have new topic, reply, chat, and DM controls. Read-only members can view the corresponding content, with posting controls absent and read-only notices shown on composer screens. Real account enforcement remains open.
+- NATIVE-01B (shortcut coverage): the intercepted test verified that the literal Plus key with the platform modifier increases text independently of the native Equal accelerator. The Mac View menu changed the visible text size and restored the previous setting. UI automation did not verify the physical key chord.
 
 ## Evidence still needed
 

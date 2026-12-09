@@ -21,6 +21,7 @@
 - Keep dcamp links opened from summaries inside the native app and hand external links to the system opener.
 - Keep unread badges readable and give forum cards and the docked sidebar room to reflow at large text sizes.
 - Recalculate the selected text scale when the viewport crosses a responsive breakpoint.
+- Accept the literal Plus key with Command or Ctrl for increasing desktop text size.
 - Wait for New to reopen before revealing the screen on Back and restore the previous scroll position.
 - Stop Home controls such as Show summary from shrinking beyond the minimum font size when the SPA re-renders them.
 - Label login fields and identify the email step as a username for password managers. Mac 1Password Autofill compatibility is still under investigation.

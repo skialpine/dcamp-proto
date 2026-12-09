@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { chromium } from "playwright";
+import { expect } from "playwright/test";
+
+const origin = "https://decentespresso.com";
+const homePath = "/dcamp/";
+const apiPath = "/support/dcamp/api.adp";
+const readAsset = (name) => readFileSync(new URL(`../baseline/spa/${name}`, import.meta.url));
+const html = readAsset("index.html").toString().replace(
+  "window.DCAMP_AUTHED = 0;",
+  "window.DCAMP_AUTHED = 1;",
+);
+const assets = new Map(
+  ["trix.css", "all.min.css", "dcamp.css", "trix.js", "emoji.js",
+    "countries.js", "dcamp.js", "agent_tools.js"].map((name) => [name, readAsset(name)]),
+);
+
+const author = { id: 1, name: "Fixture Member" };
+const forum = { id: 8, slug: "general-forum", name: "General Forum", kind: "core" };
+const snapshot = Math.floor(Date.now() / 1000);
+const topics = Array.from({ length: 32 }, (_, index) => ({
+  mid: 100 + index,
+  project_id: forum.id,
+  slug: `fixture-topic-${index + 1}`,
+  subject: `Unread fixture topic ${index + 1}`,
+  latest_author: author,
+  latest_at: snapshot - index * 60,
+  forum: forum.name,
+  unread: index % 3 + 1,
+  first_unread_cid: 200 + index,
+}));
+const firstPage = topics.slice(0, 30);
+const cursor = "fixture-page-two";
+const failure = "Fixture pagination temporarily unavailable";
+const countQuery = { limit: "1" };
+const firstQuery = { limit: "30" };
+const moreQuery = { limit: "30", before: cursor };
+const newRequests = [];
+let failNextPage = true;
+
+function newFeed(params) {
+  newRequests.push(params);
+  const total = { total_topics: topics.length, snapshot };
+  if (params.limit === "1" && !params.before) {
+    return { ...total, items: topics.slice(0, 1) };
+  }
+  if (params.limit === "30" && !params.before) {
+    return { ...total, items: firstPage, next_cursor: cursor };
+  }
+  if (params.limit === "30" && params.before === cursor) {
+    if (failNextPage) {
+      failNextPage = false;
+      return { ok: false, error: failure };
+    }
+    // Overlap the page boundary to verify that the SPA does not duplicate a topic.
+    return { ...total, items: topics.slice(firstPage.length - 1), next_cursor: null };
+  }
+  return { ok: false, error: "Unexpected fixture pagination parameters" };
+}
+
+const apiFixtures = {
+  bootstrap: { me: author, projects: [forum], categories: [], lang: "en", bc_linked: 1 },
+  projects: { projects: [forum] },
+  categories: { categories: [] },
+  home_summary_info: { hours: 24 },
+  activity_unread: { unread: 0 },
+  dm_unread: { unread: 0 },
+  chat_unread: { unread: 0 },
+  activity_feed: { items: [] },
+  dm_conversations: { conversations: [] },
+};
+
+const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+try {
+  const page = await browser.newPage({ serviceWorkers: "block" });
+  page.setDefaultTimeout(5000);
+  const pageErrors = [];
+  const writeRequests = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+
+  // Fulfill locally or abort every request. The SPA never contacts the live service.
+  await page.routeWebSocket("**/*", (socket) => socket.close());
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() !== "GET") {
+      writeRequests.push(`${request.method()} ${url.pathname}`);
+      return route.abort();
+    }
+    if (url.origin === origin && url.pathname === apiPath) {
+      const { action, ...params } = Object.fromEntries(url.searchParams);
+      const data = action === "new_for_you" ? newFeed(params) : apiFixtures[action];
+      if (!data) return route.abort();
+      return route.fulfill({ json: { ok: true, ...data } });
+    }
+    if (url.origin === origin && url.pathname === homePath && request.isNavigationRequest()) {
+      return route.fulfill({ body: html, contentType: "text/html" });
+    }
+    const file = url.pathname.split("/").at(-1);
+    if ([origin, "https://fast.decentespresso.com"].includes(url.origin) && assets.has(file)) {
+      return route.fulfill({
+        body: assets.get(file),
+        contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
+      });
+    }
+    return route.abort();
+  });
+
+  await page.goto(origin + homePath);
+  const newButton = page.locator(".nfy-go");
+  const count = newButton.locator(".ra-pip");
+  const panel = page.locator(".nfy-out");
+  const rows = panel.locator(".nfy-row");
+  const more = panel.getByRole("button", { name: "Load more", exact: true });
+  const retry = panel.getByRole("button", { name: "Try again", exact: true });
+  const error = panel.locator(".nfy-err");
+
+  async function expectTopics(expected) {
+    await expect(rows.locator(".act-title")).toHaveText(expected.map((topic) => topic.subject));
+    await expect(rows.locator(".nfy-count")).toHaveText(expected.map((topic) => String(topic.unread)));
+    await expect(count).toHaveText(String(topics.length));
+    await expect(count).toBeVisible();
+  }
+
+  await expect(count).toHaveText(String(topics.length));
+  assert.deepEqual(newRequests, [countQuery]);
+
+  await newButton.click();
+  await expectTopics(firstPage);
+  await expect(more).toBeEnabled();
+
+  await more.click();
+  await expect(error).toContainText(failure);
+  await expect(retry).toBeVisible();
+  await expectTopics(firstPage);
+  await expect(more).toBeEnabled();
+
+  // Try again reloads the first page in the pinned SPA. Load more then reuses its cursor.
+  await retry.click();
+  await expect(error).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
+  await expectTopics(firstPage);
+  await expect(more).toBeEnabled();
+
+  await more.click();
+  await expectTopics(topics);
+  await expect(rows.last().locator(".nfy-a")).toHaveAttribute("href", "#/message/131?c=231");
+  await expect(more).toHaveCount(0);
+  await expect(error).toHaveCount(0);
+  assert.deepEqual(newRequests, [countQuery, firstQuery, moreQuery, firstQuery, moreQuery]);
+  assert.deepEqual(writeRequests, []);
+  assert.deepEqual(pageErrors, []);
+
+  console.log("Pinned SPA New feed passed unread counts, cursor pagination, and error recovery.");
+} finally {
+  await browser.close();
+}

@@ -12,12 +12,12 @@
   }
   const schedule = createTextScaler(() => scale);
 
-  window.addEventListener("dcamp-desktop-text-size", ({ detail }) => {
+  function changeSize(action) {
     const index = steps.indexOf(scale);
     let next;
-    if (detail === "bigger") next = steps[Math.min(index + 1, steps.length - 1)];
-    else if (detail === "smaller") next = steps[Math.max(index - 1, 0)];
-    else if (detail === "default") next = 1;
+    if (action === "bigger") next = steps[Math.min(index + 1, steps.length - 1)];
+    else if (action === "smaller") next = steps[Math.max(index - 1, 0)];
+    else if (action === "default") next = 1;
     else return;
     if (next === scale) return;
     scale = next;
@@ -28,6 +28,16 @@
       // Continue using the chosen size for this session.
     }
     schedule();
+  }
+
+  window.addEventListener("dcamp-desktop-text-size", ({ detail }) => changeSize(detail));
+  window.addEventListener("keydown", (event) => {
+    // The native menu handles Command/Ctrl + Equal. Also accept the literal
+    // Plus key, as used by the prior Mac app and on numeric keypads.
+    const primary = /Mac/.test(navigator.platform) ? event.metaKey : event.ctrlKey;
+    if (!primary || event.altKey || event.key !== "+" || event.defaultPrevented) return;
+    event.preventDefault();
+    changeSize("bigger");
   });
 
   document.addEventListener("DOMContentLoaded", () => {
