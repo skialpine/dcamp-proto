@@ -26,9 +26,14 @@ async fn share_link<R: Runtime>(webview: Webview<R>, url: String) -> Result<(), 
                 let url = NSURL::URLWithString(&NSString::from_str(url.as_str()))
                     .ok_or("Invalid native share URL")?;
                 let item: &AnyObject = &url;
-                show_picker(view, &NSArray::from_slice(&[item]), marker)
+                let presented = sender.clone();
+                show_picker(view, &NSArray::from_slice(&[item]), marker, move || {
+                    let _ = presented.try_send(Ok(()));
+                })
             })();
-            let _ = sender.try_send(outcome);
+            if outcome.is_err() {
+                let _ = sender.try_send(outcome);
+            }
         })
         .map_err(|error| error.to_string())?;
     result
@@ -43,6 +48,7 @@ fn show_picker(
     view: PlatformWebview,
     items: &NSArray,
     _marker: MainThreadMarker,
+    on_presented: impl Fn() + 'static,
 ) -> Result<(), &'static str> {
     use objc2::AnyThread;
     use objc2_app_kit::{NSSharingServicePicker, NSView};
@@ -62,6 +68,7 @@ fn show_picker(
     let picker =
         unsafe { NSSharingServicePicker::initWithItems(NSSharingServicePicker::alloc(), items) };
     picker.showRelativeToRect_ofView_preferredEdge(anchor, view, NSRectEdge::MinY);
+    on_presented();
     Ok(())
 }
 
@@ -70,6 +77,7 @@ fn show_picker(
     view: PlatformWebview,
     items: &NSArray,
     marker: MainThreadMarker,
+    on_presented: impl Fn() + 'static,
 ) -> Result<(), &'static str> {
     use objc2_ui_kit::{UIActivityViewController, UIViewController};
 
@@ -97,11 +105,11 @@ fn show_picker(
         popover.setSourceView(Some(&source));
         popover.setSourceRect(source.bounds());
     }
-    controller.presentViewController_animated_completion(&picker, true, None);
-    picker
-        .presentingViewController()
-        .map(|_| ())
-        .ok_or("Share picker presentation was declined")
+    // UIKit can attach the presenting controller after this method returns.
+    // The completion block reports when the picker has actually appeared.
+    let completion = block2::RcBlock::new(on_presented);
+    controller.presentViewController_animated_completion(&picker, true, Some(&completion));
+    Ok(())
 }
 
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
