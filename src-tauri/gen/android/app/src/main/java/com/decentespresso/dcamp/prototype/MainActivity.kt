@@ -1,14 +1,17 @@
 package com.decentespresso.dcamp.prototype
 
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.webkit.WebView
+import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
@@ -29,7 +32,21 @@ class MainActivity : TauriActivity() {
   private val dcampBack = object : OnBackPressedCallback(true) {
     private var checking = false
 
+    override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+        !ValueAnimator.areAnimatorsEnabled()
+      ) return
+      val view = contentWebView ?: return
+      val direction = if (backEvent.swipeEdge == BackEventCompat.EDGE_LEFT) 1 else -1
+      view.translationX = direction * 24f * resources.displayMetrics.density * backEvent.progress
+    }
+
+    override fun handleOnBackCancelled() {
+      contentWebView?.translationX = 0f
+    }
+
     override fun handleOnBackPressed() {
+      contentWebView?.translationX = 0f
       val view = contentWebView ?: return systemBack()
       if (checking) return
       checking = true
@@ -110,6 +127,7 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onPause() {
+    contentWebView?.translationX = 0f
     sharedLinks.pause()
     super.onPause()
   }
