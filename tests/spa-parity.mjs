@@ -289,6 +289,13 @@ try {
   await page.getByRole("button", { name: "Share link in a direct message", exact: true }).click();
   const shareDialog = page.getByRole("dialog", { name: "Share link in a direct message" });
   await shareDialog.getByText(origin + topicPath, { exact: true }).waitFor();
+  const pullToRefresh = readFileSync("src-tauri/src/pull-to-refresh.js", "utf8");
+  await page.evaluate(async (source) => {
+    window.eval(source);
+    // Let a fallback reload scheduled by the refresh handler run first.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }, pullToRefresh);
+  assert.ok(await shareDialog.isVisible());
   await shareDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.locator("trix-editor").fill("Fixture reply");
   await page.context().setOffline(true);
@@ -296,7 +303,6 @@ try {
   await page.context().setOffline(false);
   await page.locator("#dcamp-prototype-offline").waitFor({ state: "hidden" });
   assert.match(await page.locator("trix-editor").innerText(), /Fixture reply/);
-  const pullToRefresh = readFileSync("src-tauri/src/pull-to-refresh.js", "utf8");
   await page.evaluate(pullToRefresh);
   assert.match(await page.locator("trix-editor").innerText(), /Fixture reply/);
   await page

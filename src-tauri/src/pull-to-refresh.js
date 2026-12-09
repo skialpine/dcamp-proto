@@ -3,7 +3,7 @@
       !/^\/dcamp(?:\/|$)/.test(location.pathname)) return;
   const app = document.getElementById("app");
   if (!app || app.getAttribute("aria-busy") === "true" ||
-      document.querySelector("#modal-overlay:not(.hidden), #lightbox:not(.hidden)")) return;
+      document.querySelector("#modal-overlay:not(.hidden), #lightbox:not(.hidden), dialog[open]")) return;
 
   const refresh = [...document.querySelectorAll("#dc-sidebar .dc-sb-refresh, .nfy-out .nfy-retry")]
     .find((button) => button.getClientRects().length);

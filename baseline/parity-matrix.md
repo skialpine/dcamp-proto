@@ -127,6 +127,10 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - META-02 (offline profiles and settings): person cards showed self, posting, and read-only actions as appropriate. The member view withheld private account details. Recent activity returned to the linked topic. Settings persisted profile fields, location, dark appearance, and notification preferences. The hosted settings accessibility gap is recorded in SPA-improvements.md.
 - WEB-01 (offline Commons): category search survived Back from a detail page. A regular member saw the public item link without an Edit action. Opening a saved three-day summary URL read the cached Commons digest.
 - Batch builds: the updated Mac bundle passed signature verification, the iPhone and iPad simulators launched the final build, and the signed standard IPA installed over the paired iPhone prototype. Composer gestures and native attachment selection still need hardware evidence.
+- iOS refresh (offline): the refresh handler leaves the Share link in a direct message dialog open. The regression test fails with the previous handler. The signed update installed on the physical iPhone. Physical gesture verification for this dialog is pending.
+- WEB-02 (offline Experts): members can filter search to experts and cannot open the roster. Fixtures document the pinned SPA’s eligible administrator routes and roster lookup for the post-evaluation admin work.
+
+- WEB-02 (offline Basecamp notices): the pinned SPA showed eligible administrator routes, refused ordinary member access, and previewed changes before an explicitly initiated mock apply. The fixture enters notice text directly. Saved template loading still needs separate verification.
 
 ## Evidence still needed
 
