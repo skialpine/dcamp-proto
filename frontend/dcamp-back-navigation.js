@@ -51,7 +51,7 @@
     queueMicrotask(() => { openingNew = undefined; });
   }, true);
 
-  function waitForDestination() {
+  function waitForDestination(restoreFocus = false) {
     const app = document.getElementById("app");
     if (!app) return;
     const previousPage = app.firstChild;
@@ -87,11 +87,13 @@
         if (!app.querySelector(".msg-list .msg-row") && !empty?.getClientRects().length) return;
       }
 
+      let anchorHref;
       if (saved) {
         const rows = [...app.querySelectorAll(saved.selector)];
         const anchor = saved.anchors.find(({ href }) =>
           rows.some(row => row.getAttribute("href") === href));
         const target = anchor && rows.find(row => row.getAttribute("href") === anchor.href);
+        anchorHref = anchor?.href;
         if (target) {
           window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top - anchor.top,
             behavior: "instant" });
@@ -116,6 +118,19 @@
         }
       }
       finish();
+      if (restoreFocus && saved) {
+        // New can replace its rows while a feed refresh finishes. Find the
+        // live link after that redraw instead of retaining the old DOM node.
+        const destination = location.href;
+        requestAnimationFrame(() => {
+          if (location.href !== destination ||
+              (document.activeElement !== document.body && document.activeElement !== button)) return;
+          const row = anchorHref ? [...app.querySelectorAll(saved.selector)]
+            .find((link) => link.getAttribute("href") === anchorHref) : null;
+          const fallback = saved.kind === "new" ? app.querySelector(".home-summary .nfy-go") : null;
+          (row ?? fallback)?.focus({ preventScroll: true });
+        });
+      }
     });
     const timeout = setTimeout(finish, 10000);
 
@@ -185,9 +200,9 @@
     icon.setAttribute("aria-hidden", "true");
     button.appendChild(icon);
     button.style.cssText = "flex:none;width:44px;height:44px;padding:0;margin-inline-start:-8px;";
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
       if (backPending) return;
-      waitForDestination();
+      waitForDestination(event.detail === 0);
       if (depth() > 0) history.back();
       else location.replace("/dcamp/");
     });

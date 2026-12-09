@@ -179,6 +179,7 @@ try {
   await expect(page.locator("#app")).not.toHaveClass(/dcamp-prototype-back-pending/);
   await expect.poll(async () => Math.abs(await top() - previousTop)).toBeLessThanOrEqual(12);
   await expect(panel.locator('.nfy-row[data-id="t130"]')).toHaveCount(0);
+  await expect(panel.locator(".nfy-a:focus")).toBeInViewport();
   const first = panel.locator(`.nfy-row[data-id="t${topics[0].mid}"]`);
   const mark = first.getByRole("button", { name: "Mark read", exact: true });
   const undo = page.getByRole("button", { name: "Undo", exact: true });

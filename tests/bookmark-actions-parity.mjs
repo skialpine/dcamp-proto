@@ -194,10 +194,12 @@ try {
   await page.locator("#bm-dropdown").getByText(replyTitle, { exact: true }).click();
   await check(page).toHaveURL(origin + replyPath);
   await check(page.locator(".comment.flash")).toHaveAttribute("id", `c-${reply.id}`);
-  await page.getByRole("button", { name: "Go back", exact: true }).click();
+  await page.getByRole("button", { name: "Go back", exact: true }).press("Enter");
   await check(page).toHaveURL(origin + bookmarksPath);
   await checkList(true, true);
   await check.poll(() => page.evaluate((before) => Math.abs(scrollY - before), scroll)).toBeLessThanOrEqual(1);
+
+  await check(list().locator(".bm-row a:focus")).toBeInViewport();
 
   const replyRow = list().locator(".bm-row").filter({ hasText: reply.body });
   await replyRow.getByRole("button", { name: "Remove bookmark", exact: true }).click();
