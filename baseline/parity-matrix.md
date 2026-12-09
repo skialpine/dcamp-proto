@@ -118,6 +118,11 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 - Reading (iPad simulator): increasing and decreasing the system text size kept the same replies on screen in a long thread with an image and New docked. The fixture also checks the visible paragraph offset independently of browser scroll anchoring.
 - Bookmarks (offline and macOS): fixtures verified exact topic and reply links and app Back restored the scrolled full list within one CSS pixel. The signed-in Mac build returned to a Solved topic's forum list and opened the saved Bookmarks list.
 - DMs (offline): at compact and desktop widths, unread conversations started at the newest message as in the iOS baseline. Both older pages and an incoming message kept the previous reading position within one CSS pixel while away from the end.
+- TALK-01 (offline): compact and wide fixtures verified main and regional chat routing, grouping, quote insertion, room-specific drafts, and a bot reply that recovered from a failed poll and finished in the original row. Physical touch selection remains open.
+- TALK-02 (offline participants): compact and wide fixtures covered roster changes, read-only controls, cancellation, rejected requests, and retry.
+- FIND-02 (offline): regional and roaster discovery respected the feature flags. Joining appeared on Home and survived reload. Simulated account-side removal returned the forum to discovery. The hosted member UI has no Leave action, tracked in SPA-improvements.md.
+- READ-03 (offline): missing topic and reply URLs both searched the slug words across all time and returned an older fixture result.
+- WRITE-01 and NATIVE-01 (offline): the composer fixture verified an inserted table survives Back and posting, and that simulated iOS text-size events retain the selected text and unsent reply. Actual iOS draft selection verification remains open.
 - Batch builds: the updated Mac bundle passed signature verification, the iPhone and iPad simulators launched the final build, and the signed standard IPA installed over the paired iPhone prototype. Composer gestures and native attachment selection still need hardware evidence.
 
 ## Evidence still needed

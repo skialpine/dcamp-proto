@@ -35,6 +35,7 @@ const target = {
 const sibling = { ...target, id: 11, body: "<p>Adjacent reply</p>" };
 const topicLink = `#/message/${topic.id}`;
 const topicPath = `/dcamp/${general.slug}/${topic.slug}`;
+const staleTopic = `/dcamp/${general.slug}/pressure_valve`;
 const hits = [
   {
     id: topic.id, slug: topic.slug, type: "message", title: topic.subject, snippet: "Maintenance topic body",
@@ -56,6 +57,7 @@ const titles = hits.map((hit) => hit.title);
 const allTypes = "messages,comments,chat,pings,blog,docs";
 const searchRequests = [];
 const messageRequests = [];
+const resolveRequests = [];
 
 const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 try {
@@ -99,6 +101,9 @@ try {
           if (params.id !== String(topic.id)) return route.abort();
           data = { message: topic, comments: [sibling, target], project_name: general.name };
           break;
+        case "resolve_msg":
+          resolveRequests.push(params);
+          return route.fulfill({ json: { ok: false, error: "Fixture topic moved" } });
         case "categories":
           data = { categories: [] };
           break;
@@ -112,7 +117,8 @@ try {
       }
       return route.fulfill({ json: { ok: true, ...data } });
     }
-    if (url.origin === origin && url.pathname === searchPath && request.isNavigationRequest()) {
+    if (url.origin === origin && (url.pathname === searchPath || url.pathname === staleTopic ||
+        url.pathname === `${staleTopic}/${target.id}`) && request.isNavigationRequest()) {
       return route.fulfill({ body: html, contentType: "text/html" });
     }
     const file = url.pathname.split("/").at(-1);
@@ -213,11 +219,23 @@ try {
   await expect(page).toHaveURL(`${origin}${searchPath}/${encodeURIComponent(query)}`);
   await expect(results).toHaveText([titles[1], titles[0], titles[2]]);
   assert.deepEqual(searchRequests, [...filters, filters.at(-1), filters.at(-1), filters.at(-1)]);
+
+  for (const stalePath of [staleTopic, `${staleTopic}/${target.id}`]) {
+    await page.goto(origin + stalePath);
+    await expect(page).toHaveURL(`${origin}${searchPath}/${encodeURIComponent(query)}`);
+    await expect(input).toHaveValue(query);
+    await expect(page.locator(".since-lbl")).toHaveText("All time");
+    await expect(results).toHaveText(titles);
+  }
+  assert.deepEqual(resolveRequests, Array(2).fill({ project_id: String(general.id), slug: "pressure_valve" }));
+  assert.deepEqual(searchRequests.slice(-2), Array(2).fill({ q: query, types: allTypes, years: "0" }));
+  assert.equal(messageRequests.length, 2, "Stale links should search rather than opening a different topic");
   assert.deepEqual(pageErrors, []);
 
   console.log("Pinned SPA search passed: type and age requests, forum and people facets, and newest sort.");
   console.log("Back restored the query, content types, age, forum facet, and sort with one search request.");
   console.log(`Opened ${topicPath} and ${topicPath}/${target.id}; reply #c-${target.id} was highlighted in the viewport.`);
+  console.log("Stale topic and reply links both recovered through an all-time search.");
   console.log("Every browser request was fulfilled locally or blocked.");
 } finally {
   await browser.close();

@@ -55,3 +55,11 @@ The prototype overlay passed these checks in the intercepted compose fixture. Th
 ## Preserve mention formatting when restoring a draft
 
 Restoring a reply via Back retained the mention and quote attribution links, but Trix added bold formatting to both profile links on reload. Keep the serialized formatting stable when loading draft HTML, including when the author explicitly bolds a mention. Verify a reply with a quote attribution, a regular mention, and a bold mention across Back and reopen, then compare the submitted formatting to the draft.
+
+## Let members leave regional and roaster forums
+
+The pinned SPA lets members join from discovery. Joined forums disappear from discovery and appear on Home, where the forum chooser offers Open forum and Open chatroom. The opt-in flow provides no Leave control.
+
+Add a Leave action for joined regional and roaster forums. After the service confirms removal, update the member's Home list and make the forum available in discovery again.
+
+Verify that a member can join and then leave each forum type, that Home and discovery reflect the new state immediately, and that both lists still agree after reload. The FIND-02 offline fixture currently verifies reload after simulating account membership removal.

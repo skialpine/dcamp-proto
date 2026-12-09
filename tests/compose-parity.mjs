@@ -129,6 +129,9 @@ try {
   for (const file of ["dcamp-back-navigation.js", "dcamp-comment-edit-drafts.js"]) {
     await page.addInitScript({ path: new URL(`../frontend/${file}`, import.meta.url).pathname });
   }
+  const iosTextScripts = ["text-scaler.js", "ios-text-size.js"].map(file =>
+    readFileSync(new URL(`../src-tauri/src/${file}`, import.meta.url), "utf8"));
+  await page.addInitScript({ content: `(() => {\n${iosTextScripts.join("\n")}\n})();` });
   page.setDefaultTimeout(5000);
   page.on("pageerror", (error) => errors.push(error.message));
   const check = expect.configure({ timeout: 5000 });
@@ -158,6 +161,31 @@ try {
   await check(reply.locator("blockquote")).not.toContainText("Thanks");
   await check(reply.getByText("Thanks for the details.", { exact: false })).toBeVisible();
   await check(page.locator(".mention-pop")).toHaveCount(0);
+  await check.poll(() => replyInput.inputValue()).toContain("Thanks for the details.");
+
+  const selection = await reply.evaluate(element => {
+    const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+      const start = node.data.indexOf("details");
+      if (start < 0) continue;
+      getSelection().setBaseAndExtent(node, start, node, start + "details".length);
+      return getSelection().toString();
+    }
+  });
+  const readSelection = () => page.evaluate(() => getSelection().toString());
+  assert.equal(selection, "details");
+  assert.equal(await readSelection(), selection, "the selection remains stable before resizing");
+  const beforeScale = await reply.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+  const richDraft = await replyInput.inputValue();
+  for (const scale of [1.8, 1]) {
+    await page.evaluate(detail => window.dispatchEvent(new CustomEvent("dcamp-native-text-size", { detail })), scale);
+    await check.poll(() => reply.evaluate(element => parseFloat(getComputedStyle(element).fontSize)))
+      .toBeCloseTo(beforeScale * scale, 2);
+    await check(reply).toBeFocused();
+    await check(replyInput).toHaveValue(richDraft);
+    assert.equal(await readSelection(), selection);
+  }
+  await reply.evaluate(element => element.editor.setSelectedRange(element.editor.getDocument().getLength() - 1));
 
   await reply.evaluate((editor, bytes) => {
     const clipboardData = new DataTransfer();
@@ -173,6 +201,15 @@ try {
   await chooser.setFiles({ name: "picked.png", mimeType: "image/png", buffer: png });
   await check(reply.locator('img[src$="/picked.png"]')).toBeVisible();
 
+  await composer.getByTitle("Insert table", { exact: true }).click();
+  const tableEditor = page.locator(".tbl-editor");
+  await tableEditor.getByRole("checkbox", { name: "Header row" }).check();
+  await tableEditor.locator("th").first().fill("Coffee");
+  await tableEditor.locator("td").first().fill("Light roast");
+  await tableEditor.getByRole("button", { name: "Insert table", exact: true }).click();
+  await check(reply.locator("table th").first()).toHaveText("Coffee");
+  await check(reply.locator("table td").first()).toHaveText("Light roast");
+
   const draft = await replyInput.inputValue();
   await check.poll(readDraft).toBe(draft);
   await page.getByRole("button", { name: "Go back", exact: true }).click();
@@ -184,6 +221,8 @@ try {
   await check(reply.locator('img[src$="/pasted.png"]')).toBeVisible();
   await check(reply.locator('img[src$="/picked.png"]')).toBeVisible();
   const restored = await replyInput.inputValue();
+  await check(reply.locator("table th").first()).toHaveText("Coffee");
+  await check(reply.locator("table td").first()).toHaveText("Light roast");
 
   const submit = composer.getByRole("button", { name: "Add comment" }).filter({ visible: true });
   await submit.click();
@@ -194,6 +233,8 @@ try {
   const posted = page.locator("#c-12 .content");
   await check(posted).toContainText("Thanks for the details.");
   await check(posted.locator("blockquote")).toHaveText(quoteText);
+  await check(posted.locator("table th").first()).toHaveText("Coffee");
+  await check(posted.locator("table td").first()).toHaveText("Light roast");
   await check(reply).toHaveText("");
   await check.poll(readDraft).toBe("");
 
