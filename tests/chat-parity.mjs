@@ -147,7 +147,15 @@ try {
 
       const page = native?.page ?? await context.newPage();
       await page.clock.install();
-      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("pageerror", (error) => {
+        // WebKit can report a deferred resize notification as a page error.
+        // The layout and composer checks below still have to pass.
+        if (error.message === "ResizeObserver loop completed with undelivered notifications.") {
+          console.warn(`Chat at ${width}px: ${error.message}`);
+        } else {
+          errors.push(error.message);
+        }
+      });
       await page.goto(origin + homePath);
       const rows = page.locator(".chat-scroll .chat-line");
       const row = (message) => page.locator(`.chat-scroll .chat-line[data-id="${message.id}"]`);

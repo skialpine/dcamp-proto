@@ -18,8 +18,12 @@ export async function connectAndroidFixture() {
       browser,
       page,
       back: () => shell("input", "keyevent", "KEYCODE_BACK"),
-      foregroundActivity: () => shell("dumpsys", "activity", "activities").toString()
-        .split("\n").find(line => line.includes("topResumedActivity")) ?? "",
+      foregroundActivity() {
+        const activities = shell("dumpsys", "activity", "activities").toString().split("\n");
+        return activities.find(line => /^\s*topResumedActivity[=:]/.test(line))
+          ?? activities.find(line => /^\s*ResumedActivity:/.test(line))
+          ?? "";
+      },
       keyboardVisible: () => /\bmInputShown=true\b/.test(shell("dumpsys", "input_method").toString()),
       async withFontScale(scale, verify) {
         const previous = shell("settings", "get", "system", "font_scale").toString().trim();
