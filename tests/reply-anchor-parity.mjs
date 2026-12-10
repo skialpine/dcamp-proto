@@ -25,7 +25,8 @@ const topic = {
 };
 const targetId = 14;
 const spaCorrectionWindow = 2200;
-const replyPath = `/dcamp/${forum.slug}/${topic.slug}/${targetId}`;
+const topicPath = `/dcamp/${forum.slug}/${topic.slug}`;
+const replyPath = `${topicPath}/${targetId}`;
 const images = ["/fixture/first.svg", "/fixture/second.svg"];
 const comments = Array.from({ length: 24 }, (_, index) => {
   const id = 11 + index;
@@ -36,11 +37,12 @@ const comments = Array.from({ length: 24 }, (_, index) => {
   };
 });
 
-async function withReply(check, { long = false, failFirstLoad = false } = {}) {
+async function withReply(check, { long = false, failFirstLoad = false, collapsed = false } = {}) {
   const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
   const writes = [];
   const errors = [];
   let replyRequests = 0;
+  const entryPath = collapsed ? topicPath : replyPath;
   const gates = new Map(images.map((path) => [path, Promise.withResolvers()]));
   try {
     const context = await browser.newContext({
@@ -67,6 +69,14 @@ async function withReply(check, { long = false, failFirstLoad = false } = {}) {
             url.searchParams.get("project_id") === String(forum.id)) {
           data = { id: topic.id, project_id: forum.id, slug: topic.slug, board_slug: forum.slug };
         }
+        if (collapsed && action === "message" && url.searchParams.get("id") === String(topic.id) &&
+            !url.searchParams.has("c")) {
+          if (url.searchParams.get("all") === "1") {
+            return route.fulfill({ json: { ok: false, error: "Fixture could not load all messages" } });
+          }
+          data = { message: topic, comments: [...comments.slice(0, 2), ...comments.slice(-2)],
+            project_name: forum.name, collapsed: 1, head: 2, total: comments.length };
+        }
         if (action === "message" && url.searchParams.get("id") === String(topic.id) &&
             url.searchParams.get("c") === String(targetId)) {
           replyRequests++;
@@ -80,7 +90,7 @@ async function withReply(check, { long = false, failFirstLoad = false } = {}) {
         }
         if (data) return route.fulfill({ json: { ok: true, ...data } });
       }
-      if (url.origin === origin && url.pathname === replyPath && request.isNavigationRequest()) {
+      if (url.origin === origin && url.pathname === entryPath && request.isNavigationRequest()) {
         return route.fulfill({ body: html, contentType: "text/html" });
       }
       if (url.origin === origin && request.resourceType() === "image" && gates.has(url.pathname)) {
@@ -106,7 +116,11 @@ async function withReply(check, { long = false, failFirstLoad = false } = {}) {
     await page.addInitScript({ path: "frontend/dcamp-reply-anchor.js" });
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto(origin + replyPath, { waitUntil: "domcontentloaded" });
+    await page.goto(origin + entryPath, { waitUntil: "domcontentloaded" });
+    if (collapsed) {
+      await check({ page });
+      return;
+    }
     if (failFirstLoad) {
       await expect(page.locator(".toast-warn")).toContainText("Fixture thread temporarily unavailable");
       await page.reload({ waitUntil: "domcontentloaded" });
@@ -144,6 +158,23 @@ async function withReply(check, { long = false, failFirstLoad = false } = {}) {
     assert.deepEqual(errors, [], "uncaught browser errors");
   }
 }
+
+test("a failed Load all keeps the collapsed thread and its visible replies", async () => {
+  await withReply(async ({ page }) => {
+    const subject = page.getByRole("heading", { name: topic.subject });
+    const loadAll = page.getByRole("button", { name: "Load all messages (20)" });
+    const visibleReplies = page.locator("#app .comments .comment");
+    await expect(subject).toBeVisible();
+    await expect(visibleReplies).toHaveCount(4);
+    await loadAll.click();
+    await expect(page.locator(".toast-warn")).toContainText("Fixture could not load all messages");
+    await expect(subject).toBeVisible();
+    await expect(visibleReplies).toHaveCount(4);
+    await expect(visibleReplies.first()).toContainText("Fixture reply 11");
+    await expect(visibleReplies.last()).toContainText("Fixture reply 34");
+    await expect(loadAll).toBeVisible();
+  }, { collapsed: true });
+});
 
 test("reloading after a failed thread load keeps the original reply destination", async () => {
   await withReply(async ({ page, target }) => {

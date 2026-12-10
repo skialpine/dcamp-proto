@@ -48,9 +48,11 @@ The current prototype captures the visible paragraph relative to the sticky head
 
 New opens a topic at its first unread reply. The hosted SPA centers direct replies, so the beginning of a long reply can be above the iPhone viewport. Align all direct replies just below the toolbar and allow enough page scroll for a short final reply to reach that position. Verify a long reply from New, a short reply from Bookmarks, and a late-loading image above the target. The prototype applies this behavior to direct reply links.
 
-## Offer retry when a linked reply fails to load
+## Offer retry when a thread fails to load
 
 In an offline fixture, a failed first request for a reply permalink showed a brief warning and left the page on “Loading the page…”. Reloading reached the intended reply. The original iOS client offers **Try again** and retains the linked reply after recovery. Replace the loading state with an error and a retry action that keeps the original reply destination. Verify that retry reaches the exact reply and that Back still returns to the previous screen.
+
+A failed **Load all messages** request leaves the collapsed thread visible and shows a warning. The SPA disables the button when the request begins and leaves it disabled on failure. Re-enable it after a rejected request. Verify that the same thread and replies remain visible, retry requests the full thread, and successful retry reveals the previously hidden replies.
 
 ## Restore search filters when returning from a result
 
