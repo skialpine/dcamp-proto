@@ -5,7 +5,6 @@ import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
 
-const origin = "https://decentespresso.com";
 const homePath = "/dcamp/";
 const settingsPath = "/dcamp/settings";
 const apiPath = "/support/dcamp/api.adp";
@@ -24,7 +23,7 @@ const android = await connectAndroidFixture();
 const native = android ?? await launchWindowsFixture();
 const browser = native?.browser ?? await launchOfflineBrowser();
 
-async function checkSettings(role, canPost, canSeeProblems) {
+async function checkSettings(role, canPost, canSeeProblems, origin = "https://decentespresso.com") {
   const context = native?.page.context() ?? await browser.newContext({ offline: true, serviceWorkers: "block" });
   const routes = native?.page ?? context;
   const writes = [];
@@ -111,7 +110,11 @@ async function checkSettings(role, canPost, canSeeProblems) {
 
     const page = native?.page ?? await context.newPage();
     if (!native) {
-      await page.addInitScript({ path: "src-tauri/src/settings-accessibility.js" });
+      const overlay = readFileSync("src-tauri/src/settings-accessibility.js", "utf8");
+      await page.addInitScript({ content: `(() => {
+        const dcampForumPage = location.origin === ${JSON.stringify(origin)};
+        ${overlay}
+      })();` });
     }
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -278,7 +281,7 @@ try {
   await checkSettings("posting member with Problems access", true, true);
   if (!native) {
     await checkSettings("posting member without Problems access", true, false);
-    await checkSettings("read-only member without Problems access", false, false);
+    await checkSettings("read-only member on the French host", false, false, "https://fr.decentespresso.com");
   }
 } finally {
   if (native) await native.close();

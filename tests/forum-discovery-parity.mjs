@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 
-const origin = "https://decentespresso.com";
+const origin = "https://fr.decentespresso.com";
 const homePath = "/dcamp/";
 const apiPath = "/support/dcamp/api.adp";
 const readAsset = (name) => readFileSync(new URL(`../baseline/spa/${name}`, import.meta.url));
@@ -118,7 +118,11 @@ try {
   });
 
   const page = await context.newPage();
-  await page.addInitScript({ path: "src-tauri/src/forum-membership.js" });
+  const overlay = readFileSync("src-tauri/src/forum-membership.js", "utf8");
+  await page.addInitScript({ content: `(() => {
+    const dcampForumPage = location.origin === ${JSON.stringify(origin)};
+    ${overlay}
+  })();` });
   page.setDefaultTimeout(5000);
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const home = origin + homePath;

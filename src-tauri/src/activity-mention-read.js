@@ -1,5 +1,6 @@
 (() => {
-  if (location.origin !== "https://decentespresso.com") return;
+  if (typeof dcampForumPage === "boolean" ? !dcampForumPage :
+      location.origin !== "https://decentespresso.com") return;
 
   const pending = new WeakSet();
   document.addEventListener("click", async (event) => {

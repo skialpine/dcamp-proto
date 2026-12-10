@@ -158,7 +158,7 @@ The pinned SPA lets members join from discovery. Joined forums disappear from di
 
 Add a Leave action for joined regional and roaster forums. After the service confirms removal, update the member's Home list and make the forum available in discovery again.
 
-Verify that a member can join and then leave each forum type, that Home and discovery reflect the new state immediately, and that both lists still agree after reload. The native prototype exposes Leave forum on a joined forum’s page. Its fixture verifies removal, retry after failure, and discovery after Home reload.
+Verify that a member can join and then leave each forum type on English and localized sites, that Home and discovery reflect the new state immediately, and that both lists still agree after reload. The native prototype exposes Leave forum on a joined forum’s page. Its fixture verifies removal, retry after failure, and discovery after Home reload.
 
 ### Proposed code change
 
@@ -168,7 +168,7 @@ In `viewProject`, show Leave forum only for a joined opt-in regional or roaster 
 
 In My settings, Display name and About me have visible labels that are separate from their inputs. The notification checkboxes also lack accessible names identifying the event and channel. Associate the profile labels with their controls and give each notification checkbox a name that includes its row and column.
 
-Verify that the profile fields can be located by their visible labels and that a screen reader announces both the event and channel while tabbing through the notification matrix. Check both posting and read-only member settings. The native prototype adds these names and verifies them in both settings roles.
+Verify that the profile fields can be located by their visible labels and that a screen reader announces both the event and channel while tabbing through the notification matrix. Check both posting and read-only member settings. The native prototype adds these names and verifies them in both settings roles. Repeat the check after switching languages so accessible names follow the visible translations.
 
 ### Proposed code change
 
@@ -184,7 +184,7 @@ If the approved admin test reproduces the issue, update `viewBcNotices` to apply
 
 ## Clear an unread mention when opened from See all activity
 
-Opening a mention from the bell marks that notification read. Opening the same unread row from the full Activity feed navigates to the destination without sending the row’s read IDs. The shipped iOS app marks the row read from either view. Reuse the bell’s read handler when activating a full-feed row. Verify that only that mention clears, unrelated rows stay unread, and Back restores the updated list. The native overlay now clears a mention when its feed entry can be uniquely identified.
+Opening a mention from the bell marks that notification read. Opening the same unread row from the full Activity feed navigates to the destination without sending the row’s read IDs. The shipped iOS app marks the row read from either view. Reuse the bell’s read handler when activating a full-feed row. Verify that only that mention clears, unrelated rows stay unread, and Back restores the updated list. The native overlay now clears a mention when its feed entry can be uniquely identified. Verify the same behavior on a language subdomain after switching languages.
 
 ### Proposed code change
 
@@ -192,7 +192,7 @@ In `loadActivityInto`, wire unread row activation to the same scoped read operat
 
 ## Announce reaction counts and selection
 
-The shipped iOS app announces each reaction once with its total count and whether the member selected it. Add the equivalent accessible name and pressed state when the SPA renders reaction buttons. Verify a selected reaction, a repeated text note, and an emoji with an overflow count. The native prototype adds these attributes to the hosted page.
+The shipped iOS app announces each reaction once with its total count and whether the member selected it. Add the equivalent accessible name and pressed state when the SPA renders reaction buttons. Verify a selected reaction, a repeated text note, and an emoji with an overflow count. The native prototype adds these attributes to the hosted page on the English and supported language sites. Repeat the selection and rerender check after switching languages.
 
 ### Proposed code change
 
