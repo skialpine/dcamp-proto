@@ -193,6 +193,8 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 - WEB-06 (native account links): the fixture verified that Support and Decent Website open through the native link handler and keep the current forum route. My settings still runs the SPA’s internal action.
 - WEB-05 (source comparison): the hosted Language menu uses `/langswitch` to hand off the session to a locale subdomain and retain the current route. The native navigation policy currently permits the English host. Localized host navigation and native behavior there remain open.
 
+- WRITE-01 (installed Linux, isolated member fixture): selected a PNG through the system file chooser, verified the uploaded bytes and preview, submitted the reply with the attachment URL, and saw the new reply after the thread refreshed. Passed with the installed Debian 12 package and the Ubuntu CI package. [Ubuntu smoke job](https://github.com/skialpine/dcamp-proto/actions/runs/48633950650/job/149465095921)
+
 ## Evidence still needed
 
 - An authenticated member walkthrough of each reference client and applicable member feature-flagged walkthroughs of the SPA. Read-only source review cannot establish that every path is reachable under the deployed configuration.
