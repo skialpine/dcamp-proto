@@ -61,6 +61,8 @@ pub fn run() {
         "\n",
         include_str!("compact-home.js"),
         "\n",
+        include_str!("compact-conversations.js"),
+        "\n",
         include_str!("offline-status.js"),
         "\n",
         include_str!("../../frontend/dcamp-back-navigation.js"),

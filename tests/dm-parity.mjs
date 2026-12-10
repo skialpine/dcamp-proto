@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 
 const origin = "https://decentespresso.com";
@@ -291,6 +292,41 @@ try {
         rows.map((row) => row.id)), ids([anchor]));
       assert.deepEqual(requestedCursors, expectedCursors);
       console.log(`Width ${width}: an unread thread opened at the newest message, both older pages held the viewport, an incoming poll held the reading position, and the direct link highlighted the exact message.`);
+
+      if (!android && width === 390) {
+        await context.addInitScript({
+          content: readFileSync(new URL("../src-tauri/src/compact-conversations.js", import.meta.url), "utf8"),
+        });
+        await page.goto(origin + dmPath);
+        await page.waitForURL(`${origin}${dmPath}/${me.id}/${first.id}`);
+        await message(first).waitFor();
+        assert.equal(await picker.isVisible(), false);
+
+        const toggle = page.getByRole("button", { name: "Conversations", exact: true });
+        const editor = thread.locator("trix-editor");
+        const draft = "Fixture draft kept unsent";
+        await expect(editor).toHaveText(draft);
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        assert.ok(await toggle.evaluate(button => {
+          const bar = document.querySelector("#topbar").getBoundingClientRect();
+          const bounds = button.getBoundingClientRect();
+          return bounds.top >= bar.bottom - 1 && bounds.bottom <= innerHeight;
+        }), "Conversation switching must remain reachable at the bottom of the thread");
+        await toggle.click();
+        assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+        await list.getByRole("searchbox", { name: "Find a person…" }).waitFor();
+        await list.getByRole("link", { name: /Fixture Ada/ }).waitFor();
+        await thread.waitFor({ state: "hidden" });
+        await toggle.click();
+        await expect(editor).toHaveText(draft);
+
+        await toggle.click();
+        await list.getByRole("link", { name: /Fixture Lin/ }).click();
+        await message(second).waitFor();
+        assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+        assert.equal(await list.isVisible(), false);
+        console.log("Compact native view: the saved thread opens with a reachable Conversations button, and switching uses the searchable list.");
+      }
     } finally {
       if (!android) await context.close();
     }

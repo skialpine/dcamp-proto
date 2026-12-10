@@ -1,5 +1,11 @@
 # dcamp SPA improvements
 
+## Make the conversation list easy to reach on phones
+
+Opening Direct Messages on a phone can restore the last conversation. The compact picker then shows the selected person's name, which gives little indication that it switches conversations. The original iPhone app opens the searchable list first.
+
+Show the list on entry at phone widths and provide a visible way back to it from a conversation. Keep the two-pane layout at regular widths. Verify entry from Home with a saved last conversation, switching and searching, and returning to the list with an unsent draft. The native prototype provides a persistent Conversations button using the SPA's existing list.
+
 ## Open New directly when returning from a topic
 
 When a member opens a topic from New and taps Back, the current SPA renders Home, loads its summary controls, and then restores the inline New list. This delays the destination and can briefly show Home.
