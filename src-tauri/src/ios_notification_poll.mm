@@ -1,0 +1,265 @@
+#import <BackgroundTasks/BackgroundTasks.h>
+#import <UIKit/UIKit.h>
+#import <UserNotifications/UserNotifications.h>
+#import <WebKit/WebKit.h>
+
+static NSString *const taskID = @"com.decentespresso.dcamp.prototype.notification-refresh";
+static NSString *const memberKey = @"DcampNotificationPollMember";
+static NSString *const deliveredKey = @"DcampNotificationPollDelivered";
+static NSString *const api = @"https://decentespresso.com/support/dcamp/api.adp";
+static NSString *const notificationPrefix = @"dcamp.poll.";
+static void (*openRoute)(const char *);
+static bool registered;
+static NSUInteger configuration;
+static int status; // 0 off, 1 requesting permission, 2 scheduled, 3 denied, 4 unavailable
+
+static NSString *memberID(id value) {
+    if ([value isKindOfClass:NSNumber.class]) value = [value stringValue];
+    if (![value isKindOfClass:NSString.class] || [value length] == 0 || [value length] > 20 ||
+        [value rangeOfCharacterFromSet:[[NSCharacterSet characterSetWithCharactersInString:@"0123456789"] invertedSet]].location != NSNotFound) {
+        return nil;
+    }
+    return value;
+}
+
+static void clearNotifications(void) {
+    UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
+    [center getDeliveredNotificationsWithCompletionHandler:^(NSArray<UNNotification *> *items) {
+        NSMutableArray<NSString *> *identifiers = [NSMutableArray array];
+        for (UNNotification *item in items) {
+            if ([item.request.identifier hasPrefix:notificationPrefix]) {
+                [identifiers addObject:item.request.identifier];
+            }
+        }
+        [center removeDeliveredNotificationsWithIdentifiers:identifiers];
+    }];
+}
+
+static bool schedule(void) {
+    if (!registered) return false;
+    BGAppRefreshTaskRequest *request = [[BGAppRefreshTaskRequest alloc] initWithIdentifier:taskID];
+    request.earliestBeginDate = [NSDate dateWithTimeIntervalSinceNow:15 * 60];
+    NSError *error = nil;
+    if ([BGTaskScheduler.sharedScheduler submitTaskRequest:request error:&error]) return true;
+    NSLog(@"dcamp could not schedule notification refresh (%@ %ld)", error.domain, (long)error.code);
+    return false;
+}
+
+@interface DcampPollDelegate : NSObject <NSURLSessionTaskDelegate, UNUserNotificationCenterDelegate>
+@end
+@implementation DcampPollDelegate
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task
+ willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request
+ completionHandler:(void (^)(NSURLRequest *))completionHandler {
+    completionHandler(nil);
+}
+
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+ didReceiveNotificationResponse:(UNNotificationResponse *)response
+ withCompletionHandler:(void (^)(void))completionHandler {
+    UNNotificationRequest *request = response.notification.request;
+    NSDictionary *info = request.content.userInfo;
+    if ([response.actionIdentifier isEqualToString:UNNotificationDefaultActionIdentifier] &&
+        [request.identifier hasPrefix:notificationPrefix] && memberID(info[@"person_id"]) &&
+        [info[@"route"] isKindOfClass:NSString.class] && [info[@"route"] length] <= 512) {
+        NSData *data = [NSJSONSerialization dataWithJSONObject:info options:0 error:nullptr];
+        NSString *envelope = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+        if (envelope.UTF8String) openRoute(envelope.UTF8String);
+    }
+    completionHandler();
+}
+@end
+
+static DcampPollDelegate *delegate;
+
+static void get(NSURLSession *session, NSDictionary *headers, NSString *action,
+                void (^completion)(NSDictionary *)) {
+    NSURL *url = [NSURL URLWithString:[api stringByAppendingFormat:@"?action=%@", action]];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    request.allHTTPHeaderFields = headers;
+    NSURLSessionDataTask *task = [session dataTaskWithRequest:request completionHandler:
+        ^(NSData *data, NSURLResponse *response, NSError *error) {
+            id result = nil;
+            if (!error && [(NSHTTPURLResponse *)response statusCode] == 200 && data) {
+                result = [NSJSONSerialization JSONObjectWithData:data options:0 error:nullptr];
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                completion([result isKindOfClass:NSDictionary.class] && ![result[@"ok"] isEqual:@NO] ? result : nil);
+            });
+        }];
+    [task resume];
+}
+
+static NSDictionary *cookieHeaders(NSArray<NSHTTPCookie *> *cookies) {
+    NSURL *url = [NSURL URLWithString:api];
+    NSMutableArray<NSHTTPCookie *> *matching = [NSMutableArray array];
+    for (NSHTTPCookie *cookie in cookies) {
+        NSString *domain = cookie.domain.lowercaseString;
+        NSString *path = cookie.path;
+        BOOL domainMatches = [domain isEqualToString:url.host] ||
+            ([domain hasPrefix:@"."] && [[@"." stringByAppendingString:url.host] isEqualToString:domain]);
+        BOOL pathMatches = [path isEqualToString:url.path] ||
+            [url.path hasPrefix:[path hasSuffix:@"/"] ? path : [path stringByAppendingString:@"/"]];
+        if (domainMatches && pathMatches && (!cookie.expiresDate || cookie.expiresDate.timeIntervalSinceNow > 0)) {
+            [matching addObject:cookie];
+        }
+    }
+    return [NSHTTPCookie requestHeaderFieldsWithCookies:matching];
+}
+
+static void refresh(BGAppRefreshTask *task) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSString *member = [defaults stringForKey:memberKey];
+    if (!member) {
+        [task setTaskCompletedWithSuccess:YES];
+        return;
+    }
+    schedule();
+
+    NSURLSessionConfiguration *options = NSURLSessionConfiguration.ephemeralSessionConfiguration;
+    options.HTTPShouldSetCookies = NO;
+    options.HTTPCookieStorage = nil;
+    options.timeoutIntervalForRequest = 8;
+    NSURLSession *session = [NSURLSession sessionWithConfiguration:options delegate:delegate delegateQueue:nil];
+    NSUInteger started = configuration;
+    __block BOOL finished = NO;
+    void (^finish)(BOOL) = ^(BOOL success) {
+        if (finished) return;
+        finished = YES;
+        [session invalidateAndCancel];
+        task.expirationHandler = nil;
+        [task setTaskCompletedWithSuccess:success];
+    };
+    task.expirationHandler = ^{ dispatch_async(dispatch_get_main_queue(), ^{ finish(NO); }); };
+    BOOL (^valid)(void) = ^{
+        return !finished && started == configuration && UIApplication.sharedApplication.applicationState == UIApplicationStateBackground;
+    };
+
+    UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
+    [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!valid() || settings.authorizationStatus != UNAuthorizationStatusAuthorized) {
+                finish(YES);
+                return;
+            }
+            [WKWebsiteDataStore.defaultDataStore.httpCookieStore getAllCookies:^(NSArray<NSHTTPCookie *> *cookies) {
+                if (!valid()) { finish(YES); return; }
+                NSDictionary *headers = cookieHeaders(cookies);
+                if (!headers.count) { finish(NO); return; }
+                get(session, headers, @"bootstrap", ^(NSDictionary *bootstrap) {
+                    id me = bootstrap[@"me"];
+                    if (!valid() || ![me isKindOfClass:NSDictionary.class] ||
+                        ![memberID(me[@"id"]) isEqualToString:member]) {
+                        finish(NO);
+                        return;
+                    }
+                    get(session, headers, @"notif_poll", ^(NSDictionary *response) {
+                        if (!valid() || ![response[@"items"] isKindOfClass:NSArray.class]) {
+                            finish(NO);
+                            return;
+                        }
+                        NSTimeInterval cutoff = NSDate.date.timeIntervalSince1970 - 86400;
+                        NSMutableDictionary *delivered = [[defaults dictionaryForKey:deliveredKey] mutableCopy]
+                            ?: [NSMutableDictionary dictionary];
+                        for (NSString *key in delivered.allKeys) {
+                            if ([delivered[key] doubleValue] < cutoff) [delivered removeObjectForKey:key];
+                        }
+                        dispatch_group_t group = dispatch_group_create();
+                        for (id item in response[@"items"]) {
+                            if (![item isKindOfClass:NSDictionary.class]) continue;
+                            NSString *itemID = memberID(item[@"id"]);
+                            id created = item[@"created_at"];
+                            if (!itemID || ![created respondsToSelector:@selector(doubleValue)] ||
+                                [created doubleValue] < cutoff || delivered[itemID]) continue;
+                            id route = item[@"route"];
+                            if (![route isKindOfClass:NSString.class] || [route length] == 0 || [route length] > 512) route = @"/activity";
+                            NSString *identifier = [NSString stringWithFormat:@"%@%@.%@", notificationPrefix, member, itemID];
+                            UNMutableNotificationContent *content = [UNMutableNotificationContent new];
+                            content.title = @"dcamp";
+                            content.body = NSLocalizedString(@"You have new dcamp activity.", nil);
+                            content.sound = UNNotificationSound.defaultSound;
+                            content.userInfo = @{@"person_id": member, @"route": route};
+                            delivered[itemID] = created;
+                            dispatch_group_enter(group);
+                            [center addNotificationRequest:[UNNotificationRequest requestWithIdentifier:identifier
+                                                                                                content:content trigger:nil]
+                                    withCompletionHandler:^(NSError *error) {
+                                dispatch_async(dispatch_get_main_queue(), ^{
+                                    if (!valid()) [UNUserNotificationCenter.currentNotificationCenter removeDeliveredNotificationsWithIdentifiers:@[identifier]];
+                                    if (error) [delivered removeObjectForKey:itemID];
+                                    dispatch_group_leave(group);
+                                });
+                            }];
+                        }
+                        dispatch_group_notify(group, dispatch_get_main_queue(), ^{
+                            if (valid()) [defaults setObject:delivered forKey:deliveredKey];
+                            finish(YES);
+                        });
+                    });
+                });
+            }];
+        });
+    }];
+}
+
+extern "C" void dcamp_ios_prepare_poll(void (*route)(const char *)) {
+    openRoute = route;
+    delegate = [DcampPollDelegate new];
+    UNUserNotificationCenter.currentNotificationCenter.delegate = delegate;
+    registered = [BGTaskScheduler.sharedScheduler registerForTaskWithIdentifier:taskID usingQueue:dispatch_get_main_queue()
+        launchHandler:^(__kindof BGTask *task) { refresh((BGAppRefreshTask *)task); }];
+    if ([NSUserDefaults.standardUserDefaults stringForKey:memberKey]) status = registered ? 2 : 4;
+}
+
+extern "C" int dcamp_ios_poll_status(void) { return status; }
+
+extern "C" void dcamp_ios_configure_poll(const char *identifier, bool ask) {
+    NSString *member = identifier ? memberID(@(identifier)) : nil;
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSString *previous = [defaults stringForKey:memberKey];
+    NSUInteger started = ++configuration;
+    if (!member || ![member isEqualToString:previous]) {
+        [defaults removeObjectForKey:memberKey];
+        [defaults removeObjectForKey:deliveredKey];
+        [BGTaskScheduler.sharedScheduler cancelTaskRequestWithIdentifier:taskID];
+        clearNotifications();
+    }
+    status = member ? 1 : 0;
+    if (!member) return;
+    void (^complete)(BOOL) = ^(BOOL allowed) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (started != configuration) return;
+            if (!allowed) {
+                status = 3;
+                [BGTaskScheduler.sharedScheduler cancelTaskRequestWithIdentifier:taskID];
+                return;
+            }
+            [defaults setObject:member forKey:memberKey];
+            [BGTaskScheduler.sharedScheduler getPendingTaskRequestsWithCompletionHandler:^(NSArray<BGTaskRequest *> *pending) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (started != configuration) return;
+                    if (UIApplication.sharedApplication.backgroundRefreshStatus != UIBackgroundRefreshStatusAvailable) {
+                        status = 4;
+                        return;
+                    }
+                    for (BGTaskRequest *request in pending) {
+                        if ([request.identifier isEqualToString:taskID]) {
+                            status = 2;
+                            return;
+                        }
+                    }
+                    status = schedule() ? 2 : 4;
+                });
+            }];
+        });
+    };
+    UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
+    if (ask) {
+        [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
+                               completionHandler:^(BOOL granted, NSError *error) { complete(granted && !error); }];
+    } else {
+        [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+            complete(settings.authorizationStatus == UNAuthorizationStatusAuthorized);
+        }];
+    }
+}

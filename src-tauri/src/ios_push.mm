@@ -1,3 +1,4 @@
+#import <BackgroundTasks/BackgroundTasks.h>
 #import <UIKit/UIKit.h>
 #import <UserNotifications/UserNotifications.h>
 #import <objc/runtime.h>
@@ -56,6 +57,12 @@ extern "C" void dcamp_ios_prepare_push(DcampPushCallback token, DcampPushCallbac
         NSLog(@"dcamp push preparation requires the main thread and both Rust callbacks");
         return;
     }
+
+    // An upgrade from the polling build can still have an outstanding refresh.
+    NSString *pollTask = @"com.decentespresso.dcamp.prototype.notification-refresh";
+    [BGTaskScheduler.sharedScheduler registerForTaskWithIdentifier:pollTask usingQueue:nil
+        launchHandler:^(__kindof BGTask *task) { [task setTaskCompletedWithSuccess:YES]; }];
+    [BGTaskScheduler.sharedScheduler cancelTaskRequestWithIdentifier:pollTask];
 
     UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
     if (center.delegate && center.delegate != responseDelegate) {

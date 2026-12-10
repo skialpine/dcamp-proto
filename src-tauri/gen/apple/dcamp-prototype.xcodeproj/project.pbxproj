@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0DCA00000000000000000001 /* BackgroundTasks.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0DCA00000000000000000002 /* BackgroundTasks.framework */; };
 		22918F40A540CA797F9B6A61 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B5C944B17BD48D59FD96892 /* UIKit.framework */; };
 		26DE9CC76453865BBD0FC919 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B5C944B17BD48D59FD96892 /* UIKit.framework */; };
 		283A91483671BE25655476F0 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79655356670E13704A177648 /* ShareViewController.swift */; };
@@ -63,6 +64,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0DCA00000000000000000002 /* BackgroundTasks.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = BackgroundTasks.framework; path = System/Library/Frameworks/BackgroundTasks.framework; sourceTree = SDKROOT; };
 		07FF6C4F314BDCDE161DA133 /* push.rs */ = {isa = PBXFileReference; path = push.rs; sourceTree = "<group>"; };
 		0C878472A0FC134B8C7245E7 /* pull_to_refresh.rs */ = {isa = PBXFileReference; path = pull_to_refresh.rs; sourceTree = "<group>"; };
 		0DB12DE424A56D11AAE23466 /* ios_share_inbox.rs */ = {isa = PBXFileReference; path = ios_share_inbox.rs; sourceTree = "<group>"; };
@@ -111,6 +113,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E5AE9621E8E8E470BCE69B08 /* libapp.a in Frameworks */,
+				0DCA00000000000000000001 /* BackgroundTasks.framework in Frameworks */,
 				5B194C5B92D4F05104A58B82 /* CoreGraphics.framework in Frameworks */,
 				DD20FC5102E8AF6D2AF2B43C /* Metal.framework in Frameworks */,
 				DF9BA3F403B78FA685D88F9C /* MetalKit.framework in Frameworks */,
@@ -260,6 +263,7 @@
 				BCC9E81C93F9F1944BC4D2D3 /* MetalKit.framework */,
 				D66A801EFB8CA4302261F9EA /* QuartzCore.framework */,
 				69830D4349DE1DBCFE6EC8F1 /* Security.framework */,
+				0DCA00000000000000000002 /* BackgroundTasks.framework */,
 				1B5C944B17BD48D59FD96892 /* UIKit.framework */,
 				6BD3B7751093067C1D882CA3 /* WebKit.framework */,
 			);

@@ -1,6 +1,6 @@
 # Remote notifications
 
-The prototype keeps remote notifications disabled in ordinary builds. After a decision to deploy, use the `remote-notifications` Cargo feature for a separately signed deployment build. In that build, a signed-in member can enable device notifications under **My settings**. Live registration and delivery require backend and provider configuration.
+Ordinary iPhone and iPad builds offer opt-in background checks using the existing dcamp session and notification queue. Remote push remains deployment-gated. After a decision to deploy, use the `remote-notifications` Cargo feature for a separately signed deployment build. In that build, a signed-in member can enable device notifications under **My settings**. Live registration and delivery require backend and provider configuration.
 
 | Platform | Client implementation | Deployment dependency |
 | --- | --- | --- |
@@ -9,6 +9,12 @@ The prototype keeps remote notifications disabled in ordinary builds. After a de
 | Android | FCM permission, device token, and data-only message and tap handling | Set `dcampFcm=true` and use a matching Firebase app configuration. See [Android build notes](src-tauri/gen/android/FCM-BRIDGE.md). |
 | Windows | Provider adapter pending | Confirm Windows Push Notification Services and package identity requirements with the deployment owner. |
 | Linux | Provider adapter pending | Confirm a delivery transport and how a closed app is activated on supported distributions. UnifiedPush is one candidate. |
+
+## iPhone and iPad background checks
+
+On the English dcamp site in the native app, open **My settings → Enable device notifications**, allow iOS notifications, and leave Background App Refresh enabled. The app requests its next check after 15 minutes. iOS schedules the work and may run it later. New alerts use generic text and can open the matching conversation or reply. The check reads the existing notification queue and suppresses repeats on the device. It leaves the shared queue available to other clients.
+
+When APNs is available, use the `remote-notifications` build. It cancels the old polling task and uses the same member opt-in and tap routing for APNs registration.
 
 ## Backend contract
 

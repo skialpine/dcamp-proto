@@ -3,6 +3,19 @@ use std::ffi::{c_char, CStr};
 use std::sync::Mutex;
 use tauri::{plugin::TauriPlugin, Runtime, Webview};
 
+const USE_POLLING: bool = cfg!(all(
+    target_os = "ios",
+    not(feature = "remote-notifications")
+));
+
+#[cfg(all(target_os = "ios", not(feature = "remote-notifications")))]
+extern "C" {
+    fn dcamp_ios_prepare_poll(route: unsafe extern "C" fn(*const c_char));
+    fn dcamp_ios_configure_poll(member: *const c_char, ask: bool);
+    fn dcamp_ios_poll_status() -> i32;
+}
+
+#[cfg(feature = "remote-notifications")]
 enum Registration {
     Idle,
     Pending,
@@ -10,10 +23,11 @@ enum Registration {
     Failed(&'static str),
 }
 
+#[cfg(feature = "remote-notifications")]
 static REGISTRATION: Mutex<Registration> = Mutex::new(Registration::Idle);
 static PENDING_ROUTE: Mutex<Option<String>> = Mutex::new(None);
 
-#[cfg(target_os = "ios")]
+#[cfg(all(target_os = "ios", feature = "remote-notifications"))]
 extern "C" {
     fn dcamp_ios_start_push(failure: unsafe extern "C" fn(bool));
     fn dcamp_ios_prepare_push(
@@ -22,7 +36,7 @@ extern "C" {
     );
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(all(target_os = "ios", feature = "remote-notifications"))]
 unsafe extern "C" fn dcamp_push_token(value: *const c_char) {
     if !value.is_null() {
         if let Ok(token) = unsafe { CStr::from_ptr(value) }.to_str() {
@@ -31,7 +45,7 @@ unsafe extern "C" fn dcamp_push_token(value: *const c_char) {
     }
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(all(target_os = "ios", feature = "remote-notifications"))]
 unsafe extern "C" fn dcamp_push_failure(denied: bool) {
     receive_failure(if denied {
         "permission_denied"
@@ -52,9 +66,17 @@ unsafe extern "C" fn dcamp_push_open(value: *const c_char) {
 #[cfg(target_os = "ios")]
 pub fn prepare() {
     // Called from the mobile entry point on the main thread, before launch.
-    unsafe { dcamp_ios_prepare_push(dcamp_push_token, dcamp_push_open) };
+    #[cfg(feature = "remote-notifications")]
+    unsafe {
+        dcamp_ios_prepare_push(dcamp_push_token, dcamp_push_open)
+    };
+    #[cfg(not(feature = "remote-notifications"))]
+    unsafe {
+        dcamp_ios_prepare_poll(dcamp_push_open)
+    };
 }
 
+#[cfg(feature = "remote-notifications")]
 pub fn receive_token(token: &str) {
     if !token.is_empty()
         && token.len() <= 1024
@@ -68,6 +90,7 @@ pub fn receive_token(token: &str) {
     }
 }
 
+#[cfg(feature = "remote-notifications")]
 pub fn receive_failure(reason: &'static str) {
     *REGISTRATION.lock().unwrap() = Registration::Failed(reason);
 }
@@ -127,6 +150,7 @@ fn check_origin<R: Runtime>(webview: &Webview<R>) -> Result<(), String> {
     }
 }
 
+#[cfg(feature = "remote-notifications")]
 #[tauri::command]
 fn start<R: Runtime>(webview: Webview<R>) -> Result<(), String> {
     check_origin(&webview)?;
@@ -137,7 +161,7 @@ fn start<R: Runtime>(webview: Webview<R>) -> Result<(), String> {
         }
         *registration = Registration::Pending;
     }
-    #[cfg(target_os = "ios")]
+    #[cfg(all(target_os = "ios", feature = "remote-notifications"))]
     let result = webview.run_on_main_thread(|| unsafe { dcamp_ios_start_push(dcamp_push_failure) });
     #[cfg(target_os = "macos")]
     let result = webview.run_on_main_thread(crate::macos_push::start);
@@ -166,6 +190,7 @@ fn start<R: Runtime>(webview: Webview<R>) -> Result<(), String> {
     })
 }
 
+#[cfg(feature = "remote-notifications")]
 #[tauri::command]
 fn token<R: Runtime>(webview: Webview<R>) -> Result<Option<String>, String> {
     check_origin(&webview)?;
@@ -182,17 +207,67 @@ fn take_route<R: Runtime>(webview: Webview<R>) -> Result<Option<String>, String>
     Ok(PENDING_ROUTE.lock().unwrap().take())
 }
 
+#[cfg(all(target_os = "ios", not(feature = "remote-notifications")))]
+#[tauri::command]
+fn configure_poll<R: Runtime>(
+    webview: Webview<R>,
+    member: Option<String>,
+    ask: bool,
+) -> Result<(), String> {
+    check_origin(&webview)?;
+    let member = member
+        .map(|id| {
+            if id.is_empty() || id.len() > 20 || !id.bytes().all(|b| b.is_ascii_digit()) {
+                return Err("Invalid notification account".to_owned());
+            }
+            std::ffi::CString::new(id).map_err(|error| error.to_string())
+        })
+        .transpose()?;
+    webview
+        .run_on_main_thread(move || unsafe {
+            dcamp_ios_configure_poll(
+                member.as_ref().map_or(std::ptr::null(), |id| id.as_ptr()),
+                ask,
+            );
+        })
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(all(target_os = "ios", not(feature = "remote-notifications")))]
+#[tauri::command]
+async fn poll_status<R: Runtime>(webview: Webview<R>) -> Result<i32, String> {
+    check_origin(&webview)?;
+    let (sender, mut receiver) = tauri::async_runtime::channel(1);
+    webview
+        .run_on_main_thread(move || {
+            let _ = sender.try_send(unsafe { dcamp_ios_poll_status() });
+        })
+        .map_err(|error| error.to_string())?;
+    receiver
+        .recv()
+        .await
+        .ok_or_else(|| "Notification status unavailable".into())
+}
+
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    tauri::plugin::Builder::new("dcamp-push")
-        .js_init_script(format!(
-            "(() => {{ const dcampPushPlatform = '{}';\n{}\n}})();",
-            if cfg!(target_os = "android") {
-                "fcm"
-            } else {
-                "apns"
-            },
-            include_str!("push.js")
-        ))
-        .invoke_handler(tauri::generate_handler![start, token, take_route])
-        .build()
+    let builder = tauri::plugin::Builder::new("dcamp-push").js_init_script(format!(
+        "(() => {{ const dcampPushPlatform = '{}';\n{}\n}})();",
+        if USE_POLLING {
+            "poll"
+        } else if cfg!(target_os = "android") {
+            "fcm"
+        } else {
+            "apns"
+        },
+        include_str!("push.js")
+    ));
+    #[cfg(all(target_os = "ios", not(feature = "remote-notifications")))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        configure_poll,
+        poll_status,
+        take_route
+    ]);
+    #[cfg(feature = "remote-notifications")]
+    let builder = builder.invoke_handler(tauri::generate_handler![start, token, take_route]);
+    builder.build()
 }

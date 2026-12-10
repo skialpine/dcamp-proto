@@ -8,7 +8,7 @@ const css = readFileSync(new URL("../baseline/spa/dcamp.css", import.meta.url), 
 const preferenceKey = "dcamp_prototype_push_member";
 const bindingKey = "dcamp_prototype_push_binding";
 
-async function fixture(run) {
+async function fixture(run, platform = "apns") {
   const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
   try {
     const context = await browser.newContext({ serviceWorkers: "block" });
@@ -39,14 +39,24 @@ async function fixture(run) {
     });
     await page.addInitScript(() => {
       window.DCAMP_AUTHED = true;
-      window.dcampApp = { state: () => ({ me: { id: 17 } }), t: (text) => text };
+      window.dcampApp = {
+        state: () => ({ me: { id: 17 } }),
+        t: (text) => text,
+        go: (route) => { window.openedRoute = route; },
+      };
+      window.pollConfiguration = [];
       window.setInterval = (callback) => { window.pollPush = callback; };
       window.pushStarts = 0;
       window.__TAURI_INTERNALS__ = {
-        invoke: async (command) => {
+        invoke: async (command, args) => {
           switch (command) {
             case "plugin:dcamp-push|take_route":
-              return null;
+              return window.notificationRoutes?.shift() ?? null;
+            case "plugin:dcamp-push|configure_poll":
+              window.pollConfiguration.push(args);
+              return;
+            case "plugin:dcamp-push|poll_status":
+              return window.nativePollStatus ?? 1;
             case "plugin:dcamp-push|start":
               window.pushStarts++;
               return;
@@ -59,7 +69,7 @@ async function fixture(run) {
         },
       };
     });
-    await page.addInitScript({ content: `const dcampPushPlatform = "apns";\n${source}` });
+    await page.addInitScript({ content: `const dcampPushPlatform = ${JSON.stringify(platform)};\n${source}` });
     await page.goto("https://decentespresso.com/dcamp/");
     await run({
       page,
@@ -158,3 +168,26 @@ test("logout tries to remove an unconfirmed binding and proceeds if cleanup fail
   assert.deepEqual(await page.evaluate((keys) => keys.map((key) => localStorage.getItem(key)),
     [preferenceKey, bindingKey]), [null, JSON.stringify({ member: "17", token: "apns-token" })]);
 }));
+
+test("iOS polling uses the same settings and tap routing without registering a push token", () => fixture(async ({
+  page, writes, enable, status,
+}) => {
+  await enable.click();
+  await status("Checking permission for background notifications");
+  assert.deepEqual(await page.evaluate(() => window.pollConfiguration.at(-1)), { member: "17", ask: true });
+  await page.evaluate(() => {
+    window.nativePollStatus = 2;
+    window.notificationRoutes = [JSON.stringify({ person_id: "18", route: "/dm/5" })];
+    window.pollPush();
+  });
+  await status("iOS chooses when to check");
+  assert.equal(await page.evaluate(() => window.openedRoute), undefined);
+  await page.evaluate(async () => {
+    window.notificationRoutes = [JSON.stringify({ person_id: "17", route: "/dm/5" })];
+    window.pollPush();
+  });
+  await page.waitForFunction(() => window.openedRoute === "/dm/5");
+  await page.evaluate(() => fetch("/support/dcamp/api.adp?action=auth_logout", { method: "POST" }));
+  assert.deepEqual(await page.evaluate(() => window.pollConfiguration.at(-1)), { member: null, ask: false });
+  assert.deepEqual(writes, [["auth_logout", {}]]);
+}, "poll"));

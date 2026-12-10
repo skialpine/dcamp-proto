@@ -2,6 +2,7 @@
   if (location.origin !== "https://decentespresso.com" ||
       !/^\/dcamp(?:\/|$)/.test(location.pathname)) return;
 
+  const backgroundPolling = dcampPushPlatform === "poll";
   const api = new URL("/support/dcamp/api.adp", location.origin);
   const preferenceKey = "dcamp_prototype_push_member";
   const bindingKey = "dcamp_prototype_push_binding";
@@ -64,7 +65,32 @@
     }
   }
 
+  async function syncPolling(id) {
+    const desired = enabledFor(id) ? id : "";
+    if (nativeMember !== desired) {
+      await configurePolling(desired, false);
+    }
+    if (!desired || member() !== id || loggingOut) return;
+    const route = await invoke("take_route");
+    if (member() === id && enabledFor(id) && !loggingOut) openRoute(route, id);
+    const state = await invoke("poll_status");
+    registrationStatus = ["pending", "pending", "enabled", "permission_denied", "native_failed"][state]
+      ?? "native_failed";
+  }
+
+  async function configurePolling(id, ask) {
+    await window.__TAURI_INTERNALS__.invoke("plugin:dcamp-push|configure_poll", {
+      member: id || null,
+      ask,
+    });
+    nativeMember = id;
+  }
+
   async function sync(id) {
+    if (backgroundPolling) {
+      await syncPolling(id);
+      return;
+    }
     const saved = binding();
     const route = await invoke("take_route").catch(() => null);
     if (saved?.member === id && saved.confirmed && enabledFor(id) && member() === id && !loggingOut) {
@@ -118,8 +144,10 @@
 
   function poll() {
     const id = member();
-    if (!id || loggingOut || running || document.hidden || (!enabledFor(id) && !binding())) return;
-    running = sync(id).catch(() => {}).finally(() => {
+    if (!id || loggingOut || running || document.hidden || (!backgroundPolling && !enabledFor(id) && !binding())) return;
+    running = sync(id).catch(() => {
+      if (backgroundPolling) registrationStatus = "native_failed";
+    }).finally(() => {
       running = undefined;
       paintSetting();
     });
@@ -135,7 +163,8 @@
       await running;
       try {
         localStorage.removeItem(preferenceKey);
-        await removeBinding(id);
+        if (backgroundPolling) await configurePolling("", false);
+        else await removeBinding(id);
       } catch {
         // Sign-out must remain available when push or the network is down.
       }
@@ -171,13 +200,19 @@
         : "Enable device notifications");
       if (button.textContent !== buttonLabel) button.textContent = buttonLabel;
       const state = enabledFor(id) ? (nativeMember === id ? registrationStatus : "pending") : "";
-      const message = settingError || {
+      const pollMessage = {
+        pending: "Checking permission for background notifications…",
+        enabled: "Background notifications are enabled. iOS chooses when to check.",
+        permission_denied: "Notification permission is off. Allow notifications in system settings, then retry.",
+        native_failed: "Couldn’t schedule background notifications. Check Background App Refresh in system settings, then retry.",
+      }[state];
+      const message = settingError || (backgroundPolling ? pollMessage : {
         pending: "Waiting for device notification registration…",
         enabled: "Device notifications are enabled.",
         permission_denied: "Notification permission is off. Allow notifications in system settings, then retry.",
         native_failed: "Couldn’t register this device for notifications. Try again.",
         server_failed: "Couldn’t save device notification registration. Try again.",
-      }[state];
+      }[state]);
       const statusLabel = message ? t(message) : "";
       if (status.textContent !== statusLabel) status.textContent = statusLabel;
       const hideRetry = !["permission_denied", "native_failed", "server_failed"].includes(state);
@@ -187,6 +222,18 @@
     retry.addEventListener("click", async () => {
       await running;
       if (member() !== id || !enabledFor(id) || loggingOut || retry.hidden) return;
+      if (backgroundPolling) {
+        registrationStatus = "pending";
+        paint();
+        try {
+          await configurePolling(id, true);
+        } catch {
+          registrationStatus = "native_failed";
+          paint();
+        }
+        poll();
+        return;
+      }
       if (registrationStatus !== "server_failed") nativeMember = undefined;
       registrationStatus = "pending";
       retryAfter = 0;
@@ -198,11 +245,14 @@
       button.disabled = true;
       settingError = "";
       try {
+        if (backgroundPolling) await running;
+        if (member() !== id || loggingOut) return;
         if (enabledFor(id) || binding()?.member === id) {
           localStorage.removeItem(preferenceKey);
           await running;
-          await removeBinding(id);
-          nativeMember = undefined;
+          if (backgroundPolling) await configurePolling("", false);
+          else await removeBinding(id);
+          if (!backgroundPolling) nativeMember = undefined;
         } else {
           const saved = binding();
           if (saved && saved.member !== id) {
@@ -211,6 +261,10 @@
           }
           nativeMember = undefined;
           localStorage.setItem(preferenceKey, id);
+          if (backgroundPolling) {
+            registrationStatus = "pending";
+            await configurePolling(id, true);
+          }
           poll();
         }
       } catch {
@@ -227,6 +281,9 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    if (backgroundPolling && window.DCAMP_AUTHED === 0) {
+      void configurePolling("", false).catch(() => {});
+    }
     new MutationObserver(mountSetting).observe(document.body, { childList: true, subtree: true });
     document.addEventListener("visibilitychange", poll);
     window.setInterval(poll, 2000);

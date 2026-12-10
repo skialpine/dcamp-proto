@@ -34,6 +34,8 @@ targetTemplates:
     info:
       path: dcamp-prototype_iOS/Info.plist
       properties:
+        BGTaskSchedulerPermittedIdentifiers: [com.decentespresso.dcamp.prototype.notification-refresh]
+        UIBackgroundModes: [fetch]
         LSRequiresIPhoneOS: true
         UILaunchStoryboardName: LaunchScreen
         UIRequiredDeviceCapabilities: [arm64, metal]
@@ -66,6 +68,7 @@ targetTemplates:
     dependencies:
       - framework: libapp.a
         embed: false
+      - sdk: BackgroundTasks.framework
       - sdk: CoreGraphics.framework
       - sdk: Metal.framework
       - sdk: MetalKit.framework
