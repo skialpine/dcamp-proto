@@ -40,7 +40,7 @@ const comments = Array.from({ length: 24 }, (_, index) => {
   };
 });
 
-async function withReply(check, { long = false, collapsed = false, failure } = {}) {
+async function withReply(check, { long = false, collapsed = false, failure, nativeRetry = false } = {}) {
   const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
   const writes = [];
   const errors = [];
@@ -124,6 +124,7 @@ async function withReply(check, { long = false, collapsed = false, failure } = {
     const page = await context.newPage();
     await page.clock.install({ time: new Date("2026-12-10T00:00:00Z") });
     await page.addInitScript({ path: "frontend/dcamp-reply-anchor.js" });
+    if (nativeRetry) await page.addInitScript({ path: "src-tauri/src/thread-load-retry.js" });
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(origin + entryPath, { waitUntil: "domcontentloaded" });
@@ -133,7 +134,15 @@ async function withReply(check, { long = false, collapsed = false, failure } = {
     }
     if (failure === "first-load") {
       await expect(page.locator(".toast-warn")).toContainText(temporaryError);
-      await page.reload({ waitUntil: "domcontentloaded" });
+      if (nativeRetry) {
+        const historyLength = await page.evaluate(() => history.length);
+        await expect(page.getByRole("status").getByText("Couldn’t load this thread.")).toBeVisible();
+        await page.getByRole("button", { name: "Try again" }).click();
+        await expect(page.locator(`#c-${targetId}`)).toBeVisible();
+        assert.equal(await page.evaluate(() => history.length), historyLength);
+      } else {
+        await page.reload({ waitUntil: "domcontentloaded" });
+      }
     }
     const target = page.locator(`#c-${targetId}`);
     await expect(target).toContainText(`Fixture reply ${targetId}`, { timeout: 5000 });
@@ -211,6 +220,14 @@ test("reloading after a failed thread load keeps the original reply destination"
     await expect(page).toHaveURL(origin + replyPath);
     await expect(target).toBeInViewport();
   }, { failure: "first-load" });
+});
+
+test("the native retry button recovers the exact linked reply after a failed thread load", async () => {
+  await withReply(async ({ page, target }) => {
+    await expect(page).toHaveURL(origin + replyPath);
+    await expect(target).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  }, { failure: "first-load", nativeRetry: true });
 });
 
 test("a tall linked reply lands at its beginning and stays there as the thread settles", async () => {
