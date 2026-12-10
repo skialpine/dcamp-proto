@@ -64,6 +64,7 @@ const allTypes = "messages,comments,chat,pings,blog,docs";
 const searchRequests = [];
 const messageRequests = [];
 const resolveRequests = [];
+let derekStarts = 0;
 
 const android = await connectAndroidFixture();
 const native = android ?? await launchWindowsFixture();
@@ -86,6 +87,11 @@ try {
   await page.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    if (url.href === origin + apiPath + "?action=derek_search_start" &&
+        request.method() === "POST" && new URLSearchParams(request.postData()).get("q") === query) {
+      derekStarts++;
+      return route.fulfill({ json: { ok: true, token: "fixture-derek" } });
+    }
     if (request.method() !== "GET") return route.abort();
     if (url.origin === origin && url.pathname === apiPath) {
       const { action, ...params } = Object.fromEntries(url.searchParams);
@@ -112,6 +118,10 @@ try {
           };
           break;
         }
+        case "derek_search_poll":
+          if (params.token !== "fixture-derek") return route.abort();
+          data = { done: true, html: "<p>Fixture answer about pressure valves</p>" };
+          break;
         case "message":
           messageRequests.push(params);
           if (params.id !== String(topic.id)) return route.abort();
@@ -226,6 +236,10 @@ try {
   await expect(results).toHaveText([titles[1], titles[0], titles[2]]);
   assert.deepEqual(searchRequests, [...filters, filters.at(-1), filters.at(-1)]);
 
+  await page.getByRole("button", { name: /Ask Derek/ }).click();
+  const answer = page.locator(".derek-body");
+  await expect(answer).toHaveText("Fixture answer about pressure valves");
+
   await page.evaluate(() => {
     const style = document.createElement("style");
     style.textContent = ".search-hit { min-height: 640px; }";
@@ -251,6 +265,8 @@ try {
   await expect(results).toHaveText([titles[1], titles[0], titles[2]]);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(searchScroll);
   await expect(replyResult).toBeFocused();
+  await expect(answer).toHaveText("Fixture answer about pressure valves");
+  assert.equal(derekStarts, 1);
   assert.deepEqual(searchRequests, [...filters, filters.at(-1), filters.at(-1), filters.at(-1)]);
 
   for (const stalePath of [staleTopic, `${staleTopic}/${target.id}`]) {

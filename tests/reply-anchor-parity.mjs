@@ -184,14 +184,12 @@ async function withReply(check, { long = false, collapsed = false, failure, nati
   }
 }
 
-test("reloading an expired reply link shows sign-in at the original destination", async () => {
+test("an expired native reply link opens sign-in at the original destination", async () => {
   await withReply(async ({ page }) => {
-    await expect(page.locator(".toast-warn")).toContainText(expiredError);
-    await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Welcome to dcamp" })).toBeVisible();
     await expect(page).toHaveURL(origin + replyPath);
     await expect(page.locator(".msg-detail")).toHaveCount(0);
-  }, { failure: "expired" });
+  }, { failure: "expired", nativeRetry: true });
 });
 
 test("native pull-to-refresh targets the linked reply with a docked feed visible", async () => {

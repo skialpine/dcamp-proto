@@ -7,6 +7,8 @@
   const push = history.pushState.bind(history);
   const replace = history.replaceState.bind(history);
   let facetObserver;
+  let answer;
+  let answerId = 0;
 
   const typeBoxes = () => [...document.querySelectorAll(".search-types input")].slice(1);
   const facets = () => [...document.querySelectorAll(".search-facet .facet-block:not(.facet-types)")];
@@ -15,12 +17,16 @@
 
   function snapshot() {
     const active = document.activeElement;
+    const member = window.dcampApp?.state().me?.id;
+    const box = document.querySelector(".derek-ask:not(.hidden) .derek-body")?.closest(".derek-box");
+    if (member && box) answer = { id: ++answerId, member, box };
     return {
       types: typeBoxes().map(box => box.checked),
       age: document.querySelector(".search-head .since-slider").value,
       sort: document.querySelector(".search-head input[name=srt]:checked")?.value,
       scrollY: window.scrollY,
       focusedResult: active?.matches(".search-hit") ? active.getAttribute("href") : null,
+      answerId: member && box ? answer.id : null,
       facets: facets().map(block => ({
         name: facetName(block),
         unchecked: [...block.querySelectorAll("input[data-fid]:not(:checked)")].map(box => box.dataset.fid),
@@ -101,6 +107,16 @@
       }
     } finally {
       input.value = query;
+    }
+    if (answer && saved.answerId === answer.id && window.dcampApp?.state().me?.id === answer.member) {
+      const { box } = answer;
+      // The search handler clears the answer panel just after replacing the URL.
+      queueMicrotask(() => {
+        const panel = head.nextElementSibling;
+        if (!panel?.matches(".derek-ask")) return;
+        panel.replaceChildren(box);
+        panel.classList.remove("hidden");
+      });
     }
     restoreResults(saved, head);
   };

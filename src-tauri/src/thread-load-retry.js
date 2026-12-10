@@ -1,7 +1,38 @@
 (() => {
   if (location.origin !== "https://decentespresso.com") return;
 
+  // Let the hosted page run its normal sign-in flow when the thread reports an expired session.
+  const signInReloadKey = "dcampThreadSignInReload";
+  const fetchPage = window.fetch;
+  window.fetch = async function (input, options) {
+    const href = location.href;
+    const response = await fetchPage.call(this, input, options);
+    if (response.status !== 401 || href !== location.href ||
+        typeof input !== "string" || (options?.method ?? "GET") !== "GET" ||
+        document.querySelector("#app .msg-detail")) return response;
+
+    const request = new URL(input, href);
+    const thread = window.dcampApp?.state().msg_id;
+    if (request.origin !== location.origin || request.pathname !== "/support/dcamp/api.adp" ||
+        request.searchParams.get("action") !== "message" ||
+        !thread || request.searchParams.get("id") !== String(thread)) return response;
+
+    // Carry the guard through reload so a stale signed-in page can still offer manual retry.
+    try {
+      if (sessionStorage.getItem(signInReloadKey) !== href) {
+        sessionStorage.setItem(signInReloadKey, href);
+        location.reload();
+      }
+    } catch {
+      // If session storage is unavailable, leave the normal recovery button available.
+    }
+    return response;
+  };
+
   document.addEventListener("DOMContentLoaded", () => {
+    if (window.DCAMP_AUTHED === 0) {
+      try { sessionStorage.removeItem(signInReloadKey); } catch {}
+    }
     const content = document.getElementById("app");
     if (!content) return;
 
