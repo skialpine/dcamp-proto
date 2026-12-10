@@ -1,5 +1,6 @@
 (() => {
-  if (location.origin !== "https://decentespresso.com") return;
+  if (typeof dcampForumPage === "boolean" ? !dcampForumPage :
+      location.origin !== "https://decentespresso.com") return;
 
   const compact = matchMedia("(max-width: 640px)");
   const listPath = /^\/(?:support\/)?dcamp\/(?:dm|pings)\/?$/;

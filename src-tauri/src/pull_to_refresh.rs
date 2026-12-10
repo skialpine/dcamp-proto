@@ -12,6 +12,11 @@ pub fn install(webview: &AnyObject) {
     let control = UIRefreshControl::new(main_thread);
     let weak_control = Weak::new(&*control);
     let weak_webview = Weak::new(webview);
+    let script = NSString::from_str(&format!(
+        "(() => {{ const dcampForumPage = {}; {} }})();",
+        crate::dcamp_forum_page_guard(),
+        include_str!("pull-to-refresh.js")
+    ));
     let handler = RcBlock::new(move |_| {
         let Some(control) = weak_control.load() else {
             return;
@@ -23,7 +28,6 @@ pub fn install(webview: &AnyObject) {
         let complete = RcBlock::new(move |_: *mut AnyObject, _: *mut AnyObject| {
             control.endRefreshing();
         });
-        let script = NSString::from_str(include_str!("pull-to-refresh.js"));
         unsafe {
             let _: () = msg_send![
                 &*webview,

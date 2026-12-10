@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { chromium } from "playwright";
 
-test("Android Back and pull-to-refresh preserve dialogs, list position and drafts", async () => {
+test("Android Back and pull-to-refresh preserve dialogs, list position and drafts in French", async () => {
   const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
   try {
     const page = await browser.newPage({ hasTouch: true, serviceWorkers: "block" });
-    const url = "https://decentespresso.com/dcamp/general-forum/fixture";
+    const url = "https://fr.decentespresso.com/dcamp/general-forum/fixture";
     let loads = 0;
     await page.route("**/*", route => {
       if (!route.request().isNavigationRequest() || route.request().url() !== url) return route.abort();
@@ -23,7 +23,7 @@ test("Android Back and pull-to-refresh preserve dialogs, list position and draft
     });
     const refresh = readFileSync("src-tauri/src/pull-to-refresh.js", "utf8");
     const gestures = readFileSync("src-tauri/src/android-gestures.js", "utf8");
-    await page.addInitScript({ content: `(() => { const refreshDcamp = () => { ${refresh} }; ${gestures} })();` });
+    await page.addInitScript({ content: `(() => { const dcampForumPage = location.origin === "https://fr.decentespresso.com"; const refreshDcamp = () => { ${refresh} }; ${gestures} })();` });
     await page.goto(url);
 
     const back = () => page.evaluate(() =>

@@ -1,4 +1,5 @@
-if (location.origin !== "https://decentespresso.com" ||
+if ((typeof dcampForumPage === "boolean" ? !dcampForumPage :
+      location.origin !== "https://decentespresso.com") ||
     !/^\/dcamp(?:\/|$)/.test(location.pathname)) return;
 
 window.addEventListener("dcamp-android-back", (event) => {

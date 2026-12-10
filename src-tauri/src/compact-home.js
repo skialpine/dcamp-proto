@@ -1,6 +1,7 @@
 (() => {
   const phone = /\biPhone\b|\bAndroid\b.*\bMobile\b/.test(navigator.userAgent);
-  if (location.origin !== "https://decentespresso.com") return;
+  if (typeof dcampForumPage === "boolean" ? !dcampForumPage :
+      location.origin !== "https://decentespresso.com") return;
 
   document.addEventListener("DOMContentLoaded", () => {
     const style = document.createElement("style");

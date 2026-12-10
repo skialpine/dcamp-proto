@@ -124,7 +124,7 @@ pub fn run() {
         include_str!("../../frontend/dcamp-login-autofill.js")
     );
     let script = format!(
-        "(() => {{ const dcampMobileBrowser = {}; const dcampForumPage = {};\n{}\n}})();\n{script}",
+        "(() => {{ const dcampMobileBrowser = {}; const dcampForumPage = {};\n{}\n{script}\n}})();",
         cfg!(mobile),
         dcamp_forum_page_guard(),
         include_str!("popup-links.js")
@@ -143,7 +143,8 @@ pub fn run() {
     );
     #[cfg(target_os = "android")]
     let script = format!(
-        "{script}\n(() => {{ const refreshDcamp = () => {{ {} }};\n{}\n}})();\n(() => {{ const dcampTextPage = {};\n{}\n}})();",
+        "{script}\n(() => {{ const dcampForumPage = {}; const refreshDcamp = () => {{ {} }};\n{}\n}})();\n(() => {{ const dcampTextPage = {};\n{}\n}})();",
+        dcamp_forum_page_guard(),
         include_str!("pull-to-refresh.js"),
         include_str!("android-gestures.js"),
         dcamp_forum_page_guard(),

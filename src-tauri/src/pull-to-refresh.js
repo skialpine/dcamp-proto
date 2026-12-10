@@ -1,5 +1,6 @@
 (() => {
-  if (location.origin !== "https://decentespresso.com" ||
+  if ((typeof dcampForumPage === "boolean" ? !dcampForumPage :
+      location.origin !== "https://decentespresso.com") ||
       !/^\/dcamp(?:\/|$)/.test(location.pathname)) return;
   const app = document.getElementById("app");
   if (!app || app.getAttribute("aria-busy") === "true" ||

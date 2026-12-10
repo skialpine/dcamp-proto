@@ -206,6 +206,8 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 - WEB-05 (live signed-in Mac, build `11173ec`): choosing Français twice from the Language menu on an open topic closed the menu but left the same topic on the English host with the account still signed in. The diagnostic build found that the navigation policy blocked the French host’s /langaccept hop. After the fix, the installed-app build loaded French Home still signed in. Switching back to English from the French Problems forum kept the account and forum.
 
 - WEB-06 (live Mac, French): Instructions d’installation opened the French downloads page in Safari while dcamp stayed on French Help. The localized opener permission applies only to dcamp paths on the seven language hosts.
+- French phone layout (installed Android API 36, intercepted pages): Home hid the saved dock and Direct Messages opened the conversation list without showing the last thread. A French gesture fixture verified Android Back dismisses a dialog before navigating and pull-to-refresh preserves unsent text. Physical iOS gesture verification remains open.
+
 
 ## Evidence still needed
 
