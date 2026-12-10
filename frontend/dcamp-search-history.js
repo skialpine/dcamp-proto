@@ -89,6 +89,15 @@
     // its filters. Replay the native controls with an empty input so they update
     // internal state without starting intermediate searches.
     const input = head.querySelector(".search-input");
+    if (saved.scrollY || saved.focusedResult) {
+      const focusInput = input.focus.bind(input);
+      // The SPA schedules one unqualified focus when it mounts Search.
+      // On Back it can run after the results restore their scroll and focus.
+      input.focus = (...args) => {
+        if (args.length) return focusInput(...args);
+        delete input.focus;
+      };
+    }
     const query = input.value;
     input.value = "";
     try {

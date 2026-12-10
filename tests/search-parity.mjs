@@ -74,6 +74,17 @@ try {
   const frontend = ["dcamp-back-navigation.js", "dcamp-search-history.js"];
   if (!native) await page.addInitScript({
     content: [
+      `(() => {
+        const schedule = window.setTimeout;
+        window.setTimeout = function (callback, delay, ...args) {
+          if (delay === 30 && history.state?.dcampPrototypeSearchFilters?.focusedResult &&
+              String(callback).includes("input.focus()")) {
+            window.runSearchAutofocus = callback;
+            return 0;
+          }
+          return schedule.call(this, callback, delay, ...args);
+        };
+      })();`,
       readFileSync(new URL("../src-tauri/src/compact-home.js", import.meta.url), "utf8"),
       ...frontend.map(name => readFileSync(new URL(`../frontend/${name}`, import.meta.url), "utf8")),
     ].join("\n"),
@@ -263,6 +274,11 @@ try {
   await page.getByRole("button", { name: "Go back" }).click();
   await expect(page).toHaveURL(`${origin}${searchPath}/${encodeURIComponent(query)}`);
   await expect(results).toHaveText([titles[1], titles[0], titles[2]]);
+  if (!native) {
+    // Replay the hosted SPA's delayed autofocus after the search response.
+    await expect(replyResult).toBeFocused();
+    await page.evaluate(() => window.runSearchAutofocus());
+  }
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(searchScroll);
   await expect(replyResult).toBeFocused();
   await expect(answer).toHaveText("Fixture answer about pressure valves");

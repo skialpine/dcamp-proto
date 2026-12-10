@@ -104,11 +104,13 @@ Opening a search result and going Back restores the query but resets content typ
 
 Implemented in the prototype shell and local SPA. The offline check verifies one search request with the saved types and age per return, plus the selected sort and forum facet. The prototype also restores scroll position and keyboard focus after the results render. The hosted SPA still needs its own implementation.
 
+The SPA schedules Search input autofocus 30 ms after mounting the view. When results return first, that delayed focus can move the page to the top after the previous result and scroll position have been restored. A controlled offline run reproduced the CI failure by running autofocus after the response. The prototype now skips that autofocus when returning to a saved result or scroll position.
+
 The shipped Android client's `SearchView` also retains the current results, list position, and any completed Derek answer when returning from a result. Verify whether the shared page can restore those in-session values on Back while refreshing results when the user changes the query or filters.
 
 ### Proposed code change
 
-In `viewSearch`, merge query, types, age, sort, forum and person into the current `history.state` when they change. Restore them before the first request or facet render on Back. Keep results, scroll position, and the completed Derek answer in memory for that entry, keyed by the full filter state. Invalidate the cached view when the query or filters change, and ignore responses from a search that was superseded.
+In `viewSearch`, merge query, types, age, sort, forum and person into the current `history.state` when they change. Restore them before the first request or facet render on Back. Keep results, scroll position, and the completed Derek answer in memory for that entry, keyed by the full filter state. Invalidate the cached view when the query or filters change, and ignore responses from a search that was superseded. Schedule input autofocus only when opening a fresh Search view. Verify Back with both a fast and a slow search response, and confirm a fresh Search still focuses the input.
 
 ## Keep compact Search and toolbar controls within the viewport
 
