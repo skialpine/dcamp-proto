@@ -33,20 +33,26 @@ openssl x509 -req -days 1 -sha256 -CA "$fixture_dir/ca.crt" -CAkey "$fixture_dir
   -CAcreateserial -extfile "$fixture_dir/server.ext" \
   -in "$fixture_dir/server.csr" -out "$fixture_dir/server.crt"
 
-# These names resolve to fixtures only inside the namespace. There is no
-# interface to the host or a route to the network.
+# These names resolve to fixtures only inside the namespace. Both ends of
+# the virtual link stay inside it. A default route lets WebKit detect an
+# active connection at startup, but the peer cannot forward packets.
 printf '127.0.0.1 localhost decentespresso.com fast.decentespresso.com\n' > "$fixture_dir/hosts"
 sudo install -D "$fixture_dir/hosts" "$namespace_hosts"
 sudo install -m 644 "$fixture_dir/ca.crt" "$trusted_ca"
 sudo update-ca-certificates >/dev/null
 sudo ip netns add "$namespace"
 sudo ip -n "$namespace" link set lo up
+sudo ip -n "$namespace" link add dcamp0 type veth peer name dcamp1
+sudo ip -n "$namespace" address add 192.0.2.2/30 dev dcamp0
+sudo ip -n "$namespace" link set dcamp0 up
+sudo ip -n "$namespace" link set dcamp1 up
+sudo ip -n "$namespace" route add default via 192.0.2.1 dev dcamp0
 sudo ip netns exec "$namespace" sysctl -qw net.ipv4.ip_unprivileged_port_start=443
 
 sudo ip netns exec "$namespace" runuser -u "$(id -un)" -- env \
   DCAMP_LINUX_TLS_KEY="$fixture_dir/server.key" DCAMP_LINUX_TLS_CERT="$fixture_dir/server.crt" \
   XDG_DATA_HOME="$fixture_dir/data" XDG_CONFIG_HOME="$fixture_dir/config" \
-  XDG_CACHE_HOME="$fixture_dir/cache" NO_AT_BRIDGE=0 GTK_A11Y=1 \
+  XDG_CACHE_HOME="$fixture_dir/cache" NO_AT_BRIDGE=0 GTK_A11Y=1 GIO_USE_NETWORK_MONITOR=netlink \
   bash -eu -c '
     log="$2/fixture.log"
     "$1" scripts/smoke-linux-member-fixture.mjs > "$log" 2>&1 &

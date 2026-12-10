@@ -33,7 +33,9 @@ class Dcamp:
             if match is not None:
                 return match
             time.sleep(0.2)
-        raise RuntimeError(f"Timed out waiting for {name}")
+        names = []
+        find(pyatspi.Registry.getDesktop(0), lambda node: names.append(node.name) if node.name else None)
+        raise RuntimeError(f"Timed out waiting for {name}; visible elements: {names[:35]}")
 
     def click(self, name, role):
         item = self.wait(name, role)

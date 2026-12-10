@@ -118,6 +118,7 @@ const server = createServer({
     if (data) {
       const action = url.searchParams.get("action");
       const evidence = {
+        bootstrap: "bootstrap",
         search: `search q=${JSON.stringify(url.searchParams.get("q"))}`,
         bookmarks_list: "bookmarks_list",
         new_for_you: `new_for_you limit=${url.searchParams.get("limit")}`,
@@ -129,6 +130,7 @@ const server = createServer({
       JSON.stringify(data ? { ok: true, ...data } : { ok: false, error: "Unknown fixture request" }));
   }
   if (requestHost === host && pages.has(url.pathname)) {
+    console.log("page", url.pathname);
     return send(response, 200, "text/html; charset=utf-8", html);
   }
   const asset = assets.get(requestHost + url.pathname);
