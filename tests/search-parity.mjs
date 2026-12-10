@@ -7,6 +7,10 @@ import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const searchPath = "/dcamp/search";
+const searchEntryPages = [
+  { path: "/dcamp/", heading: "Home" },
+  { path: "/dcamp/bookmarks", heading: "Bookmarks" },
+];
 const apiPath = "/support/dcamp/api.adp";
 const readAsset = (name) => readFileSync(new URL(`../baseline/spa/${name}`, import.meta.url));
 const html = readAsset("index.html").toString().replace(
@@ -88,7 +92,11 @@ try {
       let data;
       switch (action) {
         case "bootstrap":
-          data = { me: author, projects, categories: [], lang: "en", bc_linked: 1 };
+          data = { me: author, projects, categories: [], lang: "en", bc_linked: 1,
+            home: { info: { first: true } } };
+          break;
+        case "projects":
+          data = { projects };
           break;
         case "search": {
           searchRequests.push(params);
@@ -115,6 +123,9 @@ try {
         case "categories":
           data = { categories: [] };
           break;
+        case "bookmarks_list":
+          data = { items: [] };
+          break;
         case "activity_unread":
         case "dm_unread":
         case "chat_unread":
@@ -125,8 +136,10 @@ try {
       }
       return route.fulfill({ json: { ok: true, ...data } });
     }
-    if (url.origin === origin && (url.pathname === searchPath || url.pathname === staleTopic ||
-        url.pathname === `${staleTopic}/${target.id}`) && request.isNavigationRequest()) {
+    if (url.origin === origin && request.isNavigationRequest() &&
+        (url.pathname === searchPath || url.pathname === staleTopic ||
+          url.pathname === `${staleTopic}/${target.id}` ||
+          searchEntryPages.some(({ path }) => path === url.pathname))) {
       return route.fulfill({ body: html, contentType: "text/html" });
     }
     const file = url.pathname.split("/").at(-1);
@@ -256,6 +269,14 @@ try {
       await page.locator("#me-chip").click();
       await expect(page.locator("#me-dropdown")).toBeHidden();
     }
+  }
+  for (const { path, heading } of searchEntryPages) {
+    await page.goto(origin + path);
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await page.locator("#search-link").click();
+    await expect(page).toHaveURL(origin + searchPath);
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("");
   }
   assert.deepEqual(pageErrors, []);
 
