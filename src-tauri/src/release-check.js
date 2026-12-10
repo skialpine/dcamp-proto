@@ -1,10 +1,17 @@
 (() => {
-  if (!dcampForumPage || !/^\/dcamp(?:\/|$)/.test(location.pathname)) return;
+  if (!dcampForumPage || !/^\/(?:support\/)?dcamp(?:\/|$)/.test(location.pathname)) return;
 
   const repository = "https://github.com/skialpine/dcamp-proto";
   const releases = "https://api.github.com/repos/skialpine/dcamp-proto/releases?per_page=30";
-  const current = dcampMobileVersion;
-  const platformPackage = dcampNewIos ? /(?:\.ipa|\.xcarchive\.zip)$/i : /\.apk$/i;
+  const current = dcampInstalledVersion;
+  const platformPackage = {
+    android: /\.apk$/i,
+    ios: /(?:\.ipa|\.xcarchive\.zip)$/i,
+    linux: /\.deb$/i,
+    macos: /\.dmg$/i,
+    windows: /\.exe$/i,
+  }[dcampReleasePlatform];
+  if (!platformPackage) return;
   const t = label => window.dcampApp?.t(label) ?? label;
 
   function version(tag) {
@@ -31,12 +38,12 @@
   }
 
   function showAbout(checkImmediately) {
-    if (document.getElementById("dcamp-mobile-about")) return;
+    if (document.getElementById("dcamp-release-about")) return;
     const dialog = document.createElement("dialog");
-    dialog.id = "dcamp-mobile-about";
-    dialog.setAttribute("aria-labelledby", "dcamp-mobile-about-heading");
+    dialog.id = "dcamp-release-about";
+    dialog.setAttribute("aria-labelledby", "dcamp-release-about-heading");
     const title = document.createElement("h2");
-    title.id = "dcamp-mobile-about-heading";
+    title.id = "dcamp-release-about-heading";
     title.textContent = "dcamp Prototype";
     const installed = document.createElement("p");
     installed.textContent = t("Version") + " " + current;
@@ -80,7 +87,7 @@
           if (release.draft || !candidate || (!installedVersion.pre.length && candidate.pre.length)) return [];
           const files = release.assets?.filter(asset => asset.state === "uploaded" && platformPackage.test(asset.name));
           if (!files?.length) return [];
-          const archiveOnly = dcampNewIos && !files.some(asset => /\.ipa$/i.test(asset.name));
+          const archiveOnly = dcampReleasePlatform === "ios" && !files.some(asset => /\.ipa$/i.test(asset.name));
           return [{ tag: release.tag_name, version: candidate, archiveOnly }];
         }).sort((a, b) => compare(b.version, a.version))[0];
         if (available && compare(available.version, installedVersion) > 0) {

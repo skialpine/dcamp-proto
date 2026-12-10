@@ -15,7 +15,7 @@ const pageBody = `
     </article>
   </div></main><textarea aria-label="Draft"></textarea>`;
 
-async function fixture(run, ios) {
+async function fixture(run, ios, platform = ios ? "ios" : "android") {
   const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
   try {
     const page = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 760 } });
@@ -29,6 +29,9 @@ async function fixture(run, ios) {
           { tag_name: "v0.1.0-beta.3", assets: [{ state: "uploaded", name: "dcamp.apk" }] },
           { tag_name: "v0.1.0-beta.10", assets: [{ state: "uploaded", name: "dcamp.apk" }] },
           { tag_name: "v0.1.0-beta.4", assets: [{ state: "uploaded", name: "dcamp-ios.xcarchive.zip" }] },
+          { tag_name: "v0.1.0-beta.5", assets: [{ state: "uploaded", name: "dcamp.dmg" }] },
+          { tag_name: "v0.1.0-beta.6", assets: [{ state: "uploaded", name: "dcamp.exe" }] },
+          { tag_name: "v0.1.0-beta.7", assets: [{ state: "uploaded", name: "dcamp.deb" }] },
           { tag_name: "v0.1.0-beta.11", draft: true, assets: [{ state: "uploaded", name: "dcamp.apk" }] },
         ] });
       }
@@ -44,10 +47,11 @@ async function fixture(run, ios) {
       const dcampForumPage = location.origin === ${JSON.stringify(origin)};
       const dcampNewIos = ${ios};
       const dcampSystemNewUndo = ${ios};
-      const dcampMobileVersion = "0.1.0-beta.2";
+      const dcampInstalledVersion = "0.1.0-beta.2";
+      const dcampReleasePlatform = ${JSON.stringify(platform)};
       ${source("frontend/dcamp-new-undo.js")}
       ${source("src-tauri/src/mobile-new-gestures.js")}
-      ${source("src-tauri/src/mobile-about.js")}
+      ${source("src-tauri/src/release-check.js")}
     })();` });
     await page.goto(origin + "/dcamp/");
     await run(page);
@@ -143,3 +147,13 @@ test("iPhone update check shows a newer archive and explains the signing require
     "href", "https://github.com/skialpine/dcamp-proto/releases/tag/v0.1.0-beta.4",
   );
 }, true));
+
+for (const [platform, beta] of [["macos", 5], ["windows", 6], ["linux", 7]]) {
+  test(`${platform} update check links to its newest compatible package release`, () => fixture(async page => {
+    await page.getByRole("button", { name: "Account" }).click();
+    await page.getByRole("button", { name: "Check for update", exact: true }).click();
+    await expect(page.getByRole("link", { name: "View update" })).toHaveAttribute(
+      "href", `https://github.com/skialpine/dcamp-proto/releases/tag/v0.1.0-beta.${beta}`,
+    );
+  }, false, platform));
+}

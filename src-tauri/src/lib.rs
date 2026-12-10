@@ -135,12 +135,18 @@ pub fn run() {
 
     #[cfg(mobile)]
     let script = format!(
-        "{script}\n(() => {{ const dcampForumPage = {}; const dcampNewIos = {}; const dcampMobileVersion = {:?};\n{}\n{}\n}})();",
+        "{script}\n(() => {{ const dcampForumPage = {}; const dcampNewIos = {};\n{}\n}})();",
         dcamp_forum_page_guard(),
         cfg!(target_os = "ios"),
+        include_str!("mobile-new-gestures.js")
+    );
+
+    let script = format!(
+        "{script}\n(() => {{ const dcampForumPage = {}; const dcampReleasePlatform = {:?}; const dcampInstalledVersion = {:?};\n{}\n}})();",
+        dcamp_forum_page_guard(),
+        std::env::consts::OS,
         env!("CARGO_PKG_VERSION"),
-        include_str!("mobile-new-gestures.js"),
-        include_str!("mobile-about.js")
+        include_str!("release-check.js")
     );
 
     #[cfg(target_os = "ios")]
