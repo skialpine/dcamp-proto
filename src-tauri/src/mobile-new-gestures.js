@@ -10,19 +10,36 @@
   if (dcampNewIos) {
     document.addEventListener("DOMContentLoaded", () => {
       const style = document.createElement("style");
-      style.textContent = `.nfy-out .nfy-row { touch-action: pan-y pinch-zoom; }`;
+      style.textContent = `
+        .nfy-out .nfy-list { overflow-x: clip; }
+        .nfy-out .nfy-row { position: relative; touch-action: pan-y pinch-zoom; }
+        .dcamp-new-swipe-label {
+          position: absolute;
+          inset-block: 0;
+          inset-inline-start: 100%;
+          inline-size: 100%;
+          display: flex;
+          align-items: center;
+          padding-inline-start: .5rem;
+          color: white;
+          background: #2e713f;
+          font-weight: 600;
+          pointer-events: none;
+        }
+      `;
       document.head.append(style);
     }, { once: true });
   }
 
-  function cancelGesture() {
+  function cancelGesture(event) {
     clearTimeout(hold);
     if (gesture?.dragging) gesture.row.style.removeProperty("translate");
+    if (event?.type !== "touchend") gesture?.label?.remove();
     gesture = undefined;
   }
 
   function settleSwipe(start, mark) {
-    const { row, direction, offset } = start;
+    const { row, direction, offset, label } = start;
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       finishing.add(row);
       const destination = mark ? direction * row.getBoundingClientRect().width : 0;
@@ -32,11 +49,16 @@
       );
       animation.addEventListener("finish", () => {
         finishing.delete(row);
+        label.remove();
         if (mark && row.isConnected) markRead(row);
       }, { once: true });
-      animation.addEventListener("cancel", () => finishing.delete(row), { once: true });
-    } else if (mark) {
-      markRead(row);
+      animation.addEventListener("cancel", () => {
+        finishing.delete(row);
+        label.remove();
+      }, { once: true });
+    } else {
+      label.remove();
+      if (mark) markRead(row);
     }
   }
 
@@ -118,6 +140,12 @@
       }
       if (distance <= Math.max(10, dy)) return;
       gesture.dragging = true;
+      const label = document.createElement("span");
+      label.className = "dcamp-new-swipe-label";
+      label.setAttribute("aria-hidden", "true");
+      label.textContent = window.dcampApp.t("Mark read");
+      gesture.label = label;
+      gesture.row.append(label);
     }
     event.preventDefault();
     gesture.offset = gesture.direction * Math.max(distance, 0);
@@ -127,8 +155,11 @@
   document.addEventListener("touchcancel", cancelGesture, { passive: true });
   document.addEventListener("touchend", event => {
     const start = gesture;
-    cancelGesture();
-    if (!start?.dragging || event.touches.length || event.changedTouches.length !== 1) return;
+    if (!start?.dragging || event.touches.length || event.changedTouches.length !== 1) {
+      cancelGesture();
+      return;
+    }
+    cancelGesture(event);
     const touch = event.changedTouches[0];
     event.preventDefault();
     settleSwipe(start, (touch.clientX - start.x) * start.direction >= 65);

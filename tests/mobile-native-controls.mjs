@@ -8,12 +8,12 @@ const origin = "https://fr.decentespresso.com";
 const source = file => readFileSync(file, "utf8");
 const pageBody = `
   <button id="me-chip">Account</button><div id="me-dropdown"></div>
-  <main class="nfy-out">
+  <main class="nfy-out"><div class="nfy-list">
     <article class="nfy-row" data-id="t42">
       <a class="nfy-a" href="/dcamp/general-forum/topic">Test topic</a>
       <button class="nfy-mark">Mark read</button>
     </article>
-  </main><textarea aria-label="Draft"></textarea>`;
+  </div></main><textarea aria-label="Draft"></textarea>`;
 
 async function fixture(run, ios) {
   const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
@@ -69,6 +69,7 @@ async function touch(page, kind, x) {
 test("iPhone swipe marks a New topic and the system undo restores it", () => fixture(async page => {
   await page.addStyleTag({ content: ".nfy-row { height: 120px; }" });
   const row = page.locator(".nfy-row");
+  const swipeLabel = row.locator(".dcamp-new-swipe-label");
   await expect(row).toHaveCSS("touch-action", "pan-y pinch-zoom");
   const input = await page.context().newCDPSession(page);
   const send = (type, touchPoints = []) => input.send("Input.dispatchTouchEvent", { type, touchPoints });
@@ -77,6 +78,7 @@ test("iPhone swipe marks a New topic and the system undo restores it", () => fix
   await send("touchEnd");
   await expect(row).toHaveCSS("translate", "none");
   await expect(row).toBeVisible();
+  await expect(swipeLabel).toHaveCount(0);
 
   await send("touchStart", [{ x: 370, y: 55 }]);
   await send("touchMove", [{ x: 332, y: 66 }]);
@@ -89,8 +91,13 @@ test("iPhone swipe marks a New topic and the system undo restores it", () => fix
   await send("touchMove", [{ x: 332, y: 66 }]);
   await send("touchMove", [{ x: 266, y: 84 }]);
   await expect(row).toHaveCSS("translate", "-104px");
+  await expect(swipeLabel).toHaveText("Mark read");
+  const labelBox = await swipeLabel.boundingBox();
+  const rowBox = await row.boundingBox();
+  assert.equal(labelBox.x, rowBox.x + rowBox.width);
   await send("touchEnd");
   await expect(page.getByText("Test topic")).toBeHidden();
+  await expect(swipeLabel).toHaveCount(0);
   assert.deepEqual(await page.evaluate(() => nativeUndo), [true]);
   await page.getByRole("textbox", { name: "Draft" }).focus();
   assert.deepEqual(await page.evaluate(() => nativeUndo), [true, false]);
