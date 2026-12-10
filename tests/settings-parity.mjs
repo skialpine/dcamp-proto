@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { launchOfflineBrowser } from "./helpers/offline-browser.mjs";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
+import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const homePath = "/dcamp/";
@@ -20,11 +21,12 @@ const assets = new Map([
 
 const check = expect.configure({ timeout: 5000 });
 const android = await connectAndroidFixture();
-const browser = android?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const native = android ?? await launchWindowsFixture();
+const browser = native?.browser ?? await launchOfflineBrowser();
 
 async function checkSettings(role, canPost, canSeeProblems) {
-  const context = android?.page.context() ?? await browser.newContext({ offline: true, serviceWorkers: "block" });
-  const routes = android?.page ?? context;
+  const context = native?.page.context() ?? await browser.newContext({ offline: true, serviceWorkers: "block" });
+  const routes = native?.page ?? context;
   const writes = [];
   const unexpectedWrites = [];
   const pageErrors = [];
@@ -107,7 +109,7 @@ async function checkSettings(role, canPost, canSeeProblems) {
       return route.abort();
     });
 
-    const page = android?.page ?? await context.newPage();
+    const page = native?.page ?? await context.newPage();
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => pageErrors.push(error.message));
     const account = page.locator("#me-chip");
@@ -247,7 +249,7 @@ async function checkSettings(role, canPost, canSeeProblems) {
     ]);
     assert.equal(location.show_location, canPost ? 0 : 1);
   } finally {
-    if (!android) await context.close();
+    if (!native) await context.close();
   }
   assert.deepEqual(unexpectedWrites, [], `${role}: unexpected write attempts`);
   assert.deepEqual(pageErrors, [], `${role}: browser errors`);
@@ -256,11 +258,11 @@ async function checkSettings(role, canPost, canSeeProblems) {
 
 try {
   await checkSettings("posting member with Problems access", true, true);
-  if (!android) {
+  if (!native) {
     await checkSettings("posting member without Problems access", true, false);
     await checkSettings("read-only member without Problems access", false, false);
   }
 } finally {
-  if (android) await android.close();
+  if (native) await native.close();
   else await browser.close();
 }

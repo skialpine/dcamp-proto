@@ -65,7 +65,7 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps webkit
-          node --test --test-concurrency=1 tests/search-parity.mjs tests/bookmark-actions-parity.mjs tests/new-feed-parity.mjs tests/attachment-parity.mjs tests/dm-parity.mjs
+          node --test --test-concurrency=1 tests/search-parity.mjs tests/bookmark-actions-parity.mjs tests/new-feed-parity.mjs tests/attachment-parity.mjs tests/dm-parity.mjs tests/chat-parity.mjs tests/settings-parity.mjs
       - name: Check member flows in the installed WebView2
         if: runner.os == 'Windows'
         shell: pwsh
@@ -73,6 +73,6 @@ jobs:
           npm ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:DCAMP_TEST_WINDOWS_EXE = Join-Path $env:RUNNER_TEMP 'dcamp-smoke/dcamp-prototype.exe'
-          node --test --test-concurrency=1 tests/search-parity.mjs tests/bookmark-actions-parity.mjs tests/new-feed-parity.mjs tests/attachment-parity.mjs tests/dm-parity.mjs
+          node --test --test-concurrency=1 tests/search-parity.mjs tests/bookmark-actions-parity.mjs tests/new-feed-parity.mjs tests/attachment-parity.mjs tests/dm-parity.mjs tests/chat-parity.mjs tests/settings-parity.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/smoke-windows-link.mjs
