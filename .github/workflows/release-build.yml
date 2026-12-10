@@ -52,7 +52,7 @@ jobs:
             output: src-tauri/target/release/bundle/deb/*.deb
           - platform: macos-universal
             runner: macos-26-intel
-            command: npm run tauri -- build --target universal-apple-darwin --bundles dmg --config src-tauri/desktop-bundle.json -- --locked
+            command: APPLE_SIGNING_IDENTITY=- npm run tauri -- build --target universal-apple-darwin --bundles dmg --config src-tauri/desktop-bundle.json -- --locked
             output: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
     steps:
       - uses: actions/checkout@v7
