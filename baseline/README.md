@@ -1,5 +1,7 @@
 # dcamp baseline
 
+See the [native parity audit log](native-audits.md) for reviewed commits, candidate gaps, and the checkpoint for the next iOS and Android sweep.
+
 ## iOS and iPadOS
 
 Current shipped reference: [dcamp iOS v1.41](https://github.com/johnbuckman/dcamp-ios/releases/tag/v1.41), commit `e0091bad5b2a2be46f6aa26b1e8316009bde29b2`. Its source adds Search filters, Mac text size in My settings, and a revised reaction display since the pinned test run. Use the shipped release for new comparisons. The current reference source built on the iOS 26.4 simulator. All 150 unit tests and the seven selected Search and Reactions UI tests passed.
