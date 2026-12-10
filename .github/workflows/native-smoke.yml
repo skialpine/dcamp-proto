@@ -71,3 +71,5 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:DCAMP_TEST_WINDOWS_EXE = Join-Path $env:RUNNER_TEMP 'dcamp-smoke/dcamp-prototype.exe'
           node --test --test-concurrency=1 tests/search-parity.mjs tests/bookmark-actions-parity.mjs tests/new-feed-parity.mjs tests/attachment-parity.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/smoke-windows-link.mjs
