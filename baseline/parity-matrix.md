@@ -144,13 +144,14 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 - Android live member walkthrough (API 36 emulator): Search returned results and in-app Back returned to Home. Bookmarks opened, New displayed unread rows inline, and General Forum returned to Home. An Android text share intent opened the signed-in DM recipient picker with the expected link and returned to Home when cancelled. No posts, messages, uploads, or explicit read changes were initiated.
 - Android native attachment selection (API 36 emulator): selected a fixture PNG through Downloads. Trix received the exact fixture bytes and displayed an attachment in the draft. The upload request was intercepted locally.
 - Deployed SPA benchmark (signed-in Safari, 2026-12-09): all nine deployed files checked matched the pinned snapshot byte for byte. Desktop Home displayed the account’s saved New panel above Home while the inline New control was collapsed. Search returned results for a real query and exposed Relevance and Newest sorting, an age slider, content and forum filters, and Experts only. The Bookmarks toolbar opened a popover, and See all bookmarks opened the full page with saved entries. No posts or explicit read-state changes were initiated.
+- Windows installed WebView2 (intercepted member session): Search filters, stale links and Back restoration passed. Full-page and toolbar bookmarks reached the exact topic or reply, independent saves survived reload, and Back restored the list at a narrow viewport. New passed first-unread reply placement, Back restoration, pagination, retry, and Undo. See the [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/runs/48440844213).
 
 ## Evidence still needed
 
 - An authenticated member walkthrough of each reference client and applicable member feature-flagged walkthroughs of the SPA. Read-only source review cannot establish that every path is reachable under the deployed configuration.
 - Controlled test data for write flows, with fixture or approved test environment coverage for member-facing account changes.
 - Native device evidence and provider-backed push verification. Keep per-target results open until those checks run.
-- Windows and Linux installed-app walkthroughs against the signed-in SPA benchmark. At regular width, verify the saved New panel, dismissal without route changes, Search filters and return from a result, and the Bookmarks popover and full list. Also verify that narrowing the window keeps New and Bookmarks reachable.
+- Windows and Linux live member walkthroughs against the signed-in SPA benchmark. At regular width, verify the saved New panel and dismissal without route changes. Verify that narrowing the window keeps New and Bookmarks reachable. The Linux installed app still needs intercepted member-flow coverage for Search, Bookmarks, and New.
 
 ### Test cases to carry over from the original iOS client
 
