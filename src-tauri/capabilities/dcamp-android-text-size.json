@@ -3,7 +3,24 @@
   "description": "Read or change Android text size in dcamp settings.",
   "webviews": ["main"],
   "local": false,
-  "remote": { "urls": ["https://decentespresso.com/dcamp/settings", "https://decentespresso.com/dcamp/settings/"] },
+  "remote": { "urls": [
+    "https://decentespresso.com/dcamp/settings",
+    "https://decentespresso.com/dcamp/settings/",
+    "https://ar.decentespresso.com/dcamp/settings",
+    "https://ar.decentespresso.com/dcamp/settings/",
+    "https://de.decentespresso.com/dcamp/settings",
+    "https://de.decentespresso.com/dcamp/settings/",
+    "https://es.decentespresso.com/dcamp/settings",
+    "https://es.decentespresso.com/dcamp/settings/",
+    "https://fr.decentespresso.com/dcamp/settings",
+    "https://fr.decentespresso.com/dcamp/settings/",
+    "https://kr.decentespresso.com/dcamp/settings",
+    "https://kr.decentespresso.com/dcamp/settings/",
+    "https://zh-hans.decentespresso.com/dcamp/settings",
+    "https://zh-hans.decentespresso.com/dcamp/settings/",
+    "https://zh-hant.decentespresso.com/dcamp/settings",
+    "https://zh-hant.decentespresso.com/dcamp/settings/"
+  ] },
   "platforms": ["android"],
   "permissions": ["dcamp-android-text-size:allow-text-size"]
 }

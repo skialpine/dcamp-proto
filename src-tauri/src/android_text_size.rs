@@ -10,7 +10,7 @@ async fn text_size<R: Runtime>(
     choice: Option<String>,
 ) -> Result<String, String> {
     let current = webview.url().map_err(|error| error.to_string())?;
-    if !crate::is_dcamp_origin(&current)
+    if !(crate::is_dcamp_origin(&current) || crate::is_localized_dcamp_page(&current))
         || !matches!(current.path(), "/dcamp/settings" | "/dcamp/settings/")
     {
         return Err("Text size is only available in dcamp settings".into());

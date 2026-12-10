@@ -51,7 +51,6 @@ fn is_localized_dcamp_page(url: &Url) -> bool {
             || url.path().starts_with("/support/dcamp/"))
 }
 
-#[cfg(any(desktop, target_os = "ios"))]
 fn dcamp_text_page_guard() -> String {
     format!(
         r"(location.origin === 'https://decentespresso.com' ||
@@ -140,9 +139,10 @@ pub fn run() {
     );
     #[cfg(target_os = "android")]
     let script = format!(
-        "{script}\n(() => {{ const refreshDcamp = () => {{ {} }};\n{}\n}})();\n{}",
+        "{script}\n(() => {{ const refreshDcamp = () => {{ {} }};\n{}\n}})();\n(() => {{ const dcampTextPage = {};\n{}\n}})();",
         include_str!("pull-to-refresh.js"),
         include_str!("android-gestures.js"),
+        dcamp_text_page_guard(),
         include_str!("android-text-size.js")
     );
     #[cfg(desktop)]

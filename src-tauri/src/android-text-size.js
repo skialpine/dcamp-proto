@@ -1,5 +1,6 @@
 (() => {
-  if (location.origin !== "https://decentespresso.com") return;
+  if (typeof dcampTextPage === "boolean" ? !dcampTextPage :
+      location.origin !== "https://decentespresso.com") return;
   const choices = [
     ["system", "Follow Android"], ["small", "Small"], ["standard", "Standard"],
     ["large", "Large"], ["extraLarge", "Extra large"], ["extraExtraLarge", "Extra extra large"],
