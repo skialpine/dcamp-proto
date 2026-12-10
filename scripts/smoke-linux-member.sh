@@ -7,18 +7,31 @@ trusted_ca="/usr/local/share/ca-certificates/$namespace.crt"
 namespace_hosts="/etc/netns/$namespace/hosts"
 
 cleanup() {
-  sudo ip netns delete "$namespace" || true
-  sudo unlink "$namespace_hosts" || true
-  sudo rmdir "/etc/netns/$namespace" || true
-  sudo unlink "$trusted_ca" || true
-  sudo update-ca-certificates >/dev/null
+  if [[ -e "/run/netns/$namespace" ]]; then sudo ip netns delete "$namespace"; fi
+  if [[ -e "$namespace_hosts" ]]; then
+    sudo unlink "$namespace_hosts"
+    sudo rmdir "/etc/netns/$namespace"
+  fi
+  if [[ -e "$trusted_ca" ]]; then
+    sudo unlink "$trusted_ca"
+    sudo update-ca-certificates >/dev/null
+  fi
 }
 trap cleanup EXIT
 
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -sha256 +  -subj "/CN=dcamp smoke fixture CA" +  -addext "basicConstraints=critical,CA:TRUE" +  -keyout "$fixture_dir/ca.key" -out "$fixture_dir/ca.crt"
-openssl req -new -newkey rsa:2048 -nodes +  -subj "/CN=decentespresso.com" +  -keyout "$fixture_dir/server.key" -out "$fixture_dir/server.csr"
-printf '%s\n' +  'subjectAltName=DNS:decentespresso.com,DNS:fast.decentespresso.com' +  'extendedKeyUsage=serverAuth' > "$fixture_dir/server.ext"
-openssl x509 -req -days 1 -sha256 -CA "$fixture_dir/ca.crt" -CAkey "$fixture_dir/ca.key" +  -CAcreateserial -extfile "$fixture_dir/server.ext" +  -in "$fixture_dir/server.csr" -out "$fixture_dir/server.crt"
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -sha256 \
+  -subj "/CN=dcamp smoke fixture CA" \
+  -addext "basicConstraints=critical,CA:TRUE" \
+  -keyout "$fixture_dir/ca.key" -out "$fixture_dir/ca.crt"
+openssl req -new -newkey rsa:2048 -nodes \
+  -subj "/CN=decentespresso.com" \
+  -keyout "$fixture_dir/server.key" -out "$fixture_dir/server.csr"
+printf '%s\n' \
+  'subjectAltName=DNS:decentespresso.com,DNS:fast.decentespresso.com' \
+  'extendedKeyUsage=serverAuth' > "$fixture_dir/server.ext"
+openssl x509 -req -days 1 -sha256 -CA "$fixture_dir/ca.crt" -CAkey "$fixture_dir/ca.key" \
+  -CAcreateserial -extfile "$fixture_dir/server.ext" \
+  -in "$fixture_dir/server.csr" -out "$fixture_dir/server.crt"
 
 # These names resolve to fixtures only inside the namespace. There is no
 # interface to the host or a route to the network.
@@ -30,7 +43,11 @@ sudo ip netns add "$namespace"
 sudo ip -n "$namespace" link set lo up
 sudo ip netns exec "$namespace" sysctl -qw net.ipv4.ip_unprivileged_port_start=443
 
-sudo ip netns exec "$namespace" runuser -u "$(id -un)" -- env +  DCAMP_LINUX_TLS_KEY="$fixture_dir/server.key" DCAMP_LINUX_TLS_CERT="$fixture_dir/server.crt" +  XDG_DATA_HOME="$fixture_dir/data" XDG_CONFIG_HOME="$fixture_dir/config" +  XDG_CACHE_HOME="$fixture_dir/cache" NO_AT_BRIDGE=0 GTK_A11Y=1 +  bash -eu -c '
+sudo ip netns exec "$namespace" runuser -u "$(id -un)" -- env \
+  DCAMP_LINUX_TLS_KEY="$fixture_dir/server.key" DCAMP_LINUX_TLS_CERT="$fixture_dir/server.crt" \
+  XDG_DATA_HOME="$fixture_dir/data" XDG_CONFIG_HOME="$fixture_dir/config" \
+  XDG_CACHE_HOME="$fixture_dir/cache" NO_AT_BRIDGE=0 GTK_A11Y=1 \
+  bash -eu -c '
     log="$2/fixture.log"
     "$1" scripts/smoke-linux-member-fixture.mjs > "$log" 2>&1 &
     fixture_pid=$!
