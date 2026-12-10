@@ -1,8 +1,14 @@
 # dcamp baseline
 
-## SwiftUI
+## iOS and iPadOS
 
-Source revision: `ef647bd0e865a13a9be4d702ad338324ccc69edb` in the sibling `dcamp-ios` checkout. XcodeGen input: `project.yml` and its included configurations at that revision. Scheme: `Dcamp` for iOS and Mac Catalyst. Installed Xcode: 27.2 (27B52).
+Current shipped reference: [dcamp iOS v1.41](https://github.com/johnbuckman/dcamp-ios/releases/tag/v1.41), commit `e0091bad5b2a2be46f6aa26b1e8316009bde29b2`. Its source adds Search filters, Mac text size in My settings, and a revised reaction display since the pinned test run. Use the shipped release for new comparisons.
+
+Previously tested SwiftUI revision: `ef647bd0e865a13a9be4d702ad338324ccc69edb` in the sibling `dcamp-ios` checkout. XcodeGen input: `project.yml` and its included configurations at that revision. Scheme: `Dcamp` for iOS and Mac Catalyst. Installed Xcode: 27.2 (27B52).
+
+## Android
+
+Current shipped reference: [dcamp Android v0.5.5](https://github.com/johnbuckman/dcamp-android/releases/tag/v0.5.5), commit `e83e9590bbc67010d966dd7be8de9364f947aa89`, version code 21. The APK linked by [Decent's download page](https://decentespresso.com/downloads) matched its GitHub SHA-256 digest. It installed and cold-launched on the API 36 emulator as `com.decentespresso.dcamp`, alongside the prototype. Signed-in comparisons are pending.
 
 ## SPA source snapshot
 

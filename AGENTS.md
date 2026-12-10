@@ -6,6 +6,8 @@ Keep the prototype on the current deployed SPA. Defer implementing tracked SPA i
 
 ## Prototype parity testing
 
+Use the hosted SPA as the web benchmark and the current shipped iOS and Android apps as native benchmarks. Pin each reference version in [the baseline record](baseline/README.md). Record reference behavior and prototype verification separately in the parity matrix.
+
 Work through several related parity gaps before requesting another device check. Use the baseline parity matrix to pick the batch and record the evidence for each behavior. Run the intercepted SPA tests for shared flows and use the signed-in iPhone simulator for compact layouts, navigation, and other interactions that Device Hub can reproduce. Use the iPad simulator for regular-width layouts and the local macOS build for desktop controls. Keep Android, Windows, and Linux testing for the later platform pass.
 
 Build and install one physical iPhone update after the batch passes local checks. Give the user one short checklist for the remaining hardware-dependent checks, such as touch gestures Device Hub could not reproduce, real network changes, or notification delivery. Continue independent work while those checks are pending. Use intercepted fixtures for posts, messages, and uploads until the user has a real reason to perform the corresponding production action.

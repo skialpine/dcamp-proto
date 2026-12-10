@@ -43,6 +43,16 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 
 ## Runtime baseline evidence
 
+The [baseline record](README.md) identifies the shipped iOS and Android releases and the deployed SPA used for comparison. A passing prototype fixture establishes prototype behavior. Record a separate observation when current native reference behavior has been checked.
+
+| Current native reference | Behavior to compare | Evidence still needed |
+| --- | --- | --- |
+| iOS v1.41 | Search by person and multiple forums, all content types, result and empty states. Reaction display, selection, and accessibility labels. | Compare with the shipped client. Existing prototype fixtures cover Search filters and grouped reactions, while earlier iOS baseline runs predate this release. |
+| iOS v1.41 Mac Catalyst | Text size is available from My settings and View. | The prototype has verified native menu commands. Compare the in-app settings entry and relaunch behavior. |
+| Android v0.5.5 | Compact Direct Messages opens the list. Back retains the filter, loaded pages, and scroll position while refreshing recent rows. | Prototype fixtures verify list-first and Back. Compare retention and focus in both installed Android apps. |
+| Android v0.5.5 | System notifications use a WorkManager poll, notification channels, and tap routing. | Compare delivery, opened destinations, and sign-out cleanup. Prototype FCM remains deployment-gated. |
+| Android v0.5.5 | Sideloaded app offers Check for update. The release also improves photo loading on Android 8–11. | Compare the update path and test images, text beside attachments, and multiple photos on an older Android emulator. |
+
 - Built the pinned SwiftUI revision from a clean archive with XcodeGen and ran `DcampUnitTests` on the iPad Pro iOS 26.4 simulator. The test command exited successfully with baseline compiler warnings.
 - Safari loaded the deployed SPA with a signed-in member session. The home view exposed the pinned New list with unread count, refresh, mark-read controls, notifications, and bookmarks. The account menu exposed My settings and Log out.
 - Direct navigation to Adminland with the same member session returned to Home. This provides a denied-access observation for WEB-03. Administrator-only workflows are excluded from prototype acceptance.
