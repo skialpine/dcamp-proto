@@ -67,8 +67,12 @@ const browser = native?.browser ?? await chromium.launch({ executablePath: proce
 try {
   const page = native?.page ?? await browser.newPage({ serviceWorkers: "block" });
   const frontend = ["dcamp-back-navigation.js", "dcamp-search-history.js"];
-  if (!native) await page.addInitScript({ content: frontend.map(name =>
-    readFileSync(new URL(`../frontend/${name}`, import.meta.url), "utf8")).join("\n") });
+  if (!native) await page.addInitScript({
+    content: [
+      readFileSync(new URL("../src-tauri/src/compact-home.js", import.meta.url), "utf8"),
+      ...frontend.map(name => readFileSync(new URL(`../frontend/${name}`, import.meta.url), "utf8")),
+    ].join("\n"),
+  });
   page.setDefaultTimeout(5000);
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -235,6 +239,24 @@ try {
   assert.deepEqual(resolveRequests, Array(2).fill({ project_id: String(general.id), slug: "pressure_valve" }));
   assert.deepEqual(searchRequests.slice(-2), Array(2).fill({ q: query, types: allTypes, years: "0" }));
   assert.equal(messageRequests.length, 2, "Stale links should search rather than opening a different topic");
+  if (!native) {
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      const bounds = await page.evaluate(() => Object.fromEntries(
+        [".dcamp-prototype-back", "#me-chip", ".search-go"].map(selector => {
+          const { left, right } = document.querySelector(selector).getBoundingClientRect();
+          return [selector, { left, right }];
+        })));
+      for (const [control, { left, right }] of Object.entries(bounds)) {
+        assert.ok(left >= 0 && right <= width && right > left,
+          `${control} must fit within ${width}px (actual ${left}–${right})`);
+      }
+      await page.locator("#me-chip").click();
+      await expect(page.locator("#me-dropdown")).toBeVisible();
+      await page.locator("#me-chip").click();
+      await expect(page.locator("#me-dropdown")).toBeHidden();
+    }
+  }
   assert.deepEqual(pageErrors, []);
 
   console.log("Pinned SPA search passed: type and age requests, forum and people facets, and newest sort.");

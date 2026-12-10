@@ -1,12 +1,19 @@
 (() => {
   const phone = /\biPhone\b|\bAndroid\b.*\bMobile\b/.test(navigator.userAgent);
-  if (location.origin !== "https://decentespresso.com" || !phone) return;
+  if (location.origin !== "https://decentespresso.com") return;
 
   document.addEventListener("DOMContentLoaded", () => {
     const style = document.createElement("style");
+    style.textContent = `
+      @media (max-width: 640px) {
+        #topbar .topbar-inner { flex-wrap: wrap; }
+        #topbar #crumbs { flex-basis: 0; }
+        #topbar .topbar-right { margin-inline-start: auto; }
+      }
+    `;
     // The SPA stacks its desktop sidebar above the page at this breakpoint.
     // Keep the standalone views and leave the saved pin for a wider viewport.
-    style.textContent = `
+    if (phone) style.textContent += `
       @media (max-width: 760px) {
         #dc-sidebar,
         .nfy-out .nfy-pin,

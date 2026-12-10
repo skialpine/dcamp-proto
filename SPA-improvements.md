@@ -36,6 +36,12 @@ Opening a search result and going Back restores the query but resets content typ
 
 Implemented in the prototype shell and local SPA. The offline check verifies one search request with the saved types and age per return, plus the selected sort and forum facet. The hosted SPA still needs its own implementation.
 
+## Keep compact Search and toolbar controls within the viewport
+
+On the iPhone 17 simulator, Search showed a partially clipped submit button and account control. The pinned SPA with the prototype Back button also placed the account control beyond the edge at 320 CSS pixels. Let the toolbar wrap when its controls need more room, and check that the Search input row can shrink with its container.
+
+Verify the full Search button, account control and menu, and Back control at 320 and 390 CSS pixels. Repeat with large text, a translated interface, and a topic open. The prototype shell now wraps the toolbar at compact widths.
+
 ## Restore the Problems status when returning from a topic
 
 Opening a topic from the Solved tab and going Back to Problems resets the status to Unsolved. The Popular filter and selected countries survive, so the returned list can look filtered while showing a different set of topics.

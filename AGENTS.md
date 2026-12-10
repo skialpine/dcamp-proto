@@ -10,6 +10,8 @@ Work through several related parity gaps before requesting another device check.
 
 Build and install one physical iPhone update after the batch passes local checks. Give the user one short checklist for the remaining hardware-dependent checks, such as touch gestures Device Hub could not reproduce, real network changes, or notification delivery. Continue independent work while those checks are pending. Use intercepted fixtures for posts, messages, and uploads until the user has a real reason to perform the corresponding production action.
 
+Use Simulator UUIDs with `xcrun simctl` for simulator installs and launches. A physical iPhone can share its name with a simulator, so avoid passing simulator names to Tauri's device launcher. For a physical update, build a signed standalone IPA with `tauri ios build`, then install it in place with `xcrun devicectl` targeting the intended physical device by UDID.
+
 Commit each completed batch after its local checks pass. Record any platform or hardware verification still pending in the parity matrix.
 
 ## Pre-commit code audit
