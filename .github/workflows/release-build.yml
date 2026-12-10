@@ -51,7 +51,7 @@ jobs:
             command: npm run build:linux
             output: src-tauri/target/release/bundle/deb/*.deb
           - platform: macos-universal
-            runner: macos-15
+            runner: macos-26
             command: npm run tauri -- build --target universal-apple-darwin --bundles dmg --config src-tauri/desktop-bundle.json -- --locked
             output: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
     steps:
@@ -86,7 +86,7 @@ jobs:
 
   ios:
     name: iOS device archive
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
