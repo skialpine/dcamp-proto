@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 
-const origin = "https://decentespresso.com";
+const englishOrigin = "https://decentespresso.com";
+const frenchOrigin = "https://fr.decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
 const readAsset = (file) => readFileSync(new URL(`../baseline/spa/${file}`, import.meta.url));
 const html = readAsset("index.html").toString().replace(
@@ -40,7 +41,9 @@ const comments = Array.from({ length: 24 }, (_, index) => {
   };
 });
 
-async function withReply(check, { long = false, collapsed = false, failure, nativeRetry = false } = {}) {
+async function withReply(check, {
+  long = false, collapsed = false, failure, nativeRetry = false, origin = englishOrigin,
+} = {}) {
   const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
   const writes = [];
   const errors = [];
@@ -131,7 +134,13 @@ async function withReply(check, { long = false, collapsed = false, failure, nati
     await page.clock.install({ time: new Date("2026-12-10T00:00:00Z") });
     await page.addInitScript({ path: "frontend/dcamp-reply-anchor.js" });
     if (failure === "refresh") await page.addInitScript({ path: "frontend/dcamp-back-navigation.js" });
-    if (nativeRetry) await page.addInitScript({ path: "src-tauri/src/thread-load-retry.js" });
+    if (nativeRetry) {
+      const retryScript = readFileSync("src-tauri/src/thread-load-retry.js", "utf8");
+      await page.addInitScript({ content: `(() => {
+        const dcampForumPage = [${JSON.stringify(englishOrigin)}, ${JSON.stringify(frenchOrigin)}].includes(location.origin);
+        ${retryScript}
+      })();` });
+    }
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(origin + entryPath, { waitUntil: "domcontentloaded" });
@@ -188,7 +197,7 @@ async function withReply(check, { long = false, collapsed = false, failure, nati
 test("an expired native reply link opens sign-in at the original destination", async () => {
   await withReply(async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Welcome to dcamp" })).toBeVisible();
-    await expect(page).toHaveURL(origin + replyPath);
+    await expect(page).toHaveURL(englishOrigin + replyPath);
     await expect(page.locator(".msg-detail")).toHaveCount(0);
   }, { failure: "expired", nativeRetry: true });
 });
@@ -212,7 +221,7 @@ test("native pull-to-refresh keeps the linked reply visible on failure and retri
     await expect(target).toBeInViewport();
     await page.evaluate(pullToRefresh);
     await expect.poll(() => currentThread.evaluate(thread => thread.isConnected)).toBe(false);
-    await expect(page).toHaveURL(origin + replyPath);
+    await expect(page).toHaveURL(englishOrigin + replyPath);
     await expect(target).toBeInViewport();
     assert.equal(await page.evaluate(() => history.length), previousHistory);
   }, { failure: "refresh" });
@@ -241,17 +250,17 @@ test("native Load all preserves visible replies on failure and loads the full th
 
 test("reloading after a failed thread load keeps the original reply destination", async () => {
   await withReply(async ({ page, target }) => {
-    await expect(page).toHaveURL(origin + replyPath);
+    await expect(page).toHaveURL(englishOrigin + replyPath);
     await expect(target).toBeInViewport();
   }, { failure: "first-load" });
 });
 
-test("the native retry button recovers the exact linked reply after a failed thread load", async () => {
+test("the native retry button recovers the exact linked reply after a failed load on the French host", async () => {
   await withReply(async ({ page, target }) => {
-    await expect(page).toHaveURL(origin + replyPath);
+    await expect(page).toHaveURL(frenchOrigin + replyPath);
     await expect(target).toBeInViewport();
     await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
-  }, { failure: "first-load", nativeRetry: true });
+  }, { failure: "first-load", nativeRetry: true, origin: frenchOrigin });
 });
 
 test("a tall linked reply lands at its beginning and stays there as the thread settles", async () => {

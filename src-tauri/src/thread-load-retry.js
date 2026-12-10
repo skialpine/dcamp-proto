@@ -1,5 +1,6 @@
 (() => {
-  if (location.origin !== "https://decentespresso.com") return;
+  if (typeof dcampForumPage === "boolean" ? !dcampForumPage :
+      location.origin !== "https://decentespresso.com") return;
 
   // Let the hosted page run its normal sign-in flow when the thread reports an expired session.
   const signInReloadKey = "dcampThreadSignInReload";
