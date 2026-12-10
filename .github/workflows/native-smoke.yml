@@ -53,9 +53,16 @@ jobs:
         if: runner.os == 'Windows'
         run: ./scripts/smoke-windows.ps1
       - uses: actions/setup-node@v7
-        if: runner.os == 'Windows'
         with:
           node-version: 24
+      - name: Check member flows in WebKitGTK
+        if: runner.os == 'Linux'
+        env:
+          DCAMP_TEST_WEBKIT: "1"
+        run: |
+          npm ci
+          npx playwright install --with-deps webkit
+          node --test --test-concurrency=1 tests/search-parity.mjs tests/bookmark-actions-parity.mjs tests/new-feed-parity.mjs
       - name: Check member flows in the installed WebView2
         if: runner.os == 'Windows'
         shell: pwsh

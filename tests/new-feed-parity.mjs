@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { launchOfflineBrowser } from "./helpers/offline-browser.mjs";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
@@ -65,7 +65,8 @@ function newFeed(params) {
 }
 
 const apiFixtures = {
-  bootstrap: { me: author, projects: [forum], categories: [], lang: "en", bc_linked: 1, can_post: 1 },
+  bootstrap: { me: author, projects: [forum], categories: [], lang: "en", bc_linked: 1, can_post: 1,
+    ui_prefs: { dcamp_sidebar: "" } },
   projects: { projects: [forum] },
   categories: { categories: [] },
   home_summary_info: { hours: 24 },
@@ -78,7 +79,7 @@ const apiFixtures = {
 
 const android = await connectAndroidFixture();
 const native = android ?? await launchWindowsFixture();
-const browser = native?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const browser = native?.browser ?? await launchOfflineBrowser();
 try {
   const page = native?.page ?? await browser.newPage({ serviceWorkers: "block" });
   page.setDefaultTimeout(5000);

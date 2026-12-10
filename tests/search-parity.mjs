@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { launchOfflineBrowser } from "./helpers/offline-browser.mjs";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
@@ -67,7 +67,7 @@ const resolveRequests = [];
 
 const android = await connectAndroidFixture();
 const native = android ?? await launchWindowsFixture();
-const browser = native?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const browser = native?.browser ?? await launchOfflineBrowser();
 try {
   const page = native?.page ?? await browser.newPage({ serviceWorkers: "block" });
   const frontend = ["dcamp-back-navigation.js", "dcamp-search-history.js"];
