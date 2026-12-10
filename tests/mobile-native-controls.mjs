@@ -32,6 +32,7 @@ async function fixture(run, ios, platform = ios ? "ios" : "android") {
           { tag_name: "v0.1.0-beta.5", assets: [{ state: "uploaded", name: "dcamp.dmg" }] },
           { tag_name: "v0.1.0-beta.6", assets: [{ state: "uploaded", name: "dcamp.exe" }] },
           { tag_name: "v0.1.0-beta.7", assets: [{ state: "uploaded", name: "dcamp.deb" }] },
+          { tag_name: "v0.1.0-beta.8", assets: [{ state: "uploaded", name: "dcamp-arm64-release-unsigned.apk" }] },
           { tag_name: "v0.1.0-beta.11", draft: true, assets: [{ state: "uploaded", name: "dcamp.apk" }] },
         ] });
       }
@@ -137,23 +138,30 @@ test("Android update check picks the newer published Android release", () => fix
   await expect(page.getByRole("link", { name: "View update" })).toHaveAttribute(
     "href", "https://github.com/skialpine/dcamp-proto/releases/tag/v0.1.0-beta.10",
   );
+  await expect(page.getByRole("link", { name: "Download installer" })).toHaveAttribute(
+    "href", "https://github.com/skialpine/dcamp-proto/releases/download/v0.1.0-beta.10/dcamp.apk",
+  );
 }, false));
 
 test("iPhone update check shows a newer archive and explains the signing requirement", () => fixture(async page => {
   await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("button", { name: "Check for update", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("requires signing");
+  await expect(page.getByRole("link", { name: "Download installer" })).toBeHidden();
   await expect(page.getByRole("link", { name: "View update" })).toHaveAttribute(
     "href", "https://github.com/skialpine/dcamp-proto/releases/tag/v0.1.0-beta.4",
   );
 }, true));
 
-for (const [platform, beta] of [["macos", 5], ["windows", 6], ["linux", 7]]) {
+for (const [platform, beta, extension] of [["macos", 5, "dmg"], ["windows", 6, "exe"], ["linux", 7, "deb"]]) {
   test(`${platform} update check links to its newest compatible package release`, () => fixture(async page => {
     await page.getByRole("button", { name: "Account" }).click();
     await page.getByRole("button", { name: "Check for update", exact: true }).click();
     await expect(page.getByRole("link", { name: "View update" })).toHaveAttribute(
       "href", `https://github.com/skialpine/dcamp-proto/releases/tag/v0.1.0-beta.${beta}`,
+    );
+    await expect(page.getByRole("link", { name: "Download installer" })).toHaveAttribute(
+      "href", `https://github.com/skialpine/dcamp-proto/releases/download/v0.1.0-beta.${beta}/dcamp.${extension}`,
     );
   }, false, platform));
 }

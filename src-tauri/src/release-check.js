@@ -54,6 +54,16 @@
     releaseLink.href = repository + "/releases";
     releaseLink.target = "_blank";
     releaseLink.rel = "noopener noreferrer";
+    const installerLink = document.createElement("a");
+    installerLink.className = "btn";
+    installerLink.textContent = t("Download installer");
+    installerLink.target = "_blank";
+    installerLink.rel = "noopener noreferrer";
+    installerLink.download = "";
+    const install = document.createElement("p");
+    install.hidden = true;
+    const installHint = document.createElement("span");
+    install.append(installerLink, " ", installHint);
     const check = document.createElement("button");
     check.className = "btn";
     check.type = "button";
@@ -64,7 +74,7 @@
     close.textContent = t("Close");
     const actions = document.createElement("p");
     actions.append(check, " ", close);
-    dialog.append(title, installed, status, releaseLink, actions);
+    dialog.append(title, installed, status, install, releaseLink, actions);
     close.addEventListener("click", () => dialog.close());
     dialog.addEventListener("close", () => dialog.remove(), { once: true });
 
@@ -74,6 +84,8 @@
       status.textContent = t("Checking for updates…");
       releaseLink.href = repository + "/releases";
       releaseLink.textContent = t("View releases");
+      install.hidden = true;
+      installerLink.removeAttribute("href");
       const request = new AbortController();
       const timeout = setTimeout(() => request.abort(), 8000);
       dialog.addEventListener("close", () => request.abort(), { once: true, signal: request.signal });
@@ -85,10 +97,14 @@
         const available = list.flatMap(release => {
           const candidate = version(release.tag_name);
           if (release.draft || !candidate || (!installedVersion.pre.length && candidate.pre.length)) return [];
-          const files = release.assets?.filter(asset => asset.state === "uploaded" && platformPackage.test(asset.name));
+          const files = release.assets?.filter(asset =>
+            asset.state === "uploaded" && typeof asset.name === "string" &&
+            /^[A-Za-z0-9][A-Za-z0-9._ -]*$/.test(asset.name) && platformPackage.test(asset.name));
           if (!files?.length) return [];
           const archiveOnly = dcampReleasePlatform === "ios" && !files.some(asset => /\.ipa$/i.test(asset.name));
-          return [{ tag: release.tag_name, version: candidate, archiveOnly }];
+          const installer = dcampReleasePlatform === "ios" ? undefined :
+            files.find(asset => !/(?:^|[._-])unsigned(?:[._-]|$)/i.test(asset.name));
+          return [{ tag: release.tag_name, version: candidate, archiveOnly, installer }];
         }).sort((a, b) => compare(b.version, a.version))[0];
         if (available && compare(available.version, installedVersion) > 0) {
           status.textContent = t(available.archiveOnly
@@ -96,6 +112,15 @@
             : "Update available") + " · " + available.tag;
           releaseLink.href = repository + "/releases/tag/" + encodeURIComponent(available.tag);
           releaseLink.textContent = t("View update");
+          if (available.installer) {
+            installerLink.href = repository + "/releases/download/" +
+              encodeURIComponent(available.tag) + "/" + encodeURIComponent(available.installer.name);
+            installHint.textContent = t("Open the downloaded file to install the update.");
+            install.hidden = false;
+          } else if (dcampReleasePlatform === "android") {
+            status.textContent = t("New Android package available. It requires signing before installation.") +
+              " · " + available.tag;
+          }
         } else {
           status.textContent = t("No newer release is available for this platform.");
         }
