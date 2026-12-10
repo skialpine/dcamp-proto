@@ -48,6 +48,14 @@ export async function launchWindowsFixture() {
         browser = await chromium.connectOverCDP(endpoint, { noDefaults: true, timeout: 5000 });
         const [page] = browser.contexts().flatMap(context => context.pages());
         assert.ok(page, "WebView2 must expose the installed dcamp window");
+        // CDP can expose the window before Tauri loads its bundled startup page.
+        // Let the blocked startup request settle before the fixture navigates.
+        await page.waitForFunction(() =>
+          location.origin === "https://decentespresso.com" ||
+          location.protocol === "chrome-error:" ||
+          (location.hostname === "tauri.localhost" &&
+            !navigator.onLine && document.querySelector("#retry:not([hidden])")),
+        undefined, { timeout: 10000 });
         return { browser, page, close };
       }
       await setTimeout(250);
