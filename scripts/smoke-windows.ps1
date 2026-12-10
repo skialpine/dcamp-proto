@@ -73,6 +73,16 @@ try {
     if (!$shell.AppActivate($app.Id)) {
         throw 'Could not focus the installed dcamp window'
     }
+    $window = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+    $edit = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Edit
+    )
+    $email = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $edit)
+    if (!$email) {
+        throw 'Could not find the sign-in email field'
+    }
+    $email.SetFocus()
     [DcampKeyboard]::Ctrl(0xBB) # VK_OEM_PLUS (the Equal key on the runner)
     $first = Wait-HeadingHeight $app { param($height) $height -gt $default } 'Ctrl+Equal to enlarge text'
     [DcampKeyboard]::Ctrl(0xBB)

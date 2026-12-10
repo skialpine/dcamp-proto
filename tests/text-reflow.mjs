@@ -58,6 +58,29 @@ try {
     await expect.poll(async () => Math.abs(await relativeTop() - initial)).toBeLessThanOrEqual(2);
   }
   console.log("The same reply stayed under the sticky header when increasing and decreasing text size.");
+
+  const desktop = readFileSync("src-tauri/src/desktop-text-size.js", "utf8");
+  await page.addInitScript(() => Object.defineProperty(navigator, "platform", { value: "Win32" }));
+  await page.route("**/*", (route) => {
+    if (route.request().url() !== "https://decentespresso.com/dcamp/") return route.abort();
+    return route.fulfill({ contentType: "text/html", body: `<p style="font-size:20px">Fixture text</p><input aria-label="Draft">
+      <script>${scaler}\n${desktop}</script>` });
+  });
+  await page.goto("https://decentespresso.com/dcamp/");
+  const draft = page.getByRole("textbox", { name: "Draft" });
+  await draft.fill("Unsent draft");
+  for (const [shortcut, size] of [
+    ["Control+Equal", 22],
+    ["Control+Equal", 24],
+    ["Control+Minus", 22],
+    ["Control+0", 20],
+  ]) {
+    await draft.press(shortcut);
+    await expect(page.locator("p")).toHaveCSS("font-size", `${size}px`);
+    await expect(draft).toHaveValue("Unsent draft");
+    await expect(draft).toBeFocused();
+  }
+  console.log("Windows WebView shortcuts resized text without altering or blurring the focused draft.");
 } finally {
   await browser.close();
 }

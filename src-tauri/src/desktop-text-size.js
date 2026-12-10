@@ -32,12 +32,20 @@
 
   window.addEventListener("dcamp-desktop-text-size", ({ detail }) => changeSize(detail));
   window.addEventListener("keydown", (event) => {
-    // The native menu handles Command/Ctrl + Equal. Also accept the literal
-    // Plus key, as used by the prior Mac app and on numeric keypads.
-    const primary = /Mac/.test(navigator.platform) ? event.metaKey : event.ctrlKey;
-    if (!primary || event.altKey || event.key !== "+" || event.defaultPrevented) return;
+    const platform = navigator.platform;
+    const primary = /Mac/.test(platform) ? event.metaKey : event.ctrlKey;
+    if (!primary || event.altKey || event.defaultPrevented) return;
+    let action;
+    if (event.key === "+") action = "bigger";
+    // Windows can deliver shortcuts directly to the focused WebView2 control.
+    else if (platform === "Win32" && !event.shiftKey && !event.metaKey) {
+      if (event.key === "=") action = "bigger";
+      else if (event.key === "-") action = "smaller";
+      else if (event.key === "0") action = "default";
+    }
+    if (!action) return;
     event.preventDefault();
-    changeSize("bigger");
+    changeSize(action);
   });
 
   document.addEventListener("DOMContentLoaded", () => {
