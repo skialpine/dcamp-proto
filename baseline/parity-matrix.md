@@ -199,6 +199,8 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 
 - Activity mentions (native overlay, intercepted): opening an unread mention from See all activity opened its topic and cleared only the matching notification IDs. The unrelated unread reply stayed unread.
 
+- FIND-01 (shared Search history): Back from a reply restored the search scroll position and keyboard focus to the previously focused result after the filtered results rendered. The previous implementation returned the same search at the top of the page.
+
 ## Evidence still needed
 
 - An authenticated member walkthrough of each reference client and applicable member feature-flagged walkthroughs of the SPA. Read-only source review cannot establish that every path is reachable under the deployed configuration.

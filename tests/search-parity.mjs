@@ -226,7 +226,16 @@ try {
   await expect(results).toHaveText([titles[1], titles[0], titles[2]]);
   assert.deepEqual(searchRequests, [...filters, filters.at(-1), filters.at(-1)]);
 
-  await page.locator(".search-hit").filter({ hasText: titles[1] }).click();
+  await page.evaluate(() => {
+    const style = document.createElement("style");
+    style.textContent = ".search-hit { min-height: 640px; }";
+    document.head.appendChild(style);
+  });
+  const replyResult = page.locator(".search-hit").filter({ hasText: titles[1] });
+  await replyResult.evaluate(row => row.scrollIntoView({ block: "start" }));
+  const searchScroll = await page.evaluate(() => window.scrollY);
+  assert.ok(searchScroll > 0);
+  await replyResult.press("Enter");
   await expect(page).toHaveURL(`${origin}${topicPath}/${target.id}`);
   const anchoredReply = page.locator(`#c-${target.id}`);
   await expect(anchoredReply).toContainText("Target pressure valve reply");
@@ -240,6 +249,8 @@ try {
   await page.getByRole("button", { name: "Go back" }).click();
   await expect(page).toHaveURL(`${origin}${searchPath}/${encodeURIComponent(query)}`);
   await expect(results).toHaveText([titles[1], titles[0], titles[2]]);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(searchScroll);
+  await expect(replyResult).toBeFocused();
   assert.deepEqual(searchRequests, [...filters, filters.at(-1), filters.at(-1), filters.at(-1)]);
 
   for (const stalePath of [staleTopic, `${staleTopic}/${target.id}`]) {

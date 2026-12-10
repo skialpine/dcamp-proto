@@ -14,10 +14,13 @@
   const change = input => input.dispatchEvent(new Event("change", { bubbles: true }));
 
   function snapshot() {
+    const active = document.activeElement;
     return {
       types: typeBoxes().map(box => box.checked),
       age: document.querySelector(".search-head .since-slider").value,
       sort: document.querySelector(".search-head input[name=srt]:checked")?.value,
+      scrollY: window.scrollY,
+      focusedResult: active?.matches(".search-hit") ? active.getAttribute("href") : null,
       facets: facets().map(block => ({
         name: facetName(block),
         unchecked: [...block.querySelectorAll("input[data-fid]:not(:checked)")].map(box => box.dataset.fid),
@@ -26,15 +29,15 @@
     };
   }
 
-  function restoreFacets(saved, head) {
-    if (!saved.length) return;
+  function restoreResults(saved, head) {
+    if (!saved.facets.length && !saved.scrollY && !saved.focusedResult) return;
     const results = document.querySelector(".search-results");
     if (!results) return;
     facetObserver = new MutationObserver(() => {
       if (!head.isConnected || !results.querySelector(".search-count")) return;
       facetObserver.disconnect();
       for (const block of facets()) {
-        const selection = saved.find(facet => facet.name === facetName(block));
+        const selection = saved.facets.find(facet => facet.name === facetName(block));
         if (!selection) continue;
         const experts = block.querySelector(".facet-experts input");
         if (selection.experts && experts) {
@@ -46,6 +49,12 @@
           .filter(box => selection.unchecked.includes(box.dataset.fid));
         for (const box of boxes) box.checked = false;
         if (boxes.length) change(boxes[0]);
+      }
+      if (saved.scrollY) window.scrollTo({ top: saved.scrollY, behavior: "instant" });
+      if (saved.focusedResult) {
+        [...results.querySelectorAll(".search-hit")]
+          .find(row => row.getAttribute("href") === saved.focusedResult)
+          ?.focus({ preventScroll: true });
       }
     });
     facetObserver.observe(results, { childList: true });
@@ -93,6 +102,6 @@
     } finally {
       input.value = query;
     }
-    restoreFacets(saved.facets, head);
+    restoreResults(saved, head);
   };
 })();
