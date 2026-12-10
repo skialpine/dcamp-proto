@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { createServer } from "node:http";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
+import { launchOfflineBrowser } from "./helpers/offline-browser.mjs";
 import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
 
-const origin = "https://decentespresso.com";
+const hostedOrigin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
 const readAsset = (file) => readFileSync(new URL(`../baseline/spa/${file}`, import.meta.url));
 const html = readAsset("index.html").toString("utf8").replace(
@@ -20,7 +22,6 @@ const assets = new Map([
 const forum = { id: 8, slug: "general-forum", name: "General Forum", kind: "core" };
 const forumPath = `/dcamp/${forum.slug}`;
 const newTopicPath = `${forumPath}/new`;
-const photoURL = origin + "/fixture-photo.png";
 const photo = {
   name: "fixture-photo.png",
   mimeType: "image/png",
@@ -45,14 +46,52 @@ const reads = {
 const android = await connectAndroidFixture();
 const windows = android ? null : await launchWindowsFixture();
 const native = android ?? windows;
-const browser = native?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const browser = native?.browser ?? await launchOfflineBrowser();
 const firstUpload = Promise.withResolvers();
+const uploads = [];
+let server;
 try {
+  let origin = hostedOrigin;
+  // WebKit's route inspector omits file bytes from multipart bodies. Let
+  // those requests reach a loopback listener that reads the real HTTP body.
+  if (!native && browser.browserType().name() === "webkit") {
+    server = createServer(async (request, response) => {
+      try {
+        assert.equal(request.method, "POST");
+        assert.equal(request.url, apiPath);
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const result = await handleUpload(Buffer.concat(chunks), request.headers["content-type"]);
+        assert.ok(result);
+        response.writeHead(result.status ?? 200, {
+          "content-type": result.json ? "application/json" : result.contentType,
+        });
+        response.end(result.json ? JSON.stringify(result.json) : result.body);
+      } catch (error) {
+        response.writeHead(500);
+        response.end(String(error));
+      }
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    origin = `http://127.0.0.1:${server.address().port}`;
+  }
+  const photoURL = origin + "/fixture-photo.png";
+  async function handleUpload(body, contentType) {
+    const form = await new Response(body, { headers: { "content-type": contentType } }).formData();
+    if (form.get("action") !== "upload") return;
+    uploads.push(form.get("file"));
+    if (uploads.length === 1) {
+      await firstUpload.promise;
+      return { status: 413, contentType: "text/html", body: "Payload too large" };
+    }
+    return { json: { ok: true, url: photoURL, is_image: 1, filename: photo.name } };
+  }
+
   const context = native?.page.context() ?? await browser.newContext({ serviceWorkers: "block" });
   const routes = native?.page ?? context;
   const unexpectedRequests = [];
   const pageErrors = [];
-  const uploads = [];
   const submissions = [];
   let subjectChecks = 0;
 
@@ -73,19 +112,9 @@ try {
       }
       const contentType = request.headers()["content-type"];
       if (contentType?.startsWith("multipart/form-data;")) {
-        const form = await new Response(request.postDataBuffer(), {
-          headers: { "content-type": contentType },
-        }).formData();
-        if (form.get("action") === "upload") {
-          uploads.push(form.get("file"));
-          if (uploads.length === 1) {
-            await firstUpload.promise;
-            return route.fulfill({ status: 413, contentType: "text/html", body: "Payload too large" });
-          }
-          return route.fulfill({
-            json: { ok: true, url: photoURL, is_image: 1, filename: photo.name },
-          });
-        }
+        if (server) return route.continue();
+        const result = await handleUpload(request.postDataBuffer(), contentType);
+        if (result) return route.fulfill(result);
       }
     }
     if (request.method() !== "GET") {
@@ -101,13 +130,14 @@ try {
     }
     if (url.origin === origin && request.isNavigationRequest() &&
         [forumPath, newTopicPath].includes(url.pathname)) {
-      return route.fulfill({ body: html, contentType: "text/html" });
+      const body = server ? html.replaceAll('"//fast.decentespresso.com/', '"https://fast.decentespresso.com/') : html;
+      return route.fulfill({ body, contentType: "text/html" });
     }
     if (request.url() === photoURL && request.resourceType() === "image") {
       return route.fulfill({ body: photo.buffer, contentType: photo.mimeType });
     }
     const file = url.pathname.split("/").at(-1);
-    if ([origin, "https://fast.decentespresso.com"].includes(url.origin) && assets.has(file) &&
+    if ([origin, hostedOrigin, "https://fast.decentespresso.com"].includes(url.origin) && assets.has(file) &&
         ["script", "stylesheet"].includes(request.resourceType())) {
       return route.fulfill({
         body: assets.get(file),
@@ -218,6 +248,7 @@ try {
   console.log("Pinned SPA recovered from upload and submit failures, restored the attachment, and retried only on explicit action.");
 } finally {
   firstUpload.resolve();
+  server?.close();
   if (native) await native.close();
   else await browser.close();
 }

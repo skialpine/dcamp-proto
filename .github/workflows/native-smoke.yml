@@ -62,7 +62,7 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps webkit
-          node --test --test-concurrency=1 tests/search-parity.mjs tests/bookmark-actions-parity.mjs tests/new-feed-parity.mjs
+          node --test --test-concurrency=1 tests/search-parity.mjs tests/bookmark-actions-parity.mjs tests/new-feed-parity.mjs tests/attachment-parity.mjs
       - name: Check member flows in the installed WebView2
         if: runner.os == 'Windows'
         shell: pwsh
