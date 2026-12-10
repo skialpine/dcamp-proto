@@ -30,24 +30,36 @@ fn is_dcamp_origin(url: &Url) -> bool {
 
 // The hosted Language menu switches through /langswitch. Permit the localized
 // forum routes without expanding the origins eligible for native commands.
+const DCAMP_LANGUAGE_HOSTS: &[&str] = &[
+    "ar.decentespresso.com",
+    "de.decentespresso.com",
+    "es.decentespresso.com",
+    "fr.decentespresso.com",
+    "kr.decentespresso.com",
+    "zh-hans.decentespresso.com",
+    "zh-hant.decentespresso.com",
+];
+
 fn is_localized_dcamp_page(url: &Url) -> bool {
     url.scheme() == "https"
         && url.port_or_known_default() == Some(443)
-        && matches!(
-            url.host_str(),
-            Some(
-                "ar.decentespresso.com"
-                    | "de.decentespresso.com"
-                    | "es.decentespresso.com"
-                    | "fr.decentespresso.com"
-                    | "kr.decentespresso.com"
-                    | "zh-hans.decentespresso.com"
-                    | "zh-hant.decentespresso.com"
-            )
-        )
+        && url
+            .host_str()
+            .is_some_and(|host| DCAMP_LANGUAGE_HOSTS.contains(&host))
         && (matches!(url.path(), "/dcamp" | "/langswitch" | "/support/dcamp")
             || url.path().starts_with("/dcamp/")
             || url.path().starts_with("/support/dcamp/"))
+}
+
+#[cfg(any(desktop, target_os = "ios"))]
+fn dcamp_text_page_guard() -> String {
+    format!(
+        r"(location.origin === 'https://decentespresso.com' ||
+           (location.protocol === 'https:' && !location.port &&
+            {:?}.includes(location.hostname) &&
+            /^\/(?:support\/)?dcamp(?:\/|$)/.test(location.pathname)))",
+        DCAMP_LANGUAGE_HOSTS
+    )
 }
 
 fn is_startup_page(url: &Url) -> bool {
@@ -117,7 +129,8 @@ pub fn run() {
 
     #[cfg(target_os = "ios")]
     let script = format!(
-        "{script}\n(() => {{\n{}\n{}\n}})();",
+        "{script}\n(() => {{ const dcampTextPage = {};\n{}\n{}\n}})();",
+        dcamp_text_page_guard(),
         include_str!("text-scaler.js"),
         concat!(
             include_str!("ios-text-size.js"),
@@ -134,7 +147,8 @@ pub fn run() {
     );
     #[cfg(desktop)]
     let script = format!(
-        "{script}\n(() => {{\n{}\n{}\n}})();",
+        "{script}\n(() => {{ const dcampTextPage = {};\n{}\n{}\n}})();",
+        dcamp_text_page_guard(),
         include_str!("text-scaler.js"),
         include_str!("desktop-text-size.js")
     );
@@ -212,7 +226,8 @@ mod tests {
 
     #[test]
     fn permits_language_switch_destinations_without_granting_native_origin_access() {
-        let reply = Url::parse("https://fr.decentespresso.com/dcamp/general-forum/topic/12").unwrap();
+        let reply =
+            Url::parse("https://fr.decentespresso.com/dcamp/general-forum/topic/12").unwrap();
         let switch_back = Url::parse("https://fr.decentespresso.com/langswitch?lang=en").unwrap();
         assert!(is_localized_dcamp_page(&reply));
         assert!(is_localized_dcamp_page(&switch_back));

@@ -1,5 +1,6 @@
 (() => {
-  if (location.origin !== "https://decentespresso.com") return;
+  if (typeof dcampTextPage === "boolean" ? !dcampTextPage :
+      location.origin !== "https://decentespresso.com") return;
 
   const storageKey = "dcamp_prototype_mac_text_scale";
   const preferenceId = "dcamp-desktop-text-size";

@@ -10,8 +10,8 @@ fn apply<R: Runtime>(webview: &Webview<R>) {
         let size = unsafe { UIFont::preferredFontForTextStyle(UIFontTextStyleBody).pointSize() };
         let scale = size / 17.0;
         let _ = webview.eval(format!(
-            "if (location.origin === 'https://decentespresso.com') \
-             window.dispatchEvent(new CustomEvent('dcamp-native-text-size', {{detail: {scale}}}));"
+            "if ({}) window.dispatchEvent(new CustomEvent('dcamp-native-text-size', {{detail: {scale}}}));",
+            crate::dcamp_text_page_guard()
         ));
     });
 }
@@ -38,7 +38,10 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             Ok(())
         })
         .on_page_load(|webview, page| {
-            if page.event() == PageLoadEvent::Finished && crate::is_dcamp_origin(page.url()) {
+            if page.event() == PageLoadEvent::Finished
+                && (crate::is_dcamp_origin(page.url())
+                    || crate::is_localized_dcamp_page(page.url()))
+            {
                 apply(webview);
             }
         })
