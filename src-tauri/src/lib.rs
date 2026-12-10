@@ -28,6 +28,28 @@ fn is_dcamp_origin(url: &Url) -> bool {
         && url.port_or_known_default() == Some(443)
 }
 
+// The hosted Language menu switches through /langswitch. Permit the localized
+// forum routes without expanding the origins eligible for native commands.
+fn is_localized_dcamp_page(url: &Url) -> bool {
+    url.scheme() == "https"
+        && url.port_or_known_default() == Some(443)
+        && matches!(
+            url.host_str(),
+            Some(
+                "ar.decentespresso.com"
+                    | "de.decentespresso.com"
+                    | "es.decentespresso.com"
+                    | "fr.decentespresso.com"
+                    | "kr.decentespresso.com"
+                    | "zh-hans.decentespresso.com"
+                    | "zh-hant.decentespresso.com"
+            )
+        )
+        && (matches!(url.path(), "/dcamp" | "/langswitch" | "/support/dcamp")
+            || url.path().starts_with("/dcamp/")
+            || url.path().starts_with("/support/dcamp/"))
+}
+
 fn is_startup_page(url: &Url) -> bool {
     let bundled_origin = matches!(
         (url.scheme(), url.host_str()),
@@ -131,7 +153,10 @@ pub fn run() {
         .on_navigation(|_, url| {
             // WebKit reports frame loads here too. Only the frontend's trusted
             // link activation handler should ask the OS to open a browser.
-            is_dcamp_origin(url) || is_startup_page(url) || is_youtube_player(url)
+            is_dcamp_origin(url)
+                || is_localized_dcamp_page(url)
+                || is_startup_page(url)
+                || is_youtube_player(url)
         })
         .build();
 
@@ -184,6 +209,23 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn permits_language_switch_destinations_without_granting_native_origin_access() {
+        let reply = Url::parse("https://fr.decentespresso.com/dcamp/general-forum/topic/12").unwrap();
+        let switch_back = Url::parse("https://fr.decentespresso.com/langswitch?lang=en").unwrap();
+        assert!(is_localized_dcamp_page(&reply));
+        assert!(is_localized_dcamp_page(&switch_back));
+        assert!(!is_dcamp_origin(&reply));
+        for unrelated in [
+            "https://fr.decentespresso.com/products/",
+            "https://fr.decentespresso.com/dcamper/",
+            "https://fr.decentespresso.com.example.org/dcamp/",
+            "https://fr.decentespresso.com:8443/dcamp/",
+        ] {
+            assert!(!is_localized_dcamp_page(&Url::parse(unrelated).unwrap()));
+        }
+    }
 
     #[test]
     fn allows_youtube_player_navigation_without_allowing_other_pages() {
