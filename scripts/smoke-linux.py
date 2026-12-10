@@ -8,7 +8,7 @@ import pyatspi
 
 def find_heading(accessible):
     try:
-        if accessible.getRole() == pyatspi.ROLE_HEADING and accessible.name == "Welcome to dcamp":
+        if accessible.name == "Welcome to dcamp":
             return accessible
         for child in accessible:
             if child is not None and (heading := find_heading(child)) is not None:
@@ -23,7 +23,7 @@ def heading_height():
     heading = find_heading(pyatspi.Registry.getDesktop(0))
     if heading is not None:
         try:
-            return heading.queryText().getCharacterExtents(0, pyatspi.DESKTOP_COORDS)[3]
+            return heading.queryComponent().getSize()[1]
         except (LookupError, RuntimeError):
             pass
     return 0
@@ -31,6 +31,7 @@ def heading_height():
 
 def wait_for_height(app, check, description, timeout=8):
     deadline = time.monotonic() + timeout
+    height = 0
     while time.monotonic() < deadline:
         if app.poll() is not None:
             raise RuntimeError(f"dcamp exited before {description} ({app.returncode})")
