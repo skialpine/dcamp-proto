@@ -9,6 +9,27 @@ Source candidates from pinned revision `ef647bd0`. Verify each reachable control
 - Lists and panels: refresh, paging, mark read and undo, compact and sidebar behavior, and touch versus keyboard actions.
 - Messaging and account: conversation list and back, older history, member lookup and participant controls, notifications, text size, settings, sign-out, and offline recovery.
 
+## Current iOS v1.41 coverage
+
+The shipped reference is commit `e0091bad5b2a2be46f6aa26b1e8316009bde29b2`. The line-level list below retains the previous pinned revision so it can be reproduced. Comparing the two source trees showed changes to Search, Reactions, text-size settings, localization strings, and fixtures. The view groups map to the common [parity matrix](parity-matrix.md).
+
+| SwiftUI source and native branches | Parity matrix | Regression evidence and runtime conditions |
+| --- | --- | --- |
+| LoginView, AccountBanners, SettingsView | AUTH-01, META-02, WEB-02, WEB-05 | Session restores across launch. Basecamp-linked, expired and unlinked states affect the prompt. Account banners and sign-in require distinct fixtures. |
+| HomeView, MainView, RootSheet, Components | NAV-01, NAV-02, READ-06A, READ-06B, NATIVE-02 | Compact iPhone navigation and regular-width sidebar behavior. Home bar, stack, sheets, gestures, key commands, and accessibility actions are covered by their respective rows. |
+| NewForYouView, BookmarksView, UndoResponder | READ-05, READ-06, READ-06A, READ-06B, NATIVE-02 | New and bookmarks use saved member state. Exercise row actions, refresh, clear, Undo, pinned panes, and keyboard equivalents on Mac and iPad. |
+| ThreadListView, FilterSheet, FindForumsView | READ-04, FIND-02 | Filter presets are testable independently of the regional and roaster feature flags. Joining and leaving opt-in forums changes the account’s Home list. |
+| ThreadDetailView, TrixContentView, TrixInline, TrixParser | READ-01, READ-02, READ-02A, READ-03, READ-07, WRITE-01 | Reading and reply-link suites cover landing position, history, media, error recovery, and allowed thread actions. Posting and editing require an eligible test member. |
+| ComposeView, ComposerWebView, ShareToDMView, share extension | WRITE-01, NATIVE-04 | Cover formatting, mentions, files, drafts, keyboard, and dismissible share surfaces. Use a fixture or approved test account for submissions. |
+| MessagingViews | TALK-01, TALK-02, TALK-03 | Main and regional chat, compact and regular DM navigation, older history, message links and participant actions. |
+| NotificationsView, Reactions, ReactionsView, Summaries | META-01, NATIVE-03 | Bell and activity suites cover scoped read actions. Reactions uses an announced count and selected trait. Push requires the deployment checks. |
+| PersonCardView, PersonActivityViews, HelpView | META-02, WEB-06 | Verify profile, report/mute, linked activity, Help, and external link return behavior with the applicable account and device. |
+| SearchView | FIND-01 | The v1.41 suite verifies no-result filters, multiple forums, author facets, toolbar Search from Home and from a pushed screen, and the time window. |
+| DcampTheme, AppDelegate, text-size section in SettingsView | NATIVE-01, NATIVE-01B, NATIVE-02 | Follow iOS and manual sizing require a composer and runtime content-size changes. Catalyst Settings and menu shortcuts use the same device-local preference. |
+| SessionStore, Reachability, PushManager and OAuthService | AUTH-01, NATIVE-03, NATIVE-04 | Verify interrupted launch, reconnect, session expiry and account-scoped notifications from the installed app. |
+
+The v1.41 simulator run passed 150 unit tests and seven selected Search and Reactions UI tests. A source mapping establishes what to verify. The matrix retains the cases that need device, flag, account or deployment evidence.
+
 ## Source candidates
 
 ### AccountBanners.swift
