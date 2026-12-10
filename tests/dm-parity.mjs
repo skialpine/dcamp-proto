@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { launchOfflineBrowser } from "./helpers/offline-browser.mjs";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
+import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const dmPath = "/dcamp/dm";
@@ -60,9 +61,8 @@ const expectedCursors = [cursorFor(historyThread.messages[0]), cursorFor(olderPa
 const incoming = { ...latest, id: latest.id + 10, body: "Fixture incoming message" };
 
 const android = await connectAndroidFixture();
-const browser = android?.browser ?? await chromium.launch({
-  executablePath: process.env.DCAMP_TEST_CHROMIUM,
-});
+const native = android ?? await launchWindowsFixture();
+const browser = native?.browser ?? await launchOfflineBrowser();
 
 const widths = android ? [await android.page.evaluate(() => innerWidth)] : [1280, 390];
 
@@ -78,11 +78,11 @@ try {
     let historyRead = false;
     let incomingAvailable = false;
     const incomingRequests = [];
-    const context = android?.page.context() ?? await browser.newContext({
+    const context = native?.page.context() ?? await browser.newContext({
       viewport: { width, height: 844 },
       serviceWorkers: "block",
     });
-    const routes = android?.page ?? context;
+    const routes = native?.page ?? context;
     try {
       // Serve the pinned SPA and fixture API entirely through interception.
       await routes.routeWebSocket("**/*", (socket) => socket.close());
@@ -192,7 +192,11 @@ try {
         return route.abort();
       });
 
-      const page = android?.page ?? await context.newPage();
+      const page = native?.page ?? await context.newPage();
+      if (native && !android) {
+        await context.clearCookies();
+        await page.setViewportSize({ width, height: 844 });
+      }
       page.setDefaultTimeout(5000);
       page.on("pageerror", (error) => pageErrors.push(error.message));
       await page.goto(origin + dmPath);
@@ -248,7 +252,7 @@ try {
           assert.equal(await picker.isVisible(), false);
         }
         console.log(`Wide (${width}px): both conversations stayed visible beside each selected thread.`);
-      } else if (!android || width > 640) {
+      } else if (!native || width > 640) {
         await picker.waitFor();
         await picker.locator(`option[value="${first.id}"]`).getByText(`(${first.unread})`).waitFor({ state: "attached" });
         assert.equal(await list.isVisible(), false);
@@ -316,7 +320,7 @@ try {
       console.log(`Width ${width}: an unread thread opened at the newest message, both older pages held the viewport, an incoming poll held the reading position, and the direct link highlighted the exact message.`);
 
       if (width <= 640) {
-        if (!android) {
+        if (!native) {
           await context.addInitScript({
             content: [
               "../src-tauri/src/compact-conversations.js",
@@ -339,7 +343,7 @@ try {
         await message(first).waitFor();
         const editor = thread.locator("trix-editor");
         const draft = "Fixture draft kept unsent";
-        if (android) {
+        if (native) {
           await editor.fill(draft);
           await page.waitForFunction(({ id, draft }) =>
             JSON.parse(localStorage.getItem(`dcamp_draft_dm_${id}`))?.body.includes(draft),
@@ -357,7 +361,6 @@ try {
         } else {
           await page.getByRole("button", { name: "Go back", exact: true }).click();
         }
-        await expect(page).toHaveURL(origin + dmPath);
         await expect(page).toHaveURL(origin + dmPath);
         await secondLink.click();
         await message(second).waitFor();
@@ -397,7 +400,8 @@ try {
         console.log("Compact native view: Home opened the list, and Back retained the filter, loaded pages, scroll position, and thread drafts.");
       }
     } finally {
-      if (!android) await context.close();
+      if (!native) await context.close();
+      else await routes.unrouteAll({ behavior: "wait" });
     }
   }
 
@@ -406,6 +410,6 @@ try {
   assert.deepEqual(pageErrors, []);
   console.log("All traffic intercepted. Both threads fetched at each width, with zero send attempts or page errors.");
 } finally {
-  if (android) await android.close();
+  if (native) await native.close();
   else await browser.close();
 }
