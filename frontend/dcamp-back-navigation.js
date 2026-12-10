@@ -8,6 +8,7 @@
 
   const depthKey = "dcampPrototypeNavigationDepth";
   const listKey = "dcampPrototypeListPosition";
+  const dockKey = "dcampPrototypeDockedNewEntry";
   const isHome = () => /^\/(?:support\/)?dcamp\/?$/.test(location.pathname);
   const depth = () => history.state?.[depthKey] ?? 0;
   const push = history.pushState.bind(history);
@@ -17,6 +18,7 @@
   let receivedBackEntry = false;
   let previousDepth = depth();
   let openingNew;
+  let openingDockPath;
 
   function listPosition() {
     const homeNew = isHome() &&
@@ -44,8 +46,15 @@
   }
 
   document.addEventListener("click", event => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
-        !event.target.closest?.("#app .home-summary .nfy-a")) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const dockLink = event.target.closest?.("#dc-sidebar .nfy-docked .nfy-a");
+    if (dockLink) {
+      openingDockPath = window.dcampApp?.path(dockLink.getAttribute("href"));
+      // Keep the path until the SPA's own click listener has run.
+      setTimeout(() => { openingDockPath = undefined; }, 0);
+      return;
+    }
+    if (!event.target.closest?.("#app .home-summary .nfy-a")) return;
     // New removes the opened row before its router writes history.
     openingNew = listPosition();
     queueMicrotask(() => { openingNew = undefined; });
@@ -189,7 +198,10 @@
   for (const [method, write, step] of [["pushState", push, 1], ["replaceState", replace, 0]]) {
     history[method] = (state, title, url) => {
       const destination = new URL(url ?? location.href, location.href);
-      if (step && isDcamp(destination)) {
+      const fromDock = step && openingDockPath && isDcamp(destination) &&
+        openingDockPath === destination.pathname + destination.search;
+      const replaceDock = fromDock && history.state?.[dockKey] === location.href;
+      if (step && isDcamp(destination) && !replaceDock) {
         const saved = openingNew ?? listPosition();
         if (saved || history.state?.[listKey]) {
           const previousState = { ...history.state };
@@ -198,11 +210,14 @@
           replace(previousState, "", location.href);
         }
       }
-      const nextState = { ...state, [depthKey]: depth() + step };
+      const nextState = { ...state, [depthKey]: depth() + (replaceDock ? 0 : step) };
+      if (fromDock || (!step && destination.href === location.href && history.state?.[dockKey] === location.href)) {
+        nextState[dockKey] = destination.href;
+      }
       if (!step && destination.pathname === location.pathname && history.state?.[listKey]) {
         nextState[listKey] = history.state[listKey];
       }
-      write(isDcamp(destination) ? nextState : state, title, url);
+      (replaceDock ? replace : write)(isDcamp(destination) ? nextState : state, title, url);
       previousDepth = depth();
       update();
     };

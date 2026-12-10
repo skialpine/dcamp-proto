@@ -112,7 +112,15 @@ try {
       if (action === "new_for_you" && params.limit === "32" && holdReturnRefresh) {
         await returnRefresh.promise;
       }
+      const dockTopic = topics.slice(2, 4).find(topic =>
+        params.id === String(topic.mid) && params.c === String(topic.first_unread_cid));
       const data = action === "new_for_you" ? newFeed(params) :
+        action === "message" && dockTopic ? {
+          message: { id: dockTopic.mid, project_id: forum.id, slug: dockTopic.slug, author,
+            subject: dockTopic.subject, body: "<p>Docked topic body</p>", created_at: snapshot },
+          comments: [{ id: dockTopic.first_unread_cid, author, body: "<p>Docked unread reply</p>",
+            created_at: snapshot }],
+        } :
         action === "message" && params.id === "130" && params.c === "230" ? {
           message: { id: 130, project_id: forum.id, slug: topics[30].slug, author,
             subject: topics[30].subject, body: "<p>Fixture topic</p>", created_at: snapshot },
@@ -283,6 +291,21 @@ try {
   await expect.poll(() => markedRead).toEqual(topics.slice(0, 2).map(topic =>
     `${topic.mid}:${topic.latest_at}`));
   await expect(second).toHaveCount(0);
+  if (!native) {
+    await page.setViewportSize({ width: 1100, height: 820 });
+    apiFixtures.bootstrap.ui_prefs.dcamp_sidebar = JSON.stringify({
+      open: true, desc: { kind: "new", label: "New" },
+    });
+    await page.goto(origin + homePath);
+    const dock = page.locator("#dc-sidebar .nfy-docked");
+    for (const topic of topics.slice(2, 4)) {
+      await dock.locator(`.nfy-row[data-id="t${topic.mid}"] .nfy-a`).click();
+      await expect(page.locator("#app h1")).toHaveText(topic.subject);
+    }
+    await page.getByRole("button", { name: "Go back" }).click();
+    await expect(page).toHaveURL(origin + homePath);
+    await expect(dock).toBeVisible();
+  }
   assert.deepEqual(writeRequests, []);
   assert.deepEqual(pageErrors, []);
 

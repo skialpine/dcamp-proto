@@ -201,6 +201,8 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 
 - FIND-01 (shared Search history): Back from a reply restored the search scroll position and keyboard focus to the previously focused result after the filtered results rendered. The previous implementation returned the same search at the top of the page.
 
+- READ-06A (shared docked New navigation): opening a second topic from docked New replaces the topic the dock last opened. A single Back returns to the prior screen with the dock still available, matching the SwiftUI client. The fixture opened two distinct first-unread reply links and returned Home.
+
 ## Evidence still needed
 
 - An authenticated member walkthrough of each reference client and applicable member feature-flagged walkthroughs of the SPA. Read-only source review cannot establish that every path is reachable under the deployed configuration.
