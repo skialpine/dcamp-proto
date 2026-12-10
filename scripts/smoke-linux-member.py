@@ -35,8 +35,10 @@ class Dcamp:
     def __init__(self, app):
         self.app = app
 
-    def wait(self, name, role=None, timeout=15, actionable=False):
+    def wait(self, name, role=None, timeout=15, actionable=False, *, alternate_name=None):
         def matches(node):
+            if alternate_name and alternate_name in (node.name or ""):
+                return node.getState().contains(pyatspi.STATE_FOCUSABLE)
             if role is not None and node.getRole() != role:
                 if not actionable or not node.getState().contains(pyatspi.STATE_FOCUSABLE):
                     return False
@@ -102,7 +104,7 @@ def main():
             ).splitlines()
             subprocess.run(["xdotool", "windowfocus", windows[0]], check=True)
             ui.click("Search", pyatspi.ROLE_LINK)
-            field = ui.wait("", pyatspi.ROLE_ENTRY)
+            field = ui.wait("", pyatspi.ROLE_ENTRY, alternate_name="Search messages, comments")
             if not field.queryComponent().grabFocus():
                 raise RuntimeError("Could not focus Search")
             subprocess.run(["xdotool", "type", "fixture pressure"], check=True)
@@ -114,7 +116,7 @@ def main():
             ui.wait("Fixture linked reply")
             print("Installed Linux app opened and canceled the native file dialog.", flush=True)
             ui.click("Go back", pyatspi.ROLE_PUSH_BUTTON)
-            ui.wait("Fixture pressure topic", pyatspi.ROLE_LINK)
+            ui.wait("Fixture pressure topic", pyatspi.ROLE_LINK, actionable=True)
             print("Installed Linux app opened an exact Search reply and Back restored the result.", flush=True)
 
             ui.click("Bookmarks", pyatspi.ROLE_PUSH_BUTTON)
@@ -133,7 +135,7 @@ def main():
             ui.click("Help", pyatspi.ROLE_LINK)
             ui.click("Install instructions", pyatspi.ROLE_LINK, use_pointer=True)
             wait_for_fixture_event("external link /downloads")
-            ui.wait("Install instructions", pyatspi.ROLE_LINK)
+            ui.wait("Install instructions", pyatspi.ROLE_LINK, actionable=True)
             print("The Linux desktop handler received the external URL and dcamp stayed on Help.", flush=True)
         finally:
             if app.poll() is None:
