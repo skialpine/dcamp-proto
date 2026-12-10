@@ -20,6 +20,8 @@ Use Simulator UUIDs with `xcrun simctl` for simulator installs and launches. A p
 
 Commit each completed batch after its local checks pass. Record any platform or hardware verification still pending in the parity matrix.
 
-## Pre-commit code audit
+## Pre-commit parity check and code audit
+
+Before auditing a proposed commit, verify that the work moves the current goal forward. For parity work, identify the user-visible gap and demonstrate the improved behavior with the smallest relevant check. Treat tests and documentation as supporting evidence for the behavior change. If the work does not improve user-visible parity, reassess the approach or select a higher-impact gap before starting the audit. Apply the user's stated goal to commits they explicitly request for other work.
 
 Before each commit that includes code changes, run the project’s [audit-code skill](.agents/skills/audit-code/SKILL.md) on the exact set of changes intended for that commit, including new files. If code changes after the audit, rerun the audit on the updated set before committing.
