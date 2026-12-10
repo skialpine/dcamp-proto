@@ -34,6 +34,10 @@ The corrected fields still did not autofill in the Mac prototype. The Mac-specif
 
 At the largest iPad accessibility text size, unread counts can outgrow their fixed-height badges, and the taller header can overlap the top of a docked panel. Let badges grow with their text and update the sidebar offset whenever the header height changes. Verify at standard and accessibility sizes with New docked and unread counts visible.
 
+## Show the exact three-digit count in New
+
+The New badge shows `99+` for every count above 99, although a count such as `999` uses the same number of characters. Show the exact number of topics with unread posts through 999. Verify the Home button and docked New badge at 99, 100, 999, and 1,000, including compact iPhone widths and large text sizes.
+
 ## Preserve reading position during text reflow
 
 Changing the system text size while reading a long topic shifted the iPad simulator to an earlier reply. Reuse the SPA’s reading-position logic to capture the visible reply or paragraph before fonts reflow and restore it after layout settles. Verify both an increase and a decrease near a reply containing images, with the sidebar docked. A prototype scroll adjustment passed Chromium fixtures but still jumped in the iPad simulator, so it was removed.
