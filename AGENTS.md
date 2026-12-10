@@ -1,6 +1,8 @@
 # Repository instructions
 
-When work on the prototype or a parity review reveals an opportunity to improve the shared dcamp SPA, record it in [SPA-improvements.md](SPA-improvements.md). Update an existing entry when it covers the same issue. Include the observed behavior, the proposed improvement, and how to verify it.
+When work on the prototype or a parity review reveals an opportunity to improve the shared dcamp SPA, record it in [SPA-improvements.md](SPA-improvements.md). Update an existing entry when it covers the same issue. Include the observed behavior, a proposed code change naming the relevant file, function, or selector where possible, and how to verify it.
+
+Whenever the hosted SPA changes, review every backlog entry against the new snapshot as part of refreshing the baseline. Compare the published HTML, scripts, and styles by content hash, even if their version strings are unchanged. Update affected entries and code proposals, add any new gaps, and record which fixes are confirmed upstream and which still need runtime verification. Record the reviewed snapshot in the backlog and commit the backlog review with the baseline refresh.
 
 Keep the prototype on the current deployed SPA. Defer implementing tracked SPA improvements until the user explicitly asks to take one on.
 

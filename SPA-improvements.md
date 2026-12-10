@@ -1,14 +1,24 @@
 # dcamp SPA improvements
 
+The proposed code changes describe work for the shared SPA. Each proposal targets the current snapshot in `baseline/spa/` and should be checked again when the hosted assets change. These proposals use JavaScript v421 and CSS v253 as recorded with their hashes in the [pinned SPA snapshot](baseline/README.md#spa-source-snapshot).
+
 ## Keep the forum available when leaving through the account menu
 
 The account menu's **Go back to /support** and **Decent Website** actions replace the current page through `location.href`. In a native shell this can remove the forum toolbar that a member needs to return. Use links for these destinations so browsers can offer their standard link controls and native shells can present a dismissible browser. Verify both actions and return to the same topic and scroll position. The native prototype hands off these two account menu destinations without navigating away from the forum.
+
+### Proposed code change
+
+In `paintMeMenu`, let a menu item carry either a callback or a fixed `href`. Render the Support and Decent Website entries as `<a class="me-item" href="/support/">…</a>` and `<a class="me-item" href="/">…</a>`. Close the menu on activation and leave the anchor's default action intact so modifier clicks and native navigation handlers work. Keep commands such as Log out as buttons.
 
 ## Make the conversation list easy to reach on phones
 
 Opening Direct Messages on a phone can restore the last conversation. The compact picker then shows the selected person's name, which gives little indication that it switches conversations. The original iPhone app opens the searchable list first.
 
 Show the list on entry at phone widths and let the existing Back control return to it from a thread. Keep the two-pane layout at regular widths. Verify entry from Home with a saved last conversation, switching and searching, and returning to the list with an unsent draft. The native prototype uses the SPA's existing list and suppresses last-conversation auto-open at compact widths.
+
+### Proposed code change
+
+In `viewPings`, decide whether to restore the last conversation using the same compact breakpoint as the layout. At phone widths, an entry without `convoId` renders the existing searchable conversation list. An explicit conversation or message permalink still opens its thread. Give compact threads a Back to conversations action and preserve the filter and list scroll position in the conversation list's history entry.
 
 ## Open New directly when returning from a topic
 
@@ -20,6 +30,10 @@ Verify that New → topic → Back returns to the list without rendering Home or
 
 The prototype waits for the inline list before revealing it and restores keyboard focus when a late New refresh replaces the focused row. The shared SPA can preserve focus directly when it redraws the list.
 
+### Proposed code change
+
+Add a dedicated `/dcamp/new` route and dispatch it directly to a view that mounts `nfyAttach(out, "inline")`. Point Home's New control at this route. Before opening a row, store its topic link and offset relative to the viewport in the New history entry. After the list renders on Back, restore that row and offset, falling back to a nearby row if the topic is now read. After a refresh, restore focus to the equivalent row with `focus({ preventScroll: true })` when the replaced row held focus.
+
 ## Improve sign-in form semantics for password managers
 
 1Password Universal Autofill failed in the macOS prototype while the same setup worked in other apps. The hosted sign-in form exposes an unnamed email field in macOS accessibility and marks it as `autocomplete="email"`, although the value is the account username. Associate each visible label with its input and use `autocomplete="username"` for the email step. Preserve `autocomplete="current-password"` on the password step.
@@ -30,13 +44,25 @@ The label and autocomplete changes are implemented in the prototype shell and th
 
 The corrected fields still did not autofill in the Mac prototype. The Mac-specific 1Password investigation is tracked in the OpenSpec post-evaluation follow-ups.
 
+### Proposed code change
+
+In `renderLogin`, pair each form label with an input ID. On the email step use `<label for="login-email">…</label><input id="login-email" type="email" name="email" autocomplete="username" …>`. On the password step use an explicit password label and keep `autocomplete="current-password"`. Make sure the second step still submits the account identifier with the password and preserves the existing sign-in and recovery responses.
+
 ## Let the sidebar and counters follow text size
 
 At the largest iPad accessibility text size, unread counts can outgrow their fixed-height badges, and the taller header can overlap the top of a docked panel. Let badges grow with their text and update the sidebar offset whenever the header height changes. Verify at standard and accessibility sizes with New docked and unread counts visible.
 
+### Proposed code change
+
+In `dcamp.css`, give `.ra-pip` an `em`-based minimum block size, scalable padding and line height, and remove its fixed block height. Observe the sticky header with `ResizeObserver` and call the existing `measureTopbar` when it changes. Keep the sidebar offset tied to `--topbar-h`.
+
 ## Show the exact three-digit count in New
 
 The New badge shows `99+` for every count above 99, although a count such as `999` uses the same number of characters. Show the exact number of topics with unread posts through 999. Verify the Home button and docked New badge at 99, 100, 999, and 1,000, including compact iPhone widths and large text sizes.
+
+### Proposed code change
+
+Update `nfySetPip` to use `n > 999 ? "999+" : String(n)`. Keep the exact count in the accessible label. Apply the policy to Home New and docked New for You, including their refresh updates.
 
 ## Preserve reading position during text reflow
 
@@ -46,9 +72,17 @@ The current prototype captures the visible paragraph relative to the sticky head
 
 When the reply editor is focused, keep it visible through reflow while retaining its selection. At the largest iPhone text size, let the composer heading and Add comment button wrap within the panel. The native prototype verified both behaviors on the iPhone simulator.
 
+### Proposed code change
+
+Wrap SPA-controlled text-size changes in a capture-and-restore helper. Save a stable visible reply or paragraph and its offset below the sticky toolbar, then correct by the offset difference after reflow. Apply the same strategy to externally triggered size changes using the last visible anchor. Cancel pending correction on intentional scrolling or route changes. With a focused `trix-editor`, keep the editor instance and focus, preserve its selected range, and bring the active line into view. Let the composer heading and action row wrap with `flex-wrap: wrap` and allow their text children to shrink with `min-width: 0`.
+
 ## Start linked replies below the toolbar
 
 New opens a topic at its first unread reply. The hosted SPA centers direct replies, so the beginning of a long reply can be above the iPhone viewport. Align all direct replies just below the toolbar and allow enough page scroll for a short final reply to reach that position. Verify a long reply from New, a short reply from Bookmarks, and a late-loading image above the target. The prototype applies this behavior to direct reply links.
+
+### Proposed code change
+
+In `viewMessage` → `landOnComment`, use `scrollIntoView({ behavior: "auto", block: "start" })` with `scroll-margin-block-start` set from the toolbar height. Size a trailing spacer only when a final target cannot scroll up to that inset. During late layout shifts, compare the reply's top with the inset and correct the offset while the route still matches and the reader has not scrolled. Apply the path to both reply URL forms and Commons discussion links.
 
 ## Offer retry when a thread fails to load
 
@@ -60,6 +94,10 @@ The native pull-to-refresh handler reloads the document. If the thread request f
 
 If a reply request returns an expired-session response, the SPA displays the warning and reaches sign-in after a document reload. Verify that the shared page can enter sign-in when it receives the expiry response, keep the reply URL as the return destination, and avoid continuing member requests under the expired session.
 
+### Proposed code change
+
+Handle failures in `viewMessage` with its original `id`, `commentId`, and `showAll` options. For the initial load, replace the loading state with a retry button that invokes the same request without pushing a route. For Load all messages, keep the existing thread and restore the button's enabled state in the rejection path. Add a same-thread refresh path that retains the current DOM while fetching and restores the visible reply anchor after success. Route a confirmed session-expiry response through the sign-in handler using the current same-origin reply URL as the return destination, and stop member polling while signed out.
+
 ## Restore search filters when returning from a result
 
 Opening a search result and going Back restores the query but resets content types, age, and sort. Store the selected filters with the history entry and apply them before making the search request on return. Verify that using Enter to search, changing filters, opening a reply, and going Back restores the same narrowed results and ordering.
@@ -68,11 +106,19 @@ Implemented in the prototype shell and local SPA. The offline check verifies one
 
 The shipped Android client's `SearchView` also retains the current results, list position, and any completed Derek answer when returning from a result. Verify whether the shared page can restore those in-session values on Back while refreshing results when the user changes the query or filters.
 
+### Proposed code change
+
+In `viewSearch`, merge query, types, age, sort, forum and person into the current `history.state` when they change. Restore them before the first request or facet render on Back. Keep results, scroll position, and the completed Derek answer in memory for that entry, keyed by the full filter state. Invalidate the cached view when the query or filters change, and ignore responses from a search that was superseded.
+
 ## Keep compact Search and toolbar controls within the viewport
 
 On the iPhone 17 simulator, Search showed a partially clipped submit button and account control. The pinned SPA with the prototype Back button also placed the account control beyond the edge at 320 CSS pixels. Let the toolbar wrap when its controls need more room, and check that the Search input row can shrink with its container.
 
 Verify the full Search button, account control and menu, and Back control at 320 and 390 CSS pixels. Repeat with large text, a translated interface, and a topic open. The prototype shell now wraps the toolbar at compact widths.
+
+### Proposed code change
+
+In `dcamp.css`, allow the compact `.topbar-inner` and `.topbar-right` flex rows to wrap. Preserve usable hit areas for icon buttons. Give the Search field's flex item `min-width: 0` and let the submit button wrap as a whole onto the next row. Keep DOM and keyboard order unchanged when rows wrap.
 
 ## Restore the Problems status when returning from a topic
 
@@ -82,6 +128,10 @@ Store the Problems status with the list's history entry and apply it before requ
 
 The prototype restores the saved status after the pinned view renders. Applying it before the first request remains a shared SPA improvement.
 
+### Proposed code change
+
+In `viewProject`, seed the Problems `st.status` from history state scoped to that project, accepting only a status represented by the existing tabs and defaulting to Unsolved. When a member selects a status, merge it into the current history entry and reset pagination. Use the restored status alongside `forumFilterParams()` on the first request.
+
 ## Preserve unsaved comment edits when leaving a thread
 
 In the compact compose fixture, a rejected edit kept the revised text in the inline editor for retry. Using Back with an unsaved edit discarded the revision. Reopening Edit showed the last saved reply.
@@ -90,9 +140,17 @@ Keep a separate draft for each signed-in member and edited comment. Restore it w
 
 The prototype overlay passed these checks in the intercepted compose fixture. The shared deployed SPA still needs the behavior.
 
+### Proposed code change
+
+In `editComment`, reuse `draftLoad`, `draftWire`, and `draftClear` with a key scoped to the signed-in member and comment ID. Flush a pending snapshot before leaving. On save, capture the submitted draft revision and clear storage only if that revision still matches when the request succeeds. Explicit Cancel clears the draft immediately.
+
 ## Preserve mention formatting when restoring a draft
 
 Restoring a reply via Back retained the mention and quote attribution links, but Trix added bold formatting to both profile links on reload. Keep the serialized formatting stable when loading draft HTML, including when the author explicitly bolds a mention. Verify a reply with a quote attribution, a regular mention, and a bold mention across Back and reopen, then compare the submitted formatting to the draft.
+
+### Proposed code change
+
+Trace mention and quote attribution HTML through `draftWire`, the `richEditor` draft load, and `getHTML()` on submit. Add a round-trip test that compares link text, target and bold state at each point. If Trix changes weight during import, preserve the link's original inline emphasis in the draft representation and restore that emphasis after editor initialization. Keep intentional bold mentions and normal quote links distinct.
 
 ## Let members leave regional and roaster forums
 
@@ -102,21 +160,40 @@ Add a Leave action for joined regional and roaster forums. After the service con
 
 Verify that a member can join and then leave each forum type, that Home and discovery reflect the new state immediately, and that both lists still agree after reload. The native prototype exposes Leave forum on a joined forum’s page. Its fixture verifies removal, retry after failure, and discovery after Home reload.
 
+### Proposed code change
+
+In `viewProject`, show Leave forum only for a joined opt-in regional or roaster board. Confirm the action, then call `api("project_leave", { id: pid }, "POST")`. On success invalidate the cached Home and discovery membership lists and return to an available route if access changed. On failure keep the board visible and re-enable Leave.
+
 ## Name settings fields and notification controls for assistive technology
 
 In My settings, Display name and About me have visible labels that are separate from their inputs. The notification checkboxes also lack accessible names identifying the event and channel. Associate the profile labels with their controls and give each notification checkbox a name that includes its row and column.
 
 Verify that the profile fields can be located by their visible labels and that a screen reader announces both the event and channel while tabbing through the notification matrix. Check both posting and read-only member settings. The native prototype adds these names and verifies them in both settings roles.
 
+### Proposed code change
+
+In `viewSettings`, use `for="set-name"` and `for="set-about"` on the existing profile labels. Assign IDs to each notification event heading and channel heading, then set each checkbox's `aria-labelledby` to the matching pair. Keep the visible labels and use their translated text for the accessible name.
+
 ## Verify saved Basecamp notice templates reopen in the editor
 
 In the offline Basecamp notices fixture, a saved template returned by the mocked `bc_notice_get` sometimes left the Trix editor blank. The fixture enters text directly to verify preview and apply. Reproduce against an approved admin test environment after prototype evaluation. If confirmed, load the saved template after the active editor initializes and surface any load failure. Verify both menu entry and direct-link entry, then check that preview uses the saved text on the first attempt.
 
+### Proposed code change
+
+If the approved admin test reproduces the issue, update `viewBcNotices` to apply `bc_notice_get` to the connected editor after both the request and Trix initialization complete. Guard against an old view's callback writing into a replacement editor. Let failures reach the existing error UI instead of swallowing them. Keep Preview and Save disabled until the saved template has loaded, then read the current editor value through `tmpl.getHTML()`.
 
 ## Clear an unread mention when opened from See all activity
 
 Opening a mention from the bell marks that notification read. Opening the same unread row from the full Activity feed navigates to the destination without sending the row’s read IDs. The shipped iOS app marks the row read from either view. Reuse the bell’s read handler when activating a full-feed row. Verify that only that mention clears, unrelated rows stay unread, and Back restores the updated list.
 
+### Proposed code change
+
+In `loadActivityInto`, wire unread row activation to the same scoped read operation as the bell. Reuse the ID and reaction-roundup handling in `bellRead` and allow the shared read operation to reject so the caller can tell whether it succeeded. Refresh unread counts and update the affected row after the write succeeds. Keep the anchor's normal behavior for opening its destination and preserve unread state if the request fails.
+
 ## Announce reaction counts and selection
 
 The shipped iOS app announces each reaction once with its total count and whether the member selected it. Add the equivalent accessible name and pressed state when the SPA renders reaction buttons. Verify a selected reaction, a repeated text note, and an emoji with an overflow count. The native prototype adds these attributes to the hosted page.
+
+### Proposed code change
+
+Add the attributes in `boostsHtml`, where it renders grouped reaction buttons, so a rerender after `sendBoost` updates them too. Use the translated emoji or note label and the exact total for `aria-label`. Set `aria-pressed` from the current member's reaction, and keep visible counts and overflow presentation independent of the accessible total.
