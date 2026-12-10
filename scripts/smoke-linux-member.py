@@ -24,12 +24,23 @@ class Dcamp:
         self.app = app
 
     def wait(self, name, role=None, timeout=15):
+        def matches(node):
+            if role is not None and node.getRole() != role:
+                return False
+            if name in (node.name or ""):
+                return True
+            if role is None:
+                try:
+                    return name in node.queryText().getText(0, -1)
+                except NotImplementedError:
+                    pass
+            return False
+
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if self.app.poll() is not None:
                 raise RuntimeError(f"dcamp exited with {self.app.returncode} waiting for {name}")
-            match = find(pyatspi.Registry.getDesktop(0), lambda node:
-                         name in (node.name or "") and (role is None or node.getRole() == role))
+            match = find(pyatspi.Registry.getDesktop(0), matches)
             if match is not None:
                 return match
             time.sleep(0.2)
