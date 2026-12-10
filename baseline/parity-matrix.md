@@ -67,8 +67,10 @@ Use the [SwiftUI source control inventory](ios-controls.md) to verify member-fac
 
 | Target | First package | Verification |
 | --- | --- | --- |
-| Windows x64 | NSIS installer | Install and launch with WebView2, then verify member-facing and native desktop parity with macOS. |
-| Linux x64 | Debian or Ubuntu package | Install and launch with WebKitGTK 4.1, then verify member-facing and native desktop parity with macOS. |
+| Windows x64 | NSIS installer | Installed on Windows Server 2022 and reached the hosted sign-in screen in WebView2. Signed-in flows and native desktop controls still need verification. |
+| Linux x64 | Debian or Ubuntu package | Installed on Ubuntu 22.04 and reached the hosted sign-in screen in WebKitGTK 4.1. Signed-in flows and native desktop controls still need verification. |
+
+The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/runs/48440168618) downloaded both packages from [release build 48430484579](https://github.com/skialpine/dcamp-proto/actions/runs/48430484579) and confirmed the sign-in heading through each platform’s accessibility API.
 
 - Native link sharing (partial): the Mac prototype opened the system share sheet from a topic’s Actions menu. AirDrop, Mail, and Messages were available, and the sheet was dismissed without sending. The offline SPA test verified that Share link uses the canonical topic permalink. The Apple-native path compiled on iOS. Runtime iPhone/iPad validation and Android, Windows, Linux, and browser sharing checks remain open.
 - NAV-01 (partial): enabled native WKWebView history swipes, matching the prior Apple web wrapper. The pinned SPA fixture verified both the toolbar Back button and a history traversal restore inline New without revealing Home first. Rebuilt macOS and iOS. Physical swipe and trackpad verification remain open.

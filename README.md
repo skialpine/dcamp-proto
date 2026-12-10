@@ -99,6 +99,8 @@ Continue building iOS and macOS locally for development using the commands above
 
 Before tagging a release, update the app versions and add the matching version to [CHANGELOG.md](CHANGELOG.md), with **Major changes** and **Bug fixes** since the previous release. Pushing a `v*` version tag runs the full matrix. A manual run builds every target for the selected ref and uses the package version for the notes when the ref is a branch.
 
+Run **Native desktop smoke** with the run ID of a completed **Release build** to install its Windows and Linux packages on fresh GitHub runners and confirm that each reaches the hosted sign-in screen.
+
 Native jobs use disk-backed sccache for Rust compilation, with one GitHub Actions cache archive per platform. Android also caches Gradle dependencies. The first run populates the archives, and later runs can reuse compatible outputs. Review the sccache post-job statistics for hits and misses. The separate Compiler cache diagnostic workflow checks the per-object backend without affecting releases.
 
 The workflow uploads a universal Mac DMG, iPhone/iPad device archive, Android APK and AAB, Windows x64 installer, Linux x64 Debian package, browser SPA output, and release notes. It also puts the notes in the run summary. A successful version-tag run attaches all packages and a zipped SPA to a draft GitHub Release with the changelog notes. Review the draft to publish it. Manual runs upload Actions artifacts. The iOS archive and Android release packages require distribution signing, and the macOS DMG is unnotarized.
