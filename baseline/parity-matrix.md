@@ -7,6 +7,7 @@ This is a source-backed starting matrix. Each row remains open until its applica
 | AUTH-01 | SPA `showLoggedOut`; Swift `LoginView`, `OAuthService`, `SessionStore` | Sign in, relaunch or reload, then sign out. Verify the same account and session persist until logout and private routes require authentication afterward. | Account | All |
 | READ-01 | SPA `route`, `viewMessage`; Swift `ThreadReadingUITests` | Open first-visit, unread, and fully read topics. Verify the starting position and subsequent server read state. | Account with controlled read state | All |
 | READ-02 | SPA `route`; Swift `ReplyLinkUITests` | Open a reply permalink with images above the reply. Verify the target stays anchored as images load and normal scrolling releases the anchor. | Visible thread and reply | All |
+| READ-02A | SPA `viewMessage`, `showError`; iOS v1.41 `ThreadLoadErrorUITests` | Fail the first load of a reply link and recover to the same reply. Separately fail a refresh and verify the visible thread stays available. Expire the session and verify sign-in. | Intercepted responses for temporary failure, refresh failure, and expired authentication | All |
 | READ-03 | SPA `slugMiss` | Enter a stale topic slug. Verify an all-time search for the slug's words. | Stale or missing slug | All |
 | READ-04 | SPA `openFilterPopup`, `viewProject`; Swift `FilterSheet`, `ForumFilterStore` | Apply, save, reload, and delete board filters. Verify filtered results and persistence appropriate to the baseline. | Board and account | All |
 | READ-05 | SPA `viewBookmarks`; Swift `BookmarkUITests` | Save a topic and one of its replies independently. Remove the reply bookmark and open the topic bookmark. Verify the topic bookmark persists across clients. | Account, including read-only posting role | All |
@@ -74,6 +75,8 @@ The [baseline record](README.md) identifies the shipped iOS and Android releases
 - NATIVE-01B (partial): the native View menu commands build in the Mac app. An offline browser fixture passed size increase, decrease, reset, persistence, and draft text retention. Verified the rebuilt Mac View menu exposes all three commands. A follow-up offline production-CSS fixture reproduced and then prevented cumulative shrinking of Home’s Show summary button at the minimum, including while the label rerenders. The user confirmed the cumulative shrinking issue was fixed on the relaunched Mac build. Other accelerator and draft checks remain open.
 
 ## Desktop build targets
+
+The [beta.2 tagged release run](https://github.com/skialpine/dcamp-proto/actions/runs/48449313971) successfully uploaded the macOS, iOS, Android, Windows, Linux, and SPA builds and the matching release notes. Local development builds also succeeded for signed standalone iOS and Apple Silicon macOS.
 
 | Target | First package | Verification |
 | --- | --- | --- |
@@ -179,4 +182,4 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 - Use the existing intercepted SPA data for signed-in desktop checks. Follow the original client's offline UI-test pattern: launch the actual app with a fresh test session, exercise user-visible controls, and keep fixture traffic isolated from production. Keep the release-package sign-in smoke check as a separate job.
 - Check that opening Search from Home and Bookmarks brings up the software keyboard where expected on phones. The offline fixture verifies focus from both entry points.
 - Check reading position in the visible window for first visit, unread, fully read, and exact reply links. The original tests assert that the intended reply is on screen and also verify that a recoverable first-load failure still lands on the linked reply.
-- Exercise first-load failure, a failed refresh of a visible topic, and expired sign-in separately. The original tests check for a visible retry action, preservation of the already loaded conversation, and return to sign-in. Capture a screenshot and window accessibility tree on desktop UI-test failure.
+- Exercise first-load failure, a failed refresh of a visible topic, and expired sign-in separately. The intercepted reply-permalink fixture covers first-load failure and confirms that reloading opens the original reply. The missing retry action is tracked in SPA improvements. The original iOS tests also check preservation of the already loaded conversation and return to sign-in. Capture a screenshot and window accessibility tree on desktop UI-test failure.

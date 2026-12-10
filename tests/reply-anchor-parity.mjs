@@ -36,10 +36,11 @@ const comments = Array.from({ length: 24 }, (_, index) => {
   };
 });
 
-async function withReply(check, { long = false } = {}) {
+async function withReply(check, { long = false, failFirstLoad = false } = {}) {
   const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
   const writes = [];
   const errors = [];
+  let replyRequests = 0;
   const gates = new Map(images.map((path) => [path, Promise.withResolvers()]));
   try {
     const context = await browser.newContext({
@@ -68,6 +69,10 @@ async function withReply(check, { long = false } = {}) {
         }
         if (action === "message" && url.searchParams.get("id") === String(topic.id) &&
             url.searchParams.get("c") === String(targetId)) {
+          replyRequests++;
+          if (failFirstLoad && replyRequests === 1) {
+            return route.fulfill({ json: { ok: false, error: "Fixture thread temporarily unavailable" } });
+          }
           const thread = long ? comments.map((comment) => comment.id === targetId
             ? { ...comment, body: comment.body + "<p>More detail in the unread reply.</p>".repeat(40) }
             : comment) : comments;
@@ -102,6 +107,10 @@ async function withReply(check, { long = false } = {}) {
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(origin + replyPath, { waitUntil: "domcontentloaded" });
+    if (failFirstLoad) {
+      await expect(page.locator(".toast-warn")).toContainText("Fixture thread temporarily unavailable");
+      await page.reload({ waitUntil: "domcontentloaded" });
+    }
     const target = page.locator(`#c-${targetId}`);
     await expect(target).toContainText(`Fixture reply ${targetId}`, { timeout: 5000 });
     await expect(page.locator(".comment.flash")).toHaveAttribute("id", `c-${targetId}`, {
@@ -135,6 +144,13 @@ async function withReply(check, { long = false } = {}) {
     assert.deepEqual(errors, [], "uncaught browser errors");
   }
 }
+
+test("reloading after a failed thread load keeps the original reply destination", async () => {
+  await withReply(async ({ page, target }) => {
+    await expect(page).toHaveURL(origin + replyPath);
+    await expect(target).toBeInViewport();
+  }, { failFirstLoad: true });
+});
 
 test("a tall linked reply lands at its beginning and stays there as the thread settles", async () => {
   await withReply(async ({ page, target, position, release }) => {
