@@ -125,6 +125,7 @@ try {
   });
 
   const page = await context.newPage();
+  await page.addInitScript({ path: "src-tauri/src/activity-mention-read.js" });
   page.setDefaultTimeout(5000);
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const check = expect.configure({ timeout: 5000 });
@@ -208,6 +209,21 @@ try {
     { ids: "", boosts: "1" },
     { ids: "", boosts: null },
   ]);
+
+  items[0].read = 0;
+  items[1].read = 0;
+  await page.goto(origin + "/dcamp/activity");
+  const feedMention = panel.locator('.act-row[data-kind="mention"]');
+  await check(feedMention).toHaveClass(/unread/);
+  const [destination] = await Promise.all([
+    context.waitForEvent("page", { timeout: 5000 }),
+    feedMention.click(),
+  ]);
+  await check(destination).toHaveURL(origin + topicPath);
+  await check(feedMention.locator(".act-dot")).toHaveCount(0);
+  await check(rows.filter({ hasText: "Fixture followed reply" })).toHaveClass(/unread/);
+  assert.deepEqual(writes.slice(4), [{ ids: "31,32", boosts: null }]);
+  await destination.close();
 } finally {
   await browser.close();
   assert.deepEqual(unexpectedWrites, [], "unexpected write attempts");

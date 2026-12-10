@@ -184,7 +184,7 @@ If the approved admin test reproduces the issue, update `viewBcNotices` to apply
 
 ## Clear an unread mention when opened from See all activity
 
-Opening a mention from the bell marks that notification read. Opening the same unread row from the full Activity feed navigates to the destination without sending the row’s read IDs. The shipped iOS app marks the row read from either view. Reuse the bell’s read handler when activating a full-feed row. Verify that only that mention clears, unrelated rows stay unread, and Back restores the updated list.
+Opening a mention from the bell marks that notification read. Opening the same unread row from the full Activity feed navigates to the destination without sending the row’s read IDs. The shipped iOS app marks the row read from either view. Reuse the bell’s read handler when activating a full-feed row. Verify that only that mention clears, unrelated rows stay unread, and Back restores the updated list. The native overlay now clears a mention when its feed entry can be uniquely identified.
 
 ### Proposed code change
 

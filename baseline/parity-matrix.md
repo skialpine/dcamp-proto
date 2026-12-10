@@ -197,6 +197,8 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 
 - READ-02A (native retry, intercepted): a failed first load from an exact reply permalink displayed a persistent Try again button. Activating it recovered the same reply and preserved the history length. The native overlay uses the pinned SPA. A failed Load all messages request kept the visible replies and re-enabled the native button. A second click revealed the previously hidden replies. Keeping thread content visible through a failed refresh remains open.
 
+- Activity mentions (native overlay, intercepted): opening an unread mention from See all activity opened its topic and cleared only the matching notification IDs. The unrelated unread reply stayed unread.
+
 ## Evidence still needed
 
 - An authenticated member walkthrough of each reference client and applicable member feature-flagged walkthroughs of the SPA. Read-only source review cannot establish that every path is reachable under the deployed configuration.
