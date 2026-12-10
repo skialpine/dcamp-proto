@@ -89,7 +89,7 @@ The fixture terminates the app before removing request interception. Relaunch it
 
 Run `npx playwright install chromium` once, then `npm run test:spa`. The command runs the intercepted fixtures in parallel and reports each file separately. The fixtures exercise the pinned SPA and the shell’s shared controls, including navigation, search, unread feeds, posting permissions, drafts, and upload recovery. Every browser request is fulfilled locally or blocked.
 
-Run `npx playwright install webkit` and set `DCAMP_TEST_WEBKIT=1` when running the Search, Bookmarks, New, and attachment fixtures with Playwright. The Linux smoke workflow runs those fixtures in WebKitGTK alongside the installed app's sign-in and text-size checks. The attachment fixture receives WebKit's upload bytes over loopback.
+Run `npx playwright install webkit` and set `DCAMP_TEST_WEBKIT=1` when running the Search, Bookmarks, New, attachment, messaging, and Settings fixtures with Playwright. The Linux smoke workflow runs those fixtures in WebKitGTK alongside the installed app's sign-in and text-size checks. The attachment fixture receives WebKit's upload bytes over loopback.
 
 Remote notifications are disabled in normal builds. See the [deployment requirements](REMOTE-NOTIFICATIONS.md) for opt-in Apple and Android builds and provider verification.
 
@@ -101,7 +101,7 @@ Continue building iOS and macOS locally for development using the commands above
 
 Before tagging a release, update the app versions and add the matching version to [CHANGELOG.md](CHANGELOG.md), with **Major changes** and **Bug fixes** since the previous release. Pushing a `v*` version tag runs the full matrix. A manual run builds every target for the selected ref and uses the package version for the notes when the ref is a branch.
 
-Run **Native desktop smoke** with the run ID of a completed **Release build** to install its Windows and Linux packages on fresh GitHub runners and confirm that each reaches the hosted sign-in screen.
+Run **Native desktop smoke** with the run ID of a completed **Release build** to install its Windows and Linux packages on fresh GitHub runners. The workflow checks the hosted sign-in screen and text-size shortcuts, then exercises member flows in isolated fixtures. The installed Linux app uses a loopback HTTPS server inside a network namespace. The installed Windows WebView2 intercepts requests against a temporary browser profile.
 
 Native jobs use disk-backed sccache for Rust compilation, with one GitHub Actions cache archive per platform. Android also caches Gradle dependencies. The first run populates the archives, and later runs can reuse compatible outputs. Review the sccache post-job statistics for hits and misses. The separate Compiler cache diagnostic workflow checks the per-object backend without affecting releases.
 
