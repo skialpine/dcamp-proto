@@ -17,6 +17,9 @@ const assets = new Map([
 ].map((file) => [file, readAsset(file)]));
 
 const member = { id: 1, name: "Fixture Member" };
+const temporaryError = "Fixture thread temporarily unavailable";
+const expiredError = "Please log in to continue";
+const pullToRefresh = readFileSync(new URL("../src-tauri/src/pull-to-refresh.js", import.meta.url), "utf8");
 const author = { id: 2, name: "Fixture Peer" };
 const forum = { id: 8, slug: "general-forum", name: "General Forum", kind: "core" };
 const topic = {
@@ -37,11 +40,12 @@ const comments = Array.from({ length: 24 }, (_, index) => {
   };
 });
 
-async function withReply(check, { long = false, failFirstLoad = false, collapsed = false } = {}) {
+async function withReply(check, { long = false, collapsed = false, failure } = {}) {
   const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
   const writes = [];
   const errors = [];
   let replyRequests = 0;
+  const expired = failure === "expired";
   const entryPath = collapsed ? topicPath : replyPath;
   const gates = new Map(images.map((path) => [path, Promise.withResolvers()]));
   try {
@@ -80,8 +84,12 @@ async function withReply(check, { long = false, failFirstLoad = false, collapsed
         if (action === "message" && url.searchParams.get("id") === String(topic.id) &&
             url.searchParams.get("c") === String(targetId)) {
           replyRequests++;
-          if (failFirstLoad && replyRequests === 1) {
-            return route.fulfill({ json: { ok: false, error: "Fixture thread temporarily unavailable" } });
+          if (expired && replyRequests === 1) {
+            return route.fulfill({ status: 401, json: { ok: false, error: expiredError } });
+          }
+          if ((failure === "first-load" && replyRequests === 1) ||
+              (failure === "refresh" && replyRequests === 2)) {
+            return route.fulfill({ json: { ok: false, error: temporaryError } });
           }
           const thread = long ? comments.map((comment) => comment.id === targetId
             ? { ...comment, body: comment.body + "<p>More detail in the unread reply.</p>".repeat(40) }
@@ -91,7 +99,9 @@ async function withReply(check, { long = false, failFirstLoad = false, collapsed
         if (data) return route.fulfill({ json: { ok: true, ...data } });
       }
       if (url.origin === origin && url.pathname === entryPath && request.isNavigationRequest()) {
-        return route.fulfill({ body: html, contentType: "text/html" });
+        const body = expired && replyRequests
+          ? html.replace("window.DCAMP_AUTHED = 1;", "window.DCAMP_AUTHED = 0;") : html;
+        return route.fulfill({ body, contentType: "text/html" });
       }
       if (url.origin === origin && request.resourceType() === "image" && gates.has(url.pathname)) {
         await gates.get(url.pathname).promise;
@@ -117,12 +127,12 @@ async function withReply(check, { long = false, failFirstLoad = false, collapsed
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(origin + entryPath, { waitUntil: "domcontentloaded" });
-    if (collapsed) {
+    if (collapsed || expired) {
       await check({ page });
       return;
     }
-    if (failFirstLoad) {
-      await expect(page.locator(".toast-warn")).toContainText("Fixture thread temporarily unavailable");
+    if (failure === "first-load") {
+      await expect(page.locator(".toast-warn")).toContainText(temporaryError);
       await page.reload({ waitUntil: "domcontentloaded" });
     }
     const target = page.locator(`#c-${targetId}`);
@@ -159,6 +169,26 @@ async function withReply(check, { long = false, failFirstLoad = false, collapsed
   }
 }
 
+test("reloading an expired reply link shows sign-in at the original destination", async () => {
+  await withReply(async ({ page }) => {
+    await expect(page.locator(".toast-warn")).toContainText(expiredError);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "Welcome to dcamp" })).toBeVisible();
+    await expect(page).toHaveURL(origin + replyPath);
+    await expect(page.locator(".msg-detail")).toHaveCount(0);
+  }, { failure: "expired" });
+});
+
+test("reloading after a failed native pull-to-refresh returns to the exact reply", async () => {
+  await withReply(async ({ page, target }) => {
+    await page.evaluate(pullToRefresh);
+    await expect(page.locator(".toast-warn")).toContainText(temporaryError);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(origin + replyPath);
+    await expect(target).toBeInViewport();
+  }, { failure: "refresh" });
+});
+
 test("a failed Load all keeps the collapsed thread and its visible replies", async () => {
   await withReply(async ({ page }) => {
     const subject = page.getByRole("heading", { name: topic.subject });
@@ -180,7 +210,7 @@ test("reloading after a failed thread load keeps the original reply destination"
   await withReply(async ({ page, target }) => {
     await expect(page).toHaveURL(origin + replyPath);
     await expect(target).toBeInViewport();
-  }, { failFirstLoad: true });
+  }, { failure: "first-load" });
 });
 
 test("a tall linked reply lands at its beginning and stays there as the thread settles", async () => {
