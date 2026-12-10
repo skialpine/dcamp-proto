@@ -65,7 +65,8 @@ sudo ip netns exec "$namespace" runuser -u "$(id -un)" -- env \
     for attempt in {1..15}; do
       kill -0 "$fixture_pid"
       if curl --noproxy "*" -fsS --max-time 1 https://decentespresso.com/health >/dev/null; then
-        dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/smoke-linux-member.py
+        DCAMP_LINUX_FIXTURE_LOG="$log" \
+          xvfb-run -a dbus-run-session -- /usr/bin/python3 scripts/smoke-linux-member.py
         test "$(grep -c "^message id=10 c=21$" "$log")" -ge 3
         exit
       fi

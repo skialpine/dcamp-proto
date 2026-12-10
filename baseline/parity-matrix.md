@@ -183,7 +183,7 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 - An authenticated member walkthrough of each reference client and applicable member feature-flagged walkthroughs of the SPA. Read-only source review cannot establish that every path is reachable under the deployed configuration.
 - Controlled test data for write flows, with fixture or approved test environment coverage for member-facing account changes.
 - Native device evidence and provider-backed push verification. Keep per-target results open until those checks run.
-- Windows and Linux live member walkthroughs against the signed-in SPA benchmark. At regular width, verify the saved New panel and dismissal without route changes. Verify that narrowing the window keeps New and Bookmarks reachable. Installed Linux remains to be checked for native file selection and external link handoff.
+- Windows and Linux live member walkthroughs against the signed-in SPA benchmark. At regular width, verify the saved New panel and dismissal without route changes. Verify that narrowing the window keeps New and Bookmarks reachable. Installed Linux still needs successful selection and upload of an attachment. Canceling the Linux chooser and handing off an external link to the desktop URL handler passed in the Debian 12 package fixture.
 
 ### Test cases to carry over from the original iOS client
 

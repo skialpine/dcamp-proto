@@ -1,7 +1,9 @@
 """Exercise member navigation through the installed Linux app's accessibility tree."""
 
+import os
 import subprocess
 import time
+from pathlib import Path
 
 import pyatspi
 
@@ -19,14 +21,25 @@ def find(accessible, predicate):
     return None
 
 
+def wait_for_fixture_event(event):
+    log = Path(os.environ["DCAMP_LINUX_FIXTURE_LOG"])
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        if event in log.read_text().splitlines():
+            return
+        time.sleep(0.2)
+    raise RuntimeError(f"The fixture did not receive {event}")
+
+
 class Dcamp:
     def __init__(self, app):
         self.app = app
 
-    def wait(self, name, role=None, timeout=15):
+    def wait(self, name, role=None, timeout=15, actionable=False):
         def matches(node):
             if role is not None and node.getRole() != role:
-                return False
+                if not actionable or not node.getState().contains(pyatspi.STATE_FOCUSABLE):
+                    return False
             if name in (node.name or ""):
                 return True
             if role is None:
@@ -45,17 +58,41 @@ class Dcamp:
                 return match
             time.sleep(0.2)
         names = []
-        find(pyatspi.Registry.getDesktop(0), lambda node: names.append(node.name) if node.name else None)
+        find(pyatspi.Registry.getDesktop(0), lambda node:
+             names.append((node.getRoleName(), node.name)) if node.name else None)
         raise RuntimeError(f"Timed out waiting for {name}; visible elements: {names[:35]}")
 
-    def click(self, name, role):
-        item = self.wait(name, role)
-        action = item.queryAction()
-        if not action.nActions or not action.doAction(0):
+    def click(self, name, role, *, use_pointer=False):
+        item = self.wait(name, role, actionable=True)
+        if not use_pointer:
+            try:
+                action = item.queryAction()
+                if action.nActions and action.doAction(0):
+                    return
+            except NotImplementedError:
+                pass
+        bounds = item.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+        if bounds.width <= 0 or bounds.height <= 0:
             raise RuntimeError(f"Could not activate {name}")
+        subprocess.run(["xdotool", "mousemove", str(bounds.x + bounds.width // 2),
+                        str(bounds.y + bounds.height // 2), "click", "1"], check=True)
 
 
 def main():
+    profile = Path(os.environ["DCAMP_LINUX_FIXTURE_LOG"]).resolve().parent
+    if (
+        Path(os.environ["XDG_DATA_HOME"]).resolve() != profile / "data"
+        or Path(os.environ["XDG_CONFIG_HOME"]).resolve() != profile / "config"
+    ):
+        raise RuntimeError("Run the member checks with the isolated fixture profile")
+    applications = profile / "data" / "applications"
+    applications.mkdir(parents=True, exist_ok=True)
+    handler = applications / "dcamp-fixture-browser.desktop"
+    handler.write_text(
+        "[Desktop Entry]\nType=Application\nName=dcamp fixture browser\n"
+        'Exec=/usr/bin/curl --noproxy "*" --fail --user-agent dcamp-fixture-handler %u\nMimeType=x-scheme-handler/https;\n'
+    )
+    subprocess.run(["gio", "mime", "x-scheme-handler/https", handler.name], check=True)
     with subprocess.Popen(["dcamp-prototype"]) as app:
         try:
             ui = Dcamp(app)
@@ -72,6 +109,10 @@ def main():
             subprocess.run(["xdotool", "key", "Return"], check=True)
             ui.click("Fixture pressure topic", pyatspi.ROLE_LINK)
             ui.wait("Fixture linked reply")
+            ui.click("Attach files", pyatspi.ROLE_PUSH_BUTTON, use_pointer=True)
+            ui.click("Cancel", pyatspi.ROLE_PUSH_BUTTON)
+            ui.wait("Fixture linked reply")
+            print("Installed Linux app opened and canceled the native file dialog.", flush=True)
             ui.click("Go back", pyatspi.ROLE_PUSH_BUTTON)
             ui.wait("Fixture pressure topic", pyatspi.ROLE_LINK)
             print("Installed Linux app opened an exact Search reply and Back restored the result.", flush=True)
@@ -88,6 +129,12 @@ def main():
             ui.click("Go back", pyatspi.ROLE_PUSH_BUTTON)
             ui.wait("New", pyatspi.ROLE_PUSH_BUTTON)
             print("Installed Linux app opened the first unread reply from New and returned Home.", flush=True)
+
+            ui.click("Help", pyatspi.ROLE_LINK)
+            ui.click("Install instructions", pyatspi.ROLE_LINK, use_pointer=True)
+            wait_for_fixture_event("external link /downloads")
+            ui.wait("Install instructions", pyatspi.ROLE_LINK)
+            print("The Linux desktop handler received the external URL and dcamp stayed on Help.", flush=True)
         finally:
             if app.poll() is None:
                 app.terminate()

@@ -39,10 +39,10 @@ const replyLink = `#/message/${topic.id}?c=${reply.id}`;
 const topicRoute = { id: topic.id, project_id: forum.id, slug: topic.slug, board_slug: forum.slug };
 const pages = new Set([
   "/dcamp", "/dcamp/", "/dcamp/search", `/dcamp/search/${encodeURIComponent(query)}`,
-  "/dcamp/bookmarks", topicPath, `${topicPath}/${reply.id}`,
+  "/dcamp/bookmarks", "/dcamp/help", topicPath, `${topicPath}/${reply.id}`,
 ]);
 const reads = {
-  bootstrap: { me: member, projects: [forum], categories: [], lang: "en", bc_linked: 1,
+  bootstrap: { me: member, projects: [forum], categories: [], lang: "en", bc_linked: 1, can_post: 1,
     ui_prefs: { dcamp_sidebar: "" } },
   projects: { projects: [forum] },
   categories: { categories: [] },
@@ -112,6 +112,12 @@ const server = createServer({
   }
   if (url.pathname === "/health" && [host, "127.0.0.1"].includes(requestHost)) {
     return send(response, 200, "text/plain", "ok");
+  }
+  if (requestHost === host && url.pathname === "/downloads") {
+    if (request.headers["user-agent"] === "dcamp-fixture-handler") {
+      console.log("external link /downloads");
+    }
+    return send(response, 200, "text/plain", "Fixture external page");
   }
   if (requestHost === host && url.pathname === "/support/dcamp/api.adp") {
     const data = apiFixture(url.searchParams);
