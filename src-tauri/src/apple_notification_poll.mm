@@ -307,7 +307,7 @@ extern "C" void dcamp_apple_configure_poll(const char *identifier, const char *o
                 scheduler.repeats = YES;
                 [scheduler scheduleWithBlock:^(NSBackgroundActivityCompletionHandler completeActivity) {
                     dispatch_async(dispatch_get_main_queue(), ^{
-                        refresh(^(BOOL success) {
+                        refresh(^(BOOL) {
                             completeActivity(NSBackgroundActivityResultFinished);
                         }, ^(dispatch_block_t expire) {
                             // Bound WebKit cookie lookup as well as the two HTTP requests.
