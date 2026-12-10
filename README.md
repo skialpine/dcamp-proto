@@ -34,7 +34,7 @@ With an Apple Development team configured in Xcode, set `APPLE_DEVELOPMENT_TEAM`
 npm run tauri -- ios build --debug --ci --export-method debugging
 ```
 
-The signed IPA passed signature verification and launched on the paired iPhone after replacing the old sideloaded dcamp build. The device still needs an authenticated session persistence and Trix reply with attachment check.
+The signed IPA passed signature verification and launched on the paired iPhone after replacing the old sideloaded dcamp build. The user verified that a signed-in session survived a cold relaunch. A Trix reply with an attachment is still pending live verification.
 
 ### iOS share-sheet intake
 

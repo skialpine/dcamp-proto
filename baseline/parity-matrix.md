@@ -196,7 +196,7 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 - An authenticated member walkthrough of each reference client and applicable member feature-flagged walkthroughs of the SPA. Read-only source review cannot establish that every path is reachable under the deployed configuration.
 - Controlled test data for write flows, with fixture or approved test environment coverage for member-facing account changes.
 - Native device evidence and provider-backed push verification. Keep per-target results open until those checks run.
-- Windows and Linux live member walkthroughs against the signed-in SPA benchmark. At regular width, verify the saved New panel and dismissal without route changes. Verify that narrowing the window keeps New and Bookmarks reachable. The installed Linux app canceled its native chooser and handed off a link to the desktop URL handler on Debian 12 and Ubuntu 22.04. The Debian 12 package also selected a PNG in the native chooser and uploaded the exact bytes to the isolated fixture.
+- Windows and Linux live member walkthroughs against the signed-in SPA benchmark. At regular width, verify the saved New panel and dismissal without route changes. Verify that narrowing the window keeps New and Bookmarks reachable. The installed Linux app canceled its native chooser and handed off a link to the desktop URL handler on Debian 12 and Ubuntu 22.04. Both packages selected a PNG in the native chooser and uploaded the exact bytes to the isolated fixture. [Ubuntu smoke job](https://github.com/skialpine/dcamp-proto/actions/runs/48614053327/job/149393966603)
 
 ### Test cases to carry over from the original iOS client
 
