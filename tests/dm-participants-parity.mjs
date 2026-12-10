@@ -182,8 +182,13 @@ try {
       await page.locator(".recipient-row").getByText(guest.name, { exact: true }).click();
       assert.equal(await add.textContent(), "Add to conversation (1)");
 
-      await add.click();
-      await page.getByText(inviteDenied, { exact: true }).waitFor();
+      const [deniedInvitation] = await Promise.all([
+        page.waitForResponse((response) =>
+          new URL(response.url()).searchParams.get("action") === "dm_invite"),
+        page.locator(".toast").filter({ hasText: inviteDenied }).waitFor({ state: "attached" }),
+        add.click(),
+      ]);
+      assert.equal(deniedInvitation.status(), 403);
       assert.ok(await heading.isVisible());
       assert.ok(await page.locator(".picker-chosen").getByText(guest.name, { exact: true }).isVisible());
       assert.equal(await historyDays.inputValue(), "3");
