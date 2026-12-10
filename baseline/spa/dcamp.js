@@ -1075,6 +1075,17 @@
   }
   // text boost = has letters/digits but is NOT a fa: icon (icons aren't shrunk)
   function isTextBoost(s) { return /[A-Za-z0-9]/.test(s || "") && String(s).indexOf("fa:") !== 0; }
+  // A reaction shows its emoji once per person who left it (two hearts = ❤️❤️), not a
+  // count (John, 2026-12-10). Past BOOST_RUN_MAX the rest is "+N", so a much-loved post
+  // doesn't fill a line. A text reaction shows once, with "×N" when several left it.
+  var BOOST_RUN_MAX = 8;
+  function boostRun(content, count) {
+    count = Math.max(1, +count || 1);
+    if (isTextBoost(content)) return boostGlyph(content) + (count > 1 ? ' <span class="n">×' + count + "</span>" : "");
+    var shown = Math.min(count, BOOST_RUN_MAX), g = boostGlyph(content), out = "";
+    for (var i = 0; i < shown; i++) out += '<span class="g">' + g + "</span>";
+    return out + (count > shown ? ' <span class="n">+' + (count - shown) + "</span>" : "");
+  }
   function boostsHtml(boosts, ptype, pid, hideAdd) {
     var list = (boosts && boosts.list) || [];
     var mine = (boosts && boosts.mine) || "";
@@ -1092,7 +1103,7 @@
       }
       html += '<button class="boost' + (isMine ? " mine" : "") + (isTextBoost(b.content) ? " text" : "") +
         '" data-emoji="' + esc(b.content) + '">' +
-        boostGlyph(b.content) + ' <span class="n">' + b.count + "</span>" +
+        boostRun(b.content, b.count) +
         (isMine ? '<span class="trash" aria-hidden="true">' + ic("trash-can") + '</span>' : "") + who + "</button>";
     });
     // hide the + once the viewer has boosted, or when the host shows its own + (hideAdd)
@@ -9932,7 +9943,7 @@
     mod: { icon: "screwdriver-wrench", color: "#555" }
   };
   function commonsKindStyle(k) { return COMMONS_KINDS[k] || { icon: "box", color: "#888" }; }
-  function commonsPrice(it) { return it.price === "free" ? t("Free") : it.price; }
+  function commonsPrice(it) { return it.price === "free" ? t("Free") : (!it.price || it.price === "unknown") ? "" : it.price; }
   function commonsReviewPill(it) {
     if (!it.review || it.review === "approved") return "";
     return '<span class="pill cmn-flag">' + esc(it.review === "rejected" ? t("Not accepted") : t("Waiting for review")) + "</span>";
@@ -9942,23 +9953,137 @@
   }
   // an item's picture at width w: our own photos (the API gives them as full links) go
   // through the forums' thumbnail resizer
-  function commonsImg(it, w) {
-    var u = (it.image || "").replace(/^https?:\/\/[^\/]+(?=\/support\/commons\/photos\/)/, "");
+  function commonsImg(it, w) { return commonsImgUrl(it.image || "", w); }
+  // lists: the square render when there is one, so nothing is cropped
+  function commonsThumb(it, w) { return commonsImgUrl(it.thumb || it.image || "", w); }
+  function commonsImgUrl(src, w) {
+    var u = (src || "").replace(/^https?:\/\/(?:www\.)?decentespresso\.com(?=\/support\/(?:commons\/photos|dcamp\/attachments)\/)/, "").replace(/^https?:\/\/localhost(?::\d+)?(?=\/support\/)/, "");
     return dcScale(u, w);
+  }
+  // An item's pictures as a slide show, like the product cards on decentespresso.com
+  // (.dc-carousel): swipe or use the arrows, at most 5 small dots 10 px above the lower
+  // edge (an end dot is smaller when there are more pictures past it), dark dots on a
+  // light picture and white ones on a dark picture. A click opens the lightbox there.
+  function commonsCarousel(imgs, title) {
+    var n = imgs.length;
+    var car = el('<div class="cmn-car' + (n > 1 ? " multi" : "") + '" tabindex="0"><div class="cmn-track"></div></div>');
+    var track = car.querySelector(".cmn-track");
+    imgs.forEach(function (src, i) {
+      var s = el('<div class="cmn-slide"><img alt="' + esc(title) + '" referrerpolicy="no-referrer"' + (i > 1 ? ' loading="lazy"' : "") + "></div>");
+      var im = s.querySelector("img");
+      im.src = commonsImgUrl(src, 1200);
+      im.setAttribute("data-full", src);
+      im.onload = function () {
+        // wider than the frame: the dots sit on the black bar below the picture
+        var fr = car.clientWidth / Math.max(1, car.clientHeight);
+        im._light = im.naturalWidth / Math.max(1, im.naturalHeight) > fr * 1.03 ? false : commonsBottomIsLight(im);
+        if (cur === i) paintDots();
+      };
+      // the resized copy failed: try the original, then drop the slide
+      im.onerror = function () {
+        if (!im._tried && im.getAttribute("src") !== src) { im._tried = true; im.src = src; return; }
+        im.onerror = null; s.classList.add("gone");   // kept, empty, so the dots still count right
+      };
+      track.appendChild(s);
+    });
+    var cur = 0, dots = null, live = null;
+    car.addEventListener("click", function (e) {
+      if (e.target.closest(".cmn-arrow, .cmn-dots")) return;
+      openLightbox(imgs.map(function (u) { return { url: u, name: title, type: "image" }; }), cur);
+    });
+    if (n < 2) return car;
+    car.insertAdjacentHTML("beforeend", '<button type="button" class="cmn-arrow prev" aria-label="' + esc(t("Previous")) + '">‹</button>' +
+      '<button type="button" class="cmn-arrow next" aria-label="' + esc(t("Next")) + '">›</button><div class="cmn-dots"></div><span class="cmn-live" aria-live="polite"></span>');
+    dots = car.querySelector(".cmn-dots"); live = car.querySelector(".cmn-live");
+    var busy = false;
+    function go(i) { if (busy) return; i = Math.max(0, Math.min(n - 1, i)); track.scrollTo({ left: i * track.clientWidth, behavior: "smooth" }); }
+    // one step; past either end it keeps moving the same way: a copy of the picture it
+    // wraps to slides in, then the track jumps (unseen) to the real one
+    function step(d) {
+      if (busy) return;
+      var to = cur + d;
+      if (to >= 0 && to < n) { go(to); return; }
+      busy = true;
+      var W = track.clientWidth, real = d > 0 ? 0 : n - 1;
+      var cl = track.children[real].cloneNode(true);
+      track.style.scrollSnapType = "none";
+      if (d > 0) track.appendChild(cl);
+      else { track.insertBefore(cl, track.firstChild); track.scrollTo({ left: W, behavior: "instant" }); }
+      cur = real; paintDots();
+      requestAnimationFrame(function () {
+        track.scrollTo({ left: d > 0 ? n * W : 0, behavior: "smooth" });
+        var fin = false;
+        function done() {
+          if (fin) return; fin = true;
+          track.removeEventListener("scrollend", done);
+          cl.remove();
+          track.scrollTo({ left: real * W, behavior: "instant" });
+          track.style.scrollSnapType = "";
+          busy = false;
+        }
+        track.addEventListener("scrollend", done);
+        setTimeout(done, 700);   // browsers without scrollend
+      });
+    }
+    car.querySelector(".prev").addEventListener("click", function () { step(-1); });
+    car.querySelector(".next").addEventListener("click", function () { step(1); });
+    car.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); step(e.key === "ArrowLeft" ? -1 : 1); }
+    });
+    var tick = null;
+    track.addEventListener("scroll", function () {
+      if (busy || tick) return;
+      tick = requestAnimationFrame(function () {
+        tick = null;
+        if (busy) return;
+        var i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+        if (i !== cur) { cur = Math.max(0, Math.min(n - 1, i)); paintDots(); }
+      });
+    }, { passive: true });
+    function paintDots() {
+      var slots = Math.min(5, n), start = Math.max(0, Math.min(cur - 2, n - slots));
+      var h = "";
+      for (var k = start; k < start + slots; k++) {
+        var small = (k === start && start > 0) || (k === start + slots - 1 && start + slots < n);
+        h += '<span class="cmn-dot' + (k === cur ? " on" : "") + (small ? " small" : "") + '" data-i="' + k + '"></span>';
+      }
+      dots.innerHTML = h;
+      var im = track.children[cur] && track.children[cur].querySelector("img");
+      car.classList.toggle("dots-dark", !(im && im._light === false));   // dark dots unless the picture is dark
+      live.textContent = t("Picture") + " " + (cur + 1) + " / " + n;
+    }
+    dots.addEventListener("click", function (e) { var d = e.target.closest(".cmn-dot"); if (d) go(parseInt(d.getAttribute("data-i"), 10)); });
+    paintDots();
+    return car;
+  }
+  // is the strip under the dots light? (null when the picture can't be read)
+  function commonsBottomIsLight(im) {
+    try {
+      var c = document.createElement("canvas"), w = 60, h = 8;
+      c.width = w; c.height = h;
+      var x = c.getContext("2d");
+      var iw = im.naturalWidth, ih = im.naturalHeight;
+      x.drawImage(im, 0, ih * 0.9, iw, ih * 0.06, 0, 0, w, h);
+      var d = x.getImageData(0, 0, w, h).data, sum = 0;
+      for (var i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      return sum / (d.length / 4) > 140;
+    } catch (e) { return null; }
   }
   // an item as a forum-style row
   function commonsRow(it) {
     var st = commonsKindStyle(it.kind);
     var firstCol = it.image
-      ? '<span class="row-thumb cmn-thumb"><img src="' + esc(commonsImg(it, 160)) + '" loading="lazy" alt="" referrerpolicy="no-referrer"></span>'
+      ? '<span class="row-thumb cmn-thumb"><img src="' + esc(commonsThumb(it, 160)) + '" loading="lazy" alt="" referrerpolicy="no-referrer"></span>'
       : '<span class="avatar cmn-ico" style="background:' + st.color + '">' + ic(st.icon) + "</span>";
     var row = el('<a class="msg-row" href="#/commons/' + commonsPlural(it.kind) + "/" + esc(it.slug) + '">' + firstCol +
       '<div class="body"><div class="titleline"><h3>' + esc(it.title) + "</h3>" + commonsReviewPill(it) +
       (it.status === "discontinued" ? '<span class="pill">' + esc(t("Discontinued")) + "</span>" : "") + "</div>" +
       (it.summary ? '<div class="row-preview">' + esc(it.summary) + "</div>" : "") +
-      '<div class="sub">' + (it.author ? "<span>" + esc(it.author) + '</span><span class="dot">·</span>' : "") +
-      "<span>" + esc(commonsPrice(it)) + "</span>" +
-      (it.works_with && it.works_with.length ? '<span class="dot">·</span><span>' + esc(it.works_with.join(", ")) + "</span>" : "") +
+      '<div class="sub">' + [it.author ? "<span>" + esc(it.author) + "</span>" : "",
+        commonsPrice(it) ? "<span>" + esc(commonsPrice(it)) + "</span>" : "",
+        it.works_with && it.works_with.length ? "<span>" + esc(it.works_with.join(", ")) + "</span>" : "",
+        it.discussions_count ? '<span class="cmn-disc-n" title="' + esc(t("Discussions")) + '">' + ic("comment") + " " + it.discussions_count + "</span>" : ""
+      ].filter(Boolean).join('<span class="dot">·</span>') +
       "</div></div></a>");
     var img = row.querySelector(".row-thumb img");
     if (img) img.onerror = function () { this.onerror = null; this.closest(".row-thumb").classList.add("broken"); };
@@ -10121,9 +10246,9 @@
       byline.insertAdjacentHTML("beforeend", commonsReviewPill(it) + (it.author ? "<span>" + (it.author_url ? '<a href="' + esc(it.author_url) + '" target="_blank" rel="noopener">' + esc(it.author) + "</a>" : esc(it.author)) + "</span>" : "") +
         (it.price && it.price !== "unknown" ? '<span class="when">' + esc(commonsPrice(it)) + "</span>" : ""));
       det.appendChild(byline);
-      var body = (it.image ? '<figure class="cmn-photo"><img src="' + esc(commonsImg(it, 1200)) + '" data-full="' + esc(it.image) + '" alt="' + esc(it.title) + '" referrerpolicy="no-referrer"></figure>' : "") +
-        '<p class="cmn-lead">' + esc(it.summary) + "</p>";
-      var verbs = { app: "Get the app", web: "Visit the website", skin: "Get the skin", extension: "Get the extension", profile: "Get the profile", shot: "See the shot", print: "Get the files", accessory: "Buy from the maker", mod: "See how it's done" };
+      var imgs = (it.images && it.images.length) ? it.images : (it.image ? [it.image] : []);
+      var body = '<div class="cmn-photo-slot"></div><p class="cmn-lead">' + esc(it.summary) + "</p>";
+      var verbs = { app: "Get the app", web: "Visit the website", skin: "Get the skin", extension: "Get the extension", profile: "Get the profile", shot: "See the shot", print: "Read more", accessory: "Buy from the maker", mod: "See how it's done" };
       // the main link, then the other links (App Store, source code...) as buttons beside it
       var btns = (it.url ? '<a class="btn primary" href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(t(verbs[it.kind] || "Open")) + " " + ic("arrow-up-right-from-square") + "</a>" : "") +
         (it.links || []).map(function (l) { return '<a class="btn" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + "</a>"; }).join("");
@@ -10132,15 +10257,36 @@
       if (it.shot && it.shot.web_url) body += '<p><a href="' + esc(it.shot.web_url) + '" target="_blank">' + esc(t("See the full shot chart")) + " →</a></p>";
       var facts = [];
       if (it.license && it.license !== "unknown" && !(it.kind === "accessory" && it.license === "commercial"))
-        facts.push([t("License"), it.license_url ? '<a href="' + esc(it.license_url) + '" target="_blank" rel="noopener">' + esc(it.license) + "</a>" : esc(it.license)]);
+        facts.push([t("License"), it.license_url ? '<a href="' + esc(it.license_url) + '" target="_blank" rel="noopener">' + esc(it.license_name || it.license) + "</a>" : esc(it.license_name || it.license)]);
       if (it.platforms && it.platforms.length) facts.push([t("Runs on"), esc(it.platforms.join(", "))]);
       // each device a chip: everything of this kind that works with it
       if (it.works_with && it.works_with.length) facts.push([t("Works with"), it.works_with.map(function (x) { return '<a class="pill" href="#/commons/' + commonsPlural(it.kind) + "?works_with=" + encodeURIComponent(x) + '">' + esc(x) + "</a>"; }).join(" ")]);
       if (it.tags && it.tags.length) facts.push([t("Tags"), it.tags.map(function (x) { return '<a class="pill" href="#/commons/' + commonsPlural(it.kind) + "?tag=" + encodeURIComponent(x) + '">' + esc(x) + "</a>"; }).join(" ")]);
       if (facts.length) body += '<dl class="cmn-facts">' + facts.map(function (f) { return "<dt>" + esc(f[0]) + "</dt><dd>" + f[1] + "</dd>"; }).join("") + "</dl>";
+      // threads about this item: dcamp ones open here, Decent Forum ones (owners only) and
+      // Decent blog posts and docs in a new tab
+      if (it.discussions && it.discussions.length) {
+        body += '<section class="cmn-disc"><h3>' + esc(t("Discussions")) + "</h3><ul>" + it.discussions.map(function (x) {
+          var dc = x.site === "dcamp";
+          var href = dc && x.id ? "#/message/" + x.id : x.url;
+          return '<li><a href="' + esc(href) + '"' + (dc && x.id ? "" : ' target="_blank" rel="noopener"') + ">" + esc(x.title) + "</a>" +
+            '<span class="cmn-disc-meta">' + esc(dc ? "dcamp" : x.site === "blog" ? t("Decent blog") : x.site === "docs" ? t("Decent docs") : t("Decent Forum (owners only)")) +
+            (x.replies > 0 ? " · " + x.replies + " " + esc(x.replies === 1 ? t("reply") : t("replies")) : "") + "</span></li>";
+        }).join("") + "</ul></section>";
+      }
       body += '<p class="cmn-foot"><a href="' + esc(it.web_url) + '" target="_blank" rel="noopener">' + esc(t("Public page")) + " →</a>" +
         (d.edit_url ? ' · <a href="' + esc(d.edit_url) + '" target="_blank">' + esc(t("Edit")) + "</a>" : "") + "</p>";
-      det.appendChild(el('<div class="content">' + body + "</div>"));
+      var content = el('<div class="content">' + body + "</div>");
+      var slot = content.querySelector(".cmn-photo-slot");
+      // a video plays in the entry; its own thumbnail (…-video.jpg) isn't repeated as a photo
+      if (it.video && it.video.youtube) {
+        imgs = imgs.filter(function (u) { return !/-video\.jpg$/.test(u); });
+        var vb = el('<div class="cmn-video" style="position:relative;width:100%;aspect-ratio:16/9;margin:0 0 12px;border-radius:10px;overflow:hidden;background:#000"><iframe title="' + esc(it.title) + '" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>');
+        vb.querySelector("iframe").src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(it.video.youtube) + "?rel=0&playsinline=1";
+        slot.before(vb);
+      }
+      if (imgs.length) slot.replaceWith(commonsCarousel(imgs, it.title)); else slot.remove();
+      det.appendChild(content);
       app.appendChild(det);
     }).catch(showError);
   }

@@ -16,6 +16,8 @@ const item = {
   kind: "app", slug: "fixture-timer", title: "Fixture espresso timer", summary: "A community timer",
   author: "Fixture member", price: "free", review: "approved", editable: 0, status: "active",
   web_url: "https://example.test/timer",
+  images: ["https://example.test/timer-front.svg", "https://example.test/timer-back.svg"],
+  discussions: [{ site: "dcamp", id: 12, title: "Timer discussion", replies: 2 }],
 };
 const kind = { kind: "app", plural: "apps", name: "Apps", description: "Community apps", count: 1 };
 const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
@@ -32,6 +34,12 @@ try {
     if (request.method() !== "GET") {
       unexpected.push([request.method(), url.pathname]);
       return route.abort();
+    }
+    if (item.images.includes(url.href)) {
+      return route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20"/></svg>',
+      });
     }
     if (url.origin === origin && url.pathname === apiPath) {
       const { action, ...params } = Object.fromEntries(url.searchParams);
@@ -86,6 +94,11 @@ try {
   await page.getByRole("link", { name: new RegExp(item.title) }).click();
   await check(page).toHaveURL(origin + category + "/" + item.slug);
   await check(page.getByText("Time an espresso shot.")).toBeVisible();
+  const carousel = page.locator(".cmn-car");
+  await check(carousel.locator("img")).toHaveCount(2);
+  await carousel.press("ArrowRight");
+  await check(carousel.locator(".cmn-live")).toHaveText("Picture 2 / 2");
+  await check(page.getByRole("link", { name: "Timer discussion" })).toHaveAttribute("href", "#/message/12");
   await check(page.getByRole("link", { name: "Public page →", exact: true })).toHaveAttribute("href", item.web_url);
   await check(page.getByRole("link", { name: "Edit", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Go back" }).click();

@@ -21,6 +21,7 @@ const topic = {
   id: 10, project_id: forum.id, slug: "fixture-topic", subject: "Fixture thread actions",
   author: { id: 2, name: "Fixture Peer" }, body: "<p>Fixture topic body</p>",
   created_at: Math.floor(Date.now() / 1000), lang: "en",
+  boosts: { list: [{ content: "👍", count: 2 }, { content: "❤️", count: 10 }] },
 };
 const topicPath = `/dcamp/${forum.slug}/${topic.slug}`;
 const reads = {
@@ -125,6 +126,9 @@ try {
   }
 
   await page.goto(origin + topicPath);
+  await expect(detail.locator('[data-emoji="👍"] .g')).toHaveText(["👍", "👍"]);
+  await expect(detail.locator('[data-emoji="❤️"] .g')).toHaveCount(8);
+  await expect(detail.locator('[data-emoji="❤️"] .n')).toHaveText("+2");
   await check(detail.getByRole("heading", { name: topic.subject })).toBeVisible();
   await checkState(0, 0);
 

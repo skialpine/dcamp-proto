@@ -278,11 +278,15 @@ img[data-avatar-for-person-id]{display:inline-block!important;width:1.15em!impor
 
 /* ---- boosts ---- */
 .boosts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:18px}
-.boost{display:inline-flex;align-items:center;gap:5px;background:var(--surface-2);border:1px solid var(--line);
-  border-radius:999px;padding:3px 9px;font-size:13px;cursor:pointer;line-height:1.4;transition:.1s}
-.boost:hover{border-color:var(--line-strong)}
-.boost.add{color:var(--muted);font-weight:700}
-.boost .n{color:var(--muted);font-weight:600}
+/* A reaction people left is plain emoji, repeated once per person (no box: a box reads
+   as a button). Only the 😊+ add button is boxed, because it is one. */
+.boost{display:inline-flex;align-items:center;gap:1px;background:transparent;border:1px solid transparent;
+  border-radius:7px;padding:2px 3px;font-size:15px;cursor:pointer;line-height:1.4;transition:.1s;color:inherit}
+.boost:hover{background:var(--surface-2)}
+.boost .n{color:var(--muted);font-weight:600;font-size:12px;margin-left:3px}
+.boost.add,.react-add{background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-weight:700;
+  font-size:13px;padding:3px 9px;border-radius:999px}
+.boost.add:hover,.react-add:hover{border-color:var(--line-strong);color:var(--ink)}
 
 /* ---- comments ---- */
 .comments{margin-top:30px}
@@ -497,7 +501,7 @@ trix-toolbar .dc-attach-btn,trix-toolbar .trix-hr-btn,trix-toolbar .trix-table-b
 .ep-emoji{border:none;background:transparent;font-size:21px;height:38px;border-radius:7px;cursor:pointer;padding:0}
 .ep-emoji:hover{background:var(--surface-2)}
 .boost.text{font-size:12px;font-weight:700}
-.boost.mine{background:#e7f6ec;border-color:#bfe6cb}
+.boost.mine{background:transparent;border-color:transparent}
 /* your own reaction: reveal a trash hint on hover (space reserved so no jitter) */
 .boost.mine .trash{font-size:11px;margin-left:3px;opacity:0;transition:opacity .12s}
 .boost.mine:hover .trash{opacity:.85}
@@ -1295,8 +1299,7 @@ mark{background:transparent;color:inherit}
 /* reactions + the +emoji add button, in a cluster top-right (left of the ⋯ menu) */
 .react-cluster{display:flex;align-items:center;gap:6px}
 .react-cluster .boosts{margin:0;flex-wrap:nowrap}
-.react-add{border:1px solid transparent;background:transparent;color:var(--muted);font-size:15px;height:28px;padding:0 8px;border-radius:7px;cursor:pointer;line-height:1;font-weight:700;flex:none}
-.react-add:hover{background:var(--surface-2);color:var(--ink)}
+.react-add{height:28px;padding:0 9px;cursor:pointer;line-height:1;flex:none}
 .msg-detail > .react-cluster{position:absolute;top:12px;right:50px}
 .comment .react-cluster{position:absolute;top:5px;right:34px}
 .msg-detail .head{padding-right:96px}   /* room for the reactions + +emoji + ⋯ cluster */
@@ -1893,7 +1896,6 @@ body.login-mode #topbar{display:none}
 :root[data-theme="dark"] .emoji-pick button:hover{background:rgba(34,197,94,.16)}
 :root[data-theme="dark"] .conv.active{background:rgba(34,197,94,.14)}
 :root[data-theme="dark"] .uiph-row.approved .uiph-input{background:rgba(34,197,94,.12)}
-:root[data-theme="dark"] .boost.mine{background:rgba(34,197,94,.18);border-color:rgba(34,197,94,.45)}
 :root[data-theme="dark"] .boost.mine:hover{background:rgba(192,57,43,.20);border-color:rgba(192,57,43,.45)}
 :root[data-theme="dark"] .am-item.danger:hover{background:rgba(192,57,43,.18);color:#f3b0a6}
 :root[data-theme="dark"] .login-error{background:rgba(192,57,43,.16);border-color:rgba(192,57,43,.42);color:#f3b0a6}
@@ -1916,7 +1918,6 @@ body.login-mode #topbar{display:none}
   :root:not([data-theme="light"]) .emoji-pick button:hover{background:rgba(34,197,94,.16)}
   :root:not([data-theme="light"]) .conv.active{background:rgba(34,197,94,.14)}
   :root:not([data-theme="light"]) .uiph-row.approved .uiph-input{background:rgba(34,197,94,.12)}
-  :root:not([data-theme="light"]) .boost.mine{background:rgba(34,197,94,.18);border-color:rgba(34,197,94,.45)}
   :root:not([data-theme="light"]) .boost.mine:hover{background:rgba(192,57,43,.20);border-color:rgba(192,57,43,.45)}
   :root:not([data-theme="light"]) .am-item.danger:hover{background:rgba(192,57,43,.18);color:#f3b0a6}
   :root:not([data-theme="light"]) .login-error{background:rgba(192,57,43,.16);border-color:rgba(192,57,43,.42);color:#f3b0a6}
@@ -1960,6 +1961,28 @@ body.login-mode #topbar{display:none}
 .cmn-thumb{width:64px;height:64px}
 .msg-detail.cmn-item .cmn-photo{display:inline-block;margin:0 0 16px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--surface-2);max-width:100%;line-height:0}
 .msg-detail.cmn-item .content .cmn-photo img{display:block;width:auto;max-width:min(760px,100%);min-width:min(420px,100%);max-height:520px;object-fit:contain;margin:0}
+/* an item's pictures: a slide show like the product cards on decentespresso.com (.dc-carousel) */
+.msg-detail.cmn-item .cmn-car{position:relative;width:min(760px,100%);aspect-ratio:4/3;margin:0 0 16px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#000;cursor:zoom-in;--dot-on:var(--text);--dot-off:color-mix(in srgb,var(--text) 28%,transparent)}
+.msg-detail.cmn-item .cmn-car:not(.dots-dark){--dot-on:#fff;--dot-off:rgba(255,255,255,.6)}
+.msg-detail.cmn-item .cmn-car.dots-dark{--dot-on:#1a1a1a;--dot-off:rgba(26,26,26,.28)}
+.msg-detail.cmn-item .cmn-car:focus{outline:none}
+.msg-detail.cmn-item .cmn-car:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.msg-detail.cmn-item .cmn-track{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.msg-detail.cmn-item .cmn-track::-webkit-scrollbar{display:none}
+.msg-detail.cmn-item .cmn-slide{position:relative;flex:0 0 100%;height:100%;scroll-snap-align:start;overflow:hidden}
+.msg-detail.cmn-item .cmn-slide.gone img{visibility:hidden}
+.msg-detail.cmn-item .content .cmn-slide img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;min-width:0;object-fit:contain;object-position:center;margin:0;border:0;border-radius:0;-webkit-user-drag:none;user-select:none}
+.msg-detail.cmn-item .cmn-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:3;background:none;border:0;padding:6px 12px;font-size:42px;line-height:1;font-weight:300;color:rgba(255,255,255,.95);text-shadow:0 1px 3px rgba(0,0,0,.55);cursor:pointer;opacity:0;transition:opacity .15s}
+.msg-detail.cmn-item .cmn-arrow.prev{left:0}.msg-detail.cmn-item .cmn-arrow.next{right:0}
+.msg-detail.cmn-item .cmn-car:hover .cmn-arrow,.msg-detail.cmn-item .cmn-arrow:focus-visible{opacity:1}
+.msg-detail.cmn-item .cmn-arrow:hover{color:rgba(255,255,255,.6)}
+@media (hover:none) and (pointer:coarse){.msg-detail.cmn-item .cmn-arrow{display:none}}
+.msg-detail.cmn-item .cmn-dots{position:absolute;left:50%;bottom:-1px;transform:translateX(-50%);z-index:2;display:flex;padding:11px 0;cursor:pointer}
+.msg-detail.cmn-item .cmn-dot{display:grid;place-items:center;width:12px;height:6px}
+.msg-detail.cmn-item .cmn-dot::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--dot-off);transition:background-color .15s,width .25s,height .25s}
+.msg-detail.cmn-item .cmn-dot.small::before{width:4px;height:4px}
+.msg-detail.cmn-item .cmn-dot.on::before,.msg-detail.cmn-item .cmn-dot:hover::before{background:var(--dot-on)}
+.msg-detail.cmn-item .cmn-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .cmn-new-out .summary-box.cmn-new .msg-list{margin:6px 0 10px}
 .cmn-new-empty{color:var(--muted);padding:6px 0}
 .cmn-new-foot{display:flex;justify-content:flex-end}
@@ -1981,9 +2004,20 @@ body.login-mode #topbar{display:none}
 .msg-detail.cmn-item .content > p.cmn-btns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
 .msg-detail.cmn-item .content > p.cmn-btns a.btn{text-decoration:none}
 .msg-detail.cmn-item .content > p.cmn-foot{margin:22px 0 0}
-.cmn-facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:18px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:10px}
+.cmn-facts{display:grid;grid-template-columns:max-content 1fr;align-items:baseline;gap:8px 16px;margin:18px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:10px}
 .cmn-facts dt{color:var(--muted);font-size:13px;font-weight:700}
-.cmn-facts dd{margin:0}
-.cmn-facts .pill{text-decoration:none;margin:0 4px 4px 0}
+.cmn-facts dd{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px}
+.cmn-facts .pill{text-decoration:none;margin:0}
 .cmn-foot{margin-top:22px;font-size:13px;color:var(--muted)}
 .msg-detail.cmn-item .content a.btn.primary{color:#fff;text-decoration:none;display:inline-flex;gap:8px;align-items:center}
+/* Commons: threads about an item on dcamp and the Decent Forum */
+.msg-detail.cmn-item .cmn-disc{margin:18px 0 0}
+.msg-detail.cmn-item .cmn-disc h3{font-size:14px;margin:0 0 6px}
+.msg-detail.cmn-item .cmn-disc ul{list-style:none;margin:0;padding:0}
+.msg-detail.cmn-item .cmn-disc li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:6px 0;border-top:1px solid var(--line)}
+.msg-detail.cmn-item .cmn-disc li:first-child{border-top:0}
+.msg-detail.cmn-item .cmn-disc a{font-weight:600}
+.msg-detail.cmn-item .cmn-disc-meta{color:var(--muted);font-size:12.5px}
+.cmn-disc-n{display:inline-flex;align-items:center;gap:3px}
+.cmn-disc-n svg{width:12px;height:12px}
+
