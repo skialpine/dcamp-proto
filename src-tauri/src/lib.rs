@@ -46,7 +46,10 @@ fn is_localized_dcamp_page(url: &Url) -> bool {
         && url
             .host_str()
             .is_some_and(|host| DCAMP_LANGUAGE_HOSTS.contains(&host))
-        && (matches!(url.path(), "/dcamp" | "/langswitch" | "/support/dcamp")
+        && (matches!(
+            url.path(),
+            "/dcamp" | "/langswitch" | "/langaccept" | "/support/dcamp"
+        )
             || url.path().starts_with("/dcamp/")
             || url.path().starts_with("/support/dcamp/"))
 }
@@ -229,11 +232,15 @@ mod tests {
         let reply =
             Url::parse("https://fr.decentespresso.com/dcamp/general-forum/topic/12").unwrap();
         let switch_back = Url::parse("https://fr.decentespresso.com/langswitch?lang=en").unwrap();
+        let handoff = Url::parse("https://fr.decentespresso.com/langaccept?token=fixture").unwrap();
         assert!(is_localized_dcamp_page(&reply));
         assert!(is_localized_dcamp_page(&switch_back));
+        assert!(is_localized_dcamp_page(&handoff));
+        assert!(!is_dcamp_origin(&handoff));
         assert!(!is_dcamp_origin(&reply));
         for unrelated in [
             "https://fr.decentespresso.com/products/",
+            "https://fr.decentespresso.com/langaccept/extra",
             "https://fr.decentespresso.com/dcamper/",
             "https://fr.decentespresso.com.example.org/dcamp/",
             "https://fr.decentespresso.com:8443/dcamp/",
