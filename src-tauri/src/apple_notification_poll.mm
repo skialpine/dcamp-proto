@@ -176,7 +176,7 @@ static void refresh(void (^completed)(BOOL), void (^onExpire)(dispatch_block_t))
         completed(success);
     };
     onExpire(^{ dispatch_async(dispatch_get_main_queue(), ^{ finish(NO); }); });
-    BOOL (^valid)(void) = ^{
+    bool (^valid)(void) = ^{
         return !finished && started == configuration && isInBackground();
     };
 
