@@ -55,6 +55,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: Check member flows in the installed WebKitGTK app
+        if: runner.os == 'Linux'
+        run: bash scripts/smoke-linux-member.sh
       - name: Check member flows in WebKitGTK
         if: runner.os == 'Linux'
         env:

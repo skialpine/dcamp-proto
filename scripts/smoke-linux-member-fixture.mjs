@@ -1,0 +1,138 @@
+// The Linux smoke wrapper maps both hosts to loopback and trusts its test certificate.
+import { readFileSync } from "node:fs";
+import { createServer } from "node:https";
+
+const host = "decentespresso.com";
+const staticHost = "fast.decentespresso.com";
+const readAsset = (name) => readFileSync(new URL(`../baseline/spa/${name}`, import.meta.url));
+const entry = readAsset("index.html").toString();
+const signedOut = "window.DCAMP_AUTHED = 0;";
+if (!entry.includes(signedOut)) throw new Error("Pinned SPA sign-in marker changed");
+const html = entry.replace(signedOut, "window.DCAMP_AUTHED = 1;");
+const assets = new Map([
+  [`${staticHost}/support/dcamp/vendor/trix.css`, "trix.css"],
+  [`${staticHost}/css/all.min.css`, "all.min.css"],
+  [`${staticHost}/support/dcamp/dcamp.css`, "dcamp.css"],
+  [`${staticHost}/support/dcamp/vendor/trix.js`, "trix.js"],
+  [`${staticHost}/js/emoji.js`, "emoji.js"],
+  [`${staticHost}/js/data/countries.js`, "countries.js"],
+  [`${staticHost}/support/dcamp/dcamp.js`, "dcamp.js"],
+  [`${host}/support/dcamp/agent_tools.js`, "agent_tools.js"],
+].map(([path, name]) => [path, {
+  body: readAsset(name),
+  type: name.endsWith(".css") ? "text/css" : "application/javascript",
+}]));
+
+const member = { id: 1, name: "Fixture Member" };
+const peer = { id: 2, name: "Fixture Peer" };
+const forum = { id: 8, slug: "general-forum", name: "General Forum", kind: "core" };
+const query = "fixture pressure";
+const created_at = Math.floor(Date.now() / 1000) - 60;
+const topic = {
+  id: 10, project_id: forum.id, slug: "fixture-pressure", subject: "Fixture pressure topic",
+  author: peer, body: "<p>Fixture topic body</p>", created_at, lang: "en",
+};
+const reply = { id: 21, author: peer, body: "<p>Fixture linked reply</p>", created_at, lang: "en" };
+const adjacent = { ...reply, id: 20, body: "<p>Fixture adjacent reply</p>" };
+const topicPath = `/dcamp/${forum.slug}/${topic.slug}`;
+const replyLink = `#/message/${topic.id}?c=${reply.id}`;
+const topicRoute = { id: topic.id, project_id: forum.id, slug: topic.slug, board_slug: forum.slug };
+const pages = new Set([
+  "/dcamp", "/dcamp/", "/dcamp/search", `/dcamp/search/${encodeURIComponent(query)}`,
+  "/dcamp/bookmarks", topicPath, `${topicPath}/${reply.id}`,
+]);
+const reads = {
+  bootstrap: { me: member, projects: [forum], categories: [], lang: "en", bc_linked: 1,
+    ui_prefs: { dcamp_sidebar: "" } },
+  projects: { projects: [forum] },
+  categories: { categories: [] },
+  home_summary_info: { hours: 24 },
+  activity_unread: { unread: 0 },
+  dm_unread: { unread: 0 },
+  chat_unread: { unread: 0 },
+  activity_feed: { items: [] },
+  dm_conversations: { conversations: [] },
+  notif_poll: { items: [] },
+  bookmarks_list: { items: [{
+    message_id: topic.id, comment_id: reply.id, project_id: forum.id, project_name: forum.name,
+    slug: topic.slug, subject: topic.subject, author: peer, route: replyLink,
+  }] },
+  new_for_you: {
+    total_topics: 1, snapshot: created_at, items: [{
+      mid: topic.id, project_id: forum.id, slug: topic.slug, subject: topic.subject,
+      latest_author: peer, latest_at: created_at, forum: forum.name, unread: 1,
+      first_unread_cid: reply.id,
+    }],
+  },
+};
+
+function apiFixture(params) {
+  const action = params.get("action");
+  switch (action) {
+    case "search":
+      return { forums: [forum], people: [peer], results: params.get("q") === query ? [{
+        type: "comment", title: topic.subject, snippet: "Matching fixture comment",
+        author: peer, forum_id: forum.id, forum: forum.name, created_at, score: 1, link: replyLink,
+      }] : [] };
+    case "message":
+      if (params.get("id") !== String(topic.id) ||
+          ![null, String(reply.id)].includes(params.get("c"))) return;
+      return { message: topic, comments: [adjacent, reply], project_name: forum.name,
+        bookmarks: { m: 0, c: [reply.id] } };
+    case "msg_link":
+      if (params.get("id") === String(topic.id)) return topicRoute;
+      return;
+    case "resolve_msg":
+      if (params.get("project_id") === String(forum.id) && params.get("slug") === topic.slug) {
+        return topicRoute;
+      }
+      return;
+    default:
+      if (Object.hasOwn(reads, action)) return reads[action];
+  }
+}
+
+function send(response, status, type, body) {
+  response.writeHead(status, { "content-type": type, "cache-control": "no-store" });
+  response.end(body);
+}
+
+const { DCAMP_LINUX_TLS_KEY, DCAMP_LINUX_TLS_CERT } = process.env;
+if (!DCAMP_LINUX_TLS_KEY || !DCAMP_LINUX_TLS_CERT) {
+  throw new Error("Set DCAMP_LINUX_TLS_KEY and DCAMP_LINUX_TLS_CERT to the fixture TLS files");
+}
+const server = createServer({
+  key: readFileSync(DCAMP_LINUX_TLS_KEY),
+  cert: readFileSync(DCAMP_LINUX_TLS_CERT),
+}, (request, response) => {
+  const url = new URL(`https://${host}${request.url}`);
+  const requestHost = request.headers.host?.replace(/:\d+$/, "");
+  if (request.method !== "GET") {
+    return send(response, 405, "text/plain", "Read-only fixture");
+  }
+  if (url.pathname === "/health" && [host, "127.0.0.1"].includes(requestHost)) {
+    return send(response, 200, "text/plain", "ok");
+  }
+  if (requestHost === host && url.pathname === "/support/dcamp/api.adp") {
+    const data = apiFixture(url.searchParams);
+    if (data) {
+      const action = url.searchParams.get("action");
+      const evidence = {
+        search: `search q=${JSON.stringify(url.searchParams.get("q"))}`,
+        bookmarks_list: "bookmarks_list",
+        new_for_you: `new_for_you limit=${url.searchParams.get("limit")}`,
+        message: `message id=${topic.id} c=${url.searchParams.get("c") ?? "-"}`,
+      }[action];
+      if (evidence) console.log(evidence);
+    }
+    return send(response, data ? 200 : 404, "application/json",
+      JSON.stringify(data ? { ok: true, ...data } : { ok: false, error: "Unknown fixture request" }));
+  }
+  if (requestHost === host && pages.has(url.pathname)) {
+    return send(response, 200, "text/html; charset=utf-8", html);
+  }
+  const asset = assets.get(requestHost + url.pathname);
+  if (asset) return send(response, 200, asset.type, asset.body);
+  send(response, 404, "text/plain", "Unknown fixture path");
+});
+server.listen(Number(process.env.DCAMP_LINUX_TLS_PORT ?? 443), "127.0.0.1");
