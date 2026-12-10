@@ -1,13 +1,20 @@
 (() => {
-  let path;
+  let route;
+  let replyId;
   let readerTookControl = false;
 
   function currentReply() {
-    if (path !== location.pathname) {
-      path = location.pathname;
+    const address = location.pathname + location.search;
+    if (route !== address) {
+      route = address;
       readerTookControl = false;
+      replyId = location.pathname.match(/^\/dcamp\/[^/]+\/[^/]+\/(\d+)\/?$/)?.[1];
+      if (!replyId && /^\/dcamp\/[^/]+\/[^/]+\/?$/.test(location.pathname)) {
+        const comment = new URLSearchParams(location.search).get("c");
+        if (/^\d+$/.test(comment ?? "")) replyId = comment;
+      }
     }
-    return path.match(/^\/dcamp\/[^/]+\/[^/]+\/(\d+)\/?$/)?.[1];
+    return replyId;
   }
 
   let endSpace;

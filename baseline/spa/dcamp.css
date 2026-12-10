@@ -2021,3 +2021,9 @@ body.login-mode #topbar{display:none}
 .cmn-disc-n{display:inline-flex;align-items:center;gap:3px}
 .cmn-disc-n svg{width:12px;height:12px}
 
+
+/* arrived from a Decent Commons item: the note above the place that mentions it, and that place kept marked */
+.ref-from{display:flex;gap:8px;align-items:flex-start;margin:14px 0 6px;padding:10px 14px;border-radius:10px;background:color-mix(in srgb,var(--accent,#a8442a) 9%,transparent);font-size:14px;line-height:1.4}
+.ref-from>i,.ref-from>svg{color:var(--accent,#a8442a);margin-top:2px;flex:none}
+.ref-from a{font-weight:600}
+.ref-target{box-shadow:inset 3px 0 0 var(--accent,#a8442a);padding-left:12px;border-radius:4px}

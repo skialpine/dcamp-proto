@@ -67,6 +67,7 @@ try {
     const canPost = role !== "read-only";
     const me = isOwner ? owner : { id: 3, name: "Fixture Viewer" };
     const unexpectedWrites = [];
+    const reports = [];
     const pageErrors = [];
     const context = await browser.newContext({ offline: true, serviceWorkers: "block" });
     try {
@@ -77,6 +78,13 @@ try {
         const action = url.searchParams.get("action");
         const isApi = url.origin === origin && url.pathname === apiPath;
         if (request.method() !== "GET") {
+          if (role === "read-only" && isApi && request.method() === "POST" && action === "report_person") {
+            reports.push(Object.fromEntries(new URLSearchParams(request.postData())));
+            const result = reports.length === 1
+              ? { ok: false, error: "Fixture rejected report" }
+              : { ok: true };
+            return route.fulfill({ json: result });
+          }
           unexpectedWrites.push(`${request.method()} ${url.pathname} ${action ?? ""}`);
           return route.abort();
         }
@@ -166,7 +174,40 @@ try {
         await check(card.getByRole("button", { name: "See all activity" })).toHaveCount(0);
       } else {
         await check(card.locator(".pc-ids")).not.toContainText("This is you");
-        if (!isAdmin) await check(actions).toHaveText(["Mute", "Report"]);
+        if (!isAdmin) {
+          await check(actions).toHaveText(["Mute", "Report"]);
+          const report = card.getByRole("button", { name: "Report", exact: true });
+          const dialog = page.locator(".report-dialog");
+          const reason = dialog.getByPlaceholder("Why are you reporting this person?");
+          const submit = dialog.getByRole("button", { name: "Submit report" });
+          const message = "Fixture report about this topic";
+          await report.click();
+          await check(dialog.getByRole("heading", { name: "Report this person" })).toBeVisible();
+          await check(dialog).toContainText(origin + topicPath);
+          await submit.click();
+          await check(reason).toBeFocused();
+          await check(page.getByText("Please say why you are reporting this person.")).toBeVisible();
+          assert.deepEqual(reports, []);
+          await reason.fill("Draft to discard");
+          await dialog.getByRole("button", { name: "Cancel" }).click();
+          await check(dialog).toBeHidden();
+          assert.deepEqual(reports, []);
+
+          await author.click();
+          await report.click();
+          await reason.fill(`  ${message}  `);
+          await submit.click();
+          await check(page.getByText("Fixture rejected report")).toBeVisible();
+          await check(reason).toHaveValue(`  ${message}  `);
+          await check(submit).toBeEnabled();
+          await submit.click();
+          await check(dialog).toBeHidden();
+          await check(page.getByText("Thank you. Your report has been sent to the moderators.")).toBeVisible();
+          assert.deepEqual(reports, Array.from({ length: 2 }, () => ({
+            action: "report_person", id: String(owner.id), reason: message, url: origin + topicPath,
+          })));
+          await author.click();
+        }
       }
       if (isAdmin) {
         await check(card.locator(".pc-ids")).toContainText("owner@example.test");
@@ -185,4 +226,4 @@ try {
   await browser.close();
 }
 
-console.log("META-02 passed for fixture-backed person cards and profile activity.");
+console.log("META-02 passed person cards, profile activity, and reporting with an explicit retry.");

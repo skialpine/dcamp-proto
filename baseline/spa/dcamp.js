@@ -3856,6 +3856,23 @@
         // always present — just land on it.
         setTimeout(land, 60);
       }
+      // Arrived from a Decent Commons item's Discussions list (?from=commons/<kind>/<slug>):
+      // say so at the place that mentions it, and keep that place marked, so it's plain
+      // why this thread was linked.
+      if (REF_FROM && String(REF_FROM.mid || id) === String(id)) {
+        var ref = REF_FROM; REF_FROM = null;
+        var refAt = commentId ? document.getElementById("c-" + commentId) : bodyEl;
+        if (refAt) {
+          refAt.classList.add("ref-target");
+          fetch("/api/commons/" + encodeURIComponent(ref.slug)).then(function (r) { return r.json(); }).then(function (j) {
+            if (!j || !j.item || !document.body.contains(refAt)) return;
+            var it = j.item;
+            var note = el('<div class="ref-from">' + ic("cubes") + "<span>" + esc(t("You came here from")) + ' <a href="#/commons/' + esc(ref.kind) + "/" + esc(it.slug) + '">' + esc(it.title) + "</a> " +
+              esc(t("in the Decent Commons.")) + " " + esc(commentId ? t("This comment mentions it.") : t("This post is about it.")) + "</span></div>");
+            refAt.parentNode.insertBefore(note, refAt);
+          }).catch(function () {});
+        }
+      }
       // Where to land: a remembered position from a reload wins (you were reading
       // there a moment ago), then a deep-linked comment, then the first unread.
       var routeTok = "/message/" + id;
@@ -10268,13 +10285,14 @@
       if (it.discussions && it.discussions.length) {
         body += '<section class="cmn-disc"><h3>' + esc(t("Discussions")) + "</h3><ul>" + it.discussions.map(function (x) {
           var dc = x.site === "dcamp";
-          var href = dc && x.id ? "#/message/" + x.id : x.url;
+          var href = dc && x.id ? "#/message/" + x.id + "?" + (x.comment ? "c=" + x.comment + "&" : "") + "from=commons/" + commonsPlural(it.kind) + "/" + it.slug : x.url;
           return '<li><a href="' + esc(href) + '"' + (dc && x.id ? "" : ' target="_blank" rel="noopener"') + ">" + esc(x.title) + "</a>" +
             '<span class="cmn-disc-meta">' + esc(dc ? "dcamp" : x.site === "blog" ? t("Decent blog") : x.site === "docs" ? t("Decent docs") : t("Decent Forum (owners only)")) +
             (x.replies > 0 ? " · " + x.replies + " " + esc(x.replies === 1 ? t("reply") : t("replies")) : "") + "</span></li>";
         }).join("") + "</ul></section>";
       }
-      body += '<p class="cmn-foot"><a href="' + esc(it.web_url) + '" target="_blank" rel="noopener">' + esc(t("Public page")) + " →</a>" +
+      // staff see "Admin: Public page → · Edit"; everyone else just the public page link
+      body += '<p class="cmn-foot">' + (d.edit_url ? esc(t("Admin")) + ": " : "") + '<a href="' + esc(it.web_url) + '" target="_blank" rel="noopener">' + esc(t("Public page")) + " →</a>" +
         (d.edit_url ? ' · <a href="' + esc(d.edit_url) + '" target="_blank">' + esc(t("Edit")) + "</a>" : "") + "</p>";
       var content = el('<div class="content">' + body + "</div>");
       var slot = content.querySelector(".cmn-photo-slot");
@@ -10775,7 +10793,7 @@
       var mslug3 = decodeURIComponent(segs[1]), cid3 = segs[2];
       api("resolve_msg", { project_id: (pid || first), slug: mslug3 }).then(function (r) {
         MSG_SLUGS[r.id] = { slug: mslug3, board_slug: first, project_id: pid };
-        dispatch("/message/" + r.id + "?c=" + cid3);
+        dispatch("/message/" + r.id + "?c=" + cid3 + (qs ? "&" + qs.replace(/^\?/, "") : ""));
       }).catch(function () { slugMiss(mslug3); });
       return;
     }
@@ -10792,8 +10810,12 @@
     dispatch(q ? "/search/" + encodeURIComponent(q) : "/");
   }
 
+  // the Commons item a reader followed a Discussions link from (see viewMessage)
+  var REF_FROM = null;
   function dispatch(h) {
     h = h.replace(/^#/, "") || "/";
+    var rf = h.match(/[?&]from=commons\/([a-z]+)\/([\w-]+)/);
+    if (rf) REF_FROM = { kind: rf[1], slug: rf[2], mid: (h.match(/^\/message\/(\d+)/) || [])[1] };
     CUR_TOKEN = h;
     var m;
     stopPoll();

@@ -186,6 +186,8 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 
 - META-02 (native accessibility fixture): profile fields are associated with their visible labels. Notification checkboxes announce their event and channel. The fixture verified these names for posting and read-only member settings.
 - Current iOS build and sign-in smoke: the unsigned device archive built locally, and the simulator package reached the hosted sign-in screen on a fresh iPhone 17 simulator. The current Mac bundle built and passed strict code-signature verification.
+- WEB-01 (current hosted SPA, intercepted): a Commons discussion link opened the exact reply, displayed the source item and link, and Back returned to the item and its filtered list. Both query-form and path-form reply URLs reached the same reply. The query-form reply aligned below the native toolbar.
+- META-02 (reporting fixture): a read-only member could report another member. Empty and canceled reports sent zero requests. A failed report kept its reason and required an explicit retry. The fixture verified the reported member ID and the originating topic URL.
 - WEB-05 (source comparison): the hosted Language menu uses `/langswitch` to hand off the session to a locale subdomain and retain the current route. The native navigation policy currently permits the English host. Localized host navigation and native behavior there remain open.
 
 ## Evidence still needed
