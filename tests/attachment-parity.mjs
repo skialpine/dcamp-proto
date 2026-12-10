@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
+import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
@@ -42,11 +43,13 @@ const reads = {
 };
 
 const android = await connectAndroidFixture();
-const browser = android?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const windows = android ? null : await launchWindowsFixture();
+const native = android ?? windows;
+const browser = native?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 const firstUpload = Promise.withResolvers();
 try {
-  const context = android?.page.context() ?? await browser.newContext({ serviceWorkers: "block" });
-  const routes = android?.page ?? context;
+  const context = native?.page.context() ?? await browser.newContext({ serviceWorkers: "block" });
+  const routes = native?.page ?? context;
   const unexpectedRequests = [];
   const pageErrors = [];
   const uploads = [];
@@ -114,7 +117,7 @@ try {
     return route.abort();
   });
 
-  const page = android?.page ?? await context.newPage();
+  const page = native?.page ?? await context.newPage();
   page.setDefaultTimeout(5000);
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const check = expect.configure({ timeout: 5000 });
@@ -145,7 +148,15 @@ try {
     await check(editor).toHaveText(bodyText);
     assert.deepEqual(uploads, []);
   }
-  await picker.setInputFiles(photo);
+  if (windows) {
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.locator("trix-toolbar .trix-button--icon-attach").click(),
+    ]);
+    await chooser.setFiles(photo);
+  } else {
+    await picker.setInputFiles(photo);
+  }
   await check.poll(() => uploads.length).toBe(1);
   await check(attachments).toHaveCount(1);
   await post.click();
@@ -201,12 +212,12 @@ try {
     assert.equal(file.type, photo.mimeType);
     assert.deepEqual(Buffer.from(await file.arrayBuffer()), photo.buffer);
   }
-  if (!android) await context.close();
+  if (!native) await context.close();
   assert.deepEqual(unexpectedRequests, [], "Unexpected requests, including any automatic submission");
   assert.deepEqual(pageErrors, [], "Uncaught browser errors");
   console.log("Pinned SPA recovered from upload and submit failures, restored the attachment, and retried only on explicit action.");
 } finally {
   firstUpload.resolve();
-  if (android) await android.close();
+  if (native) await native.close();
   else await browser.close();
 }
