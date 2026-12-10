@@ -11,6 +11,23 @@ if ($setup.ExitCode -ne 0) {
 }
 
 Add-Type -AssemblyName UIAutomationClient
+Add-Type @'
+using System.Runtime.InteropServices;
+
+public static class DcampKeyboard {
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);
+
+    public static void Ctrl(byte key) {
+        const byte control = 0x11;
+        const uint keyUp = 2;
+        keybd_event(control, 0, 0, System.UIntPtr.Zero);
+        keybd_event(key, 0, 0, System.UIntPtr.Zero);
+        keybd_event(key, 0, keyUp, System.UIntPtr.Zero);
+        keybd_event(control, 0, keyUp, System.UIntPtr.Zero);
+    }
+}
+'@
 $heading = [System.Windows.Automation.PropertyCondition]::new(
     [System.Windows.Automation.AutomationElement]::NameProperty,
     'Welcome to dcamp'
@@ -51,16 +68,18 @@ function Wait-HeadingHeight {
 $app = Start-Process -FilePath (Join-Path $installPath 'dcamp-prototype.exe') -PassThru
 try {
     $default = Wait-HeadingHeight $app { $true } 'the installed dcamp sign-in screen' 90
-    Write-Host 'Installed dcamp reached the hosted sign-in screen.'
+    Write-Host "Installed dcamp reached the hosted sign-in screen (heading height: $default)."
     $shell = New-Object -ComObject WScript.Shell
     if (!$shell.AppActivate($app.Id)) {
         throw 'Could not focus the installed dcamp window'
     }
-    $shell.SendKeys('^=^=')
-    $bigger = Wait-HeadingHeight $app { param($height) $height -gt $default } 'Ctrl+Equal to enlarge text'
-    $shell.SendKeys('^-')
+    [DcampKeyboard]::Ctrl(0xBB) # VK_OEM_PLUS (the Equal key on the runner)
+    $first = Wait-HeadingHeight $app { param($height) $height -gt $default } 'Ctrl+Equal to enlarge text'
+    [DcampKeyboard]::Ctrl(0xBB)
+    $bigger = Wait-HeadingHeight $app { param($height) $height -gt $first } 'Ctrl+Equal to enlarge text again'
+    [DcampKeyboard]::Ctrl(0xBD) # VK_OEM_MINUS
     $null = Wait-HeadingHeight $app { param($height) $height -lt $bigger -and $height -gt $default } 'Ctrl+Minus to reduce text'
-    $shell.SendKeys('^0')
+    [DcampKeyboard]::Ctrl(0x30) # VK_0
     $null = Wait-HeadingHeight $app { param($height) $height -eq $default } 'Ctrl+0 to reset text size'
     Write-Host 'Windows text-size shortcuts enlarged, reduced, and reset rendered text.'
 } finally {
