@@ -57,8 +57,6 @@ pub fn run() {
     macos_push::prepare();
 
     let script = concat!(
-        include_str!("popup-links.js"),
-        "\n",
         include_str!("compact-home.js"),
         "\n",
         include_str!("compact-conversations.js"),
@@ -78,6 +76,11 @@ pub fn run() {
         include_str!("../../frontend/dcamp-share-to-dm.js"),
         "\n",
         include_str!("../../frontend/dcamp-login-autofill.js")
+    );
+    let script = format!(
+        "(() => {{ const dcampMobileBrowser = {};\n{}\n}})();\n{script}",
+        cfg!(mobile),
+        include_str!("popup-links.js")
     );
 
     #[cfg(target_os = "ios")]

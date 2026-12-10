@@ -1,0 +1,17 @@
+{
+  "identifier": "dcamp-mobile-browser",
+  "description": "Open web links in a dismissible browser from native mobile dcamp.",
+  "webviews": ["main"],
+  "local": false,
+  "remote": { "urls": ["https://decentespresso.com"] },
+  "platforms": ["iOS", "android"],
+  "permissions": [
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://*", "app": "inAppBrowser" },
+        { "url": "http://*", "app": "inAppBrowser" }
+      ]
+    }
+  ]
+}

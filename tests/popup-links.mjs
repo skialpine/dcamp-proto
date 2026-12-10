@@ -20,6 +20,8 @@ try {
           <a href="#/message/12?c=34" target="_blank">Saved reply</a>
           <a href="https://example.test/article" target="_blank"><span>Outside article</span></a>
           <a href="/admin/billing" target="_blank">Billing</a>
+          <a href="/docs/fixture-guide">Decent guide</a>
+          <a href="/support/dcamp/attachments/fixture.txt" target="_blank" download>Download fixture</a>
           <a href="https://example.test/plain">Plain outside link</a>
           <button onclick="window.open('mailto:fixture@example.test', '_blank')">Email</button>
           <button onclick="setTimeout(() => { window.open('https://example.test/delayed', '_blank'); window.fixtureDelayed = true; }, 0)">Delayed popup</button>
@@ -37,6 +39,7 @@ try {
   });
   await page.addInitScript({
     content: `window.fixtureOpens = [];
+      const dcampMobileBrowser = true;
       window.__TAURI_INTERNALS__ = {
         invoke: async (command, args) => window.fixtureOpens.push({ command, ...args })
       };
@@ -61,6 +64,8 @@ try {
 
   await page.getByText("Outside article").click();
   await page.getByText("Billing").click();
+  await page.getByText("Decent guide").click();
+  await page.getByText("Download fixture").click();
   await page.getByText("Plain outside link").evaluate(link => link.click());
   await page.getByText("Plain outside link").click();
   await page.getByText("Email", { exact: true }).click();
@@ -68,11 +73,13 @@ try {
   await page.waitForFunction(() => window.fixtureDelayed);
   assert.equal(page.url(), summary);
   assert.deepEqual(await page.evaluate(() => window.fixtureOpens), [
-    "https://example.test/article",
-    origin + "/admin/billing",
-    "https://example.test/plain",
-    "mailto:fixture@example.test",
-  ].map((url) => ({ command: "plugin:opener|open_url", url })));
+    { url: "https://example.test/article", with: "inAppBrowser" },
+    { url: origin + "/admin/billing", with: "inAppBrowser" },
+    { url: origin + "/docs/fixture-guide", with: "inAppBrowser" },
+    { url: origin + "/support/dcamp/attachments/fixture.txt" },
+    { url: "https://example.test/plain", with: "inAppBrowser" },
+    { url: "mailto:fixture@example.test" },
+  ].map(args => ({ command: "plugin:opener|open_url", ...args })));
   console.log("Popup link fixtures passed");
 } finally {
   await browser.close();

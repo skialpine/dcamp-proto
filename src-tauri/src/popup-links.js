@@ -1,7 +1,7 @@
 (() => {
   if (location.origin !== "https://decentespresso.com") return;
 
-  function openLink(href, { popup, trusted }) {
+  function openLink(href, { popup, trusted, download = false }) {
     let url;
     try {
       url = new URL(href, document.baseURI);
@@ -11,8 +11,8 @@
     if (!["https:", "http:", "mailto:", "tel:"].includes(url.protocol)) return false;
 
     if (url.origin === location.origin) {
-      if (!popup) return false;
       if (url.pathname === "/dcamp" || url.pathname.startsWith("/dcamp/")) {
+        if (!popup) return false;
         // Internal tokens need the SPA router, even when a link asked for a
         // new tab. A same-document hash change does not render the destination.
         if (url.hash.startsWith("#/") && window.dcampApp?.go) {
@@ -22,10 +22,15 @@
         }
         return true;
       }
+      if (!popup && /^\/support\/dcamp(?:\/|$)/.test(url.pathname)) return false;
     }
 
     if (trusted) {
-      window.__TAURI_INTERNALS__.invoke("plugin:opener|open_url", { url: url.href })
+      const args = { url: url.href };
+      if (dcampMobileBrowser && !download && ["https:", "http:"].includes(url.protocol)) {
+        args.with = "inAppBrowser";
+      }
+      window.__TAURI_INTERNALS__.invoke("plugin:opener|open_url", args)
         .catch((error) => console.error("Could not open dcamp link", error));
     }
     return true;
@@ -50,6 +55,7 @@
     if (link && openLink(link.href, {
       popup: link.target.toLowerCase() === "_blank",
       trusted: event.isTrusted,
+      download: link.hasAttribute("download"),
     })) {
       event.preventDefault();
     }
