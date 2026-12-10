@@ -1,5 +1,19 @@
 # dcamp Prototype changelog
 
+## [0.1.0-beta.2]
+
+### Major changes
+
+- Add repeatable Windows and Linux installer checks that confirm native launch and text-size shortcuts.
+- Run offline Search, Bookmarks, and New scenarios inside the installed Windows app using a simulated member session.
+- Reuse cached Rust compiler output across GitHub release builds for each platform.
+
+### Bug fixes
+
+- Keep embedded YouTube videos inside native dcamp when opening a topic. Confirmed playback on macOS and the iPhone 17 simulator.
+- Make Windows text-size shortcuts work when focus is inside the page.
+- Wrap the native toolbar on narrow screens so Back, Search, and the account menu remain reachable.
+
 ## [0.1.0-beta.1]
 
 ### Major changes
