@@ -374,10 +374,12 @@ try {
   await page.goto(origin + topicPath);
   await page.locator("trix-editor").waitFor();
   assert.equal((await page.locator("trix-editor").innerText()).trim(), "");
+  const topicDocument = await page.evaluate(() => performance.timeOrigin);
   await Promise.all([
-    page.waitForEvent("load", { timeout: 5000 }),
+    page.waitForResponse(response => new URL(response.url()).searchParams.get("action") === "message"),
     page.evaluate(pullToRefresh),
   ]);
+  assert.equal(await page.evaluate(() => performance.timeOrigin), topicDocument);
   assert.equal(new URL(page.url()).pathname, topicPath);
   await page.locator("trix-editor").waitFor();
   await page.evaluate(() => localStorage.setItem("dcamp_sidebar", JSON.stringify({
@@ -451,6 +453,7 @@ try {
   assert.equal(await page.evaluate(() => performance.timeOrigin), homeNavigationCount);
   assert.equal(await page.locator(".home-summary .nfy-go").getAttribute("aria-expanded"), "true");
   const startup = await browser.newPage({ serviceWorkers: "block" });
+  let serverReachable = true;
   await startup.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.origin === "http://tauri.localhost") {
@@ -460,7 +463,7 @@ try {
         contentType: script ? "application/javascript" : "text/html",
       });
     }
-    return url.href === origin + "/dcamp/"
+    return serverReachable && url.href === origin + "/dcamp/"
       ? route.fulfill({ body: "<h1>Connected</h1>", contentType: "text/html" })
       : route.abort();
   });
@@ -479,6 +482,14 @@ try {
   await startup.goto("http://tauri.localhost/");
   await startup.getByRole("button", { name: "Try again" }).waitFor();
   await startup.evaluate(() => { window.fixtureOnline = true; });
+  await startup.getByRole("heading", { name: "Connected" }).waitFor();
+  serverReachable = false;
+  await startup.goto("http://tauri.localhost/");
+  await startup.evaluate(() => { window.fixtureOnline = true; });
+  await startup.getByText("Couldn’t connect to dcamp.").waitFor();
+  assert.equal(startup.url(), "http://tauri.localhost/");
+  serverReachable = true;
+  await startup.getByRole("button", { name: "Try again" }).click();
   await startup.getByRole("heading", { name: "Connected" }).waitFor();
   assert.deepEqual(pageErrors, [], "Uncaught browser errors");
   console.log(

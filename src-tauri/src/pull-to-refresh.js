@@ -37,5 +37,6 @@
     .some((field) => field.getClientRects().length);
   if (editing || form) return;
 
+  if (!window.dispatchEvent(new Event("dcamp-refresh-thread", { cancelable: true }))) return;
   setTimeout(() => location.reload(), 0);
 })();

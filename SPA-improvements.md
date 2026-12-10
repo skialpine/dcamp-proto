@@ -90,7 +90,7 @@ In an offline fixture, a failed first request for a reply permalink showed a bri
 
 A failed **Load all messages** request leaves the collapsed thread visible and shows a warning. The SPA disables the button when the request begins and leaves it disabled on failure. Re-enable it after a rejected request. Verify that the same thread and replies remain visible, retry requests the full thread, and successful retry reveals the previously hidden replies. The native overlay now supports this recovery.
 
-The native pull-to-refresh handler reloads the document. If the thread request fails after that reload, the previous thread disappears. Provide a thread refresh action that keeps the visible thread and reading position until replacement data arrives. Verify a rejected refresh followed by a successful retry on the same reply.
+The native pull-to-refresh handler reloads the document. If the thread request fails after that reload, the previous thread disappears. Provide a thread refresh action that keeps the visible thread and reading position until replacement data arrives. Verify a rejected refresh followed by a successful retry on the same reply. The native overlay now keeps the thread visible and retries in place for the canonical thread route.
 
 If a reply request returns an expired-session response, the SPA displays the warning and reaches sign-in after a document reload. Verify that the shared page can enter sign-in when it receives the expiry response, keep the reply URL as the return destination, and avoid continuing member requests under the expired session.
 

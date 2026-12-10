@@ -1,10 +1,11 @@
 (() => {
   const status = document.getElementById("connection");
   const retry = document.getElementById("retry");
+  const destination = "https://decentespresso.com/dcamp/";
   let reconnectTimer;
   let navigating = false;
 
-  function connect() {
+  async function connect() {
     if (navigating) return;
     if (!navigator.onLine) {
       if (reconnectTimer !== undefined) return;
@@ -17,9 +18,23 @@
 
     navigating = true;
     window.clearInterval(reconnectTimer);
+    reconnectTimer = undefined;
     status.textContent = "Connecting…";
     retry.hidden = true;
-    location.replace("https://decentespresso.com/dcamp/");
+    const probe = new AbortController();
+    const timeout = window.setTimeout(() => probe.abort(), 8000);
+    try {
+      // Link status alone can't tell whether the app server is reachable.
+      await fetch(destination, { method: "HEAD", mode: "no-cors", credentials: "omit",
+        cache: "no-store", signal: probe.signal });
+      location.replace(destination);
+    } catch {
+      navigating = false;
+      status.textContent = "Couldn’t connect to dcamp.";
+      retry.hidden = false;
+    } finally {
+      window.clearTimeout(timeout);
+    }
   }
 
   retry.addEventListener("click", connect);

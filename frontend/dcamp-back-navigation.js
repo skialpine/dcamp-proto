@@ -19,6 +19,7 @@
   let previousDepth = depth();
   let openingNew;
   let openingDockPath;
+  let refreshingThread = false;
 
   function listPosition() {
     const homeNew = isHome() &&
@@ -201,6 +202,10 @@
       const fromDock = step && openingDockPath && isDcamp(destination) &&
         openingDockPath === destination.pathname + destination.search;
       const replaceDock = fromDock && history.state?.[dockKey] === location.href;
+      if (step && refreshingThread && destination.href === location.href) {
+        replace(history.state, title, url);
+        return;
+      }
       if (step && isDcamp(destination) && !replaceDock) {
         const saved = openingNew ?? listPosition();
         if (saved || history.state?.[listKey]) {
@@ -222,6 +227,24 @@
       update();
     };
   }
+  addEventListener("dcamp-refresh-thread", event => {
+    const app = window.dcampApp;
+    const token = app?.state().token;
+    if (!/^\/message\/\d+(?:\?|$)/.test(token ?? "") ||
+        !document.querySelector("#app .msg-detail") ||
+        location.hash || app.path(token) !== location.pathname + location.search) return;
+
+    const top = window.scrollY;
+    event.preventDefault();
+    refreshingThread = true;
+    try {
+      // The SPA keeps the mounted thread until the replacement request succeeds.
+      app.go(token);
+      window.scrollTo({ top, behavior: "instant" });
+    } finally {
+      refreshingThread = false;
+    }
+  });
   addEventListener("popstate", () => {
     // Native swipes and browser history shortcuts bypass the toolbar click.
     if (!backPending && depth() < previousDepth && history.state?.[listKey]) {

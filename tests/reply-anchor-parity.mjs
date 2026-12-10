@@ -130,6 +130,7 @@ async function withReply(check, { long = false, collapsed = false, failure, nati
     const page = await context.newPage();
     await page.clock.install({ time: new Date("2026-12-10T00:00:00Z") });
     await page.addInitScript({ path: "frontend/dcamp-reply-anchor.js" });
+    if (failure === "refresh") await page.addInitScript({ path: "frontend/dcamp-back-navigation.js" });
     if (nativeRetry) await page.addInitScript({ path: "src-tauri/src/thread-load-retry.js" });
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => errors.push(error.message));
@@ -192,7 +193,7 @@ test("an expired native reply link opens sign-in at the original destination", a
   }, { failure: "expired", nativeRetry: true });
 });
 
-test("native pull-to-refresh targets the linked reply with a docked feed visible", async () => {
+test("native pull-to-refresh keeps the linked reply visible on failure and retries in place", async () => {
   await withReply(async ({ page, target }) => {
     await page.evaluate(() => {
       const sidebar = document.getElementById("dc-sidebar");
@@ -203,11 +204,17 @@ test("native pull-to-refresh targets the linked reply with a docked feed visible
       sidebar.classList.remove("hidden");
     });
     await expect(page.getByRole("button", { name: "Refresh docked New" })).toBeVisible();
+    const currentThread = await page.locator(".msg-detail").elementHandle();
+    const previousHistory = await page.evaluate(() => history.length);
     await page.evaluate(pullToRefresh);
     await expect(page.locator(".toast-warn")).toContainText(temporaryError);
-    await page.reload({ waitUntil: "domcontentloaded" });
+    assert.equal(await currentThread.evaluate(thread => thread.isConnected), true);
+    await expect(target).toBeInViewport();
+    await page.evaluate(pullToRefresh);
+    await expect.poll(() => currentThread.evaluate(thread => thread.isConnected)).toBe(false);
     await expect(page).toHaveURL(origin + replyPath);
     await expect(target).toBeInViewport();
+    assert.equal(await page.evaluate(() => history.length), previousHistory);
   }, { failure: "refresh" });
 });
 
