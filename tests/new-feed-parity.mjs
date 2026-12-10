@@ -89,6 +89,7 @@ try {
   if (!native) {
     await page.addInitScript({ path: "frontend/dcamp-new-undo.js" });
     await page.addInitScript({ path: "frontend/dcamp-back-navigation.js" });
+    await page.addInitScript({ path: "frontend/dcamp-reply-anchor.js" });
   }
 
   // Fulfill locally or abort every request. The SPA never contacts the live service.
@@ -115,7 +116,9 @@ try {
           message: { id: 130, project_id: forum.id, slug: topics[30].slug, author,
             subject: topics[30].subject, body: "<p>Fixture topic</p>", created_at: snapshot },
           comments: Array.from({ length: 16 }, (_, index) => ({
-            id: index + 223, author, body: `<p>${"Fixture reply text. ".repeat(25)}</p>`,
+            id: index + 223, author, body: index + 223 === 230
+              ? "<p>Long unread reply paragraph.</p>".repeat(40)
+              : `<p>${"Fixture reply text. ".repeat(25)}</p>`,
             created_at: snapshot + index, lang: "en",
           })),
         } : apiFixtures[action];
@@ -184,7 +187,11 @@ try {
   const previousTop = await top();
   await unread.click();
   await expect(page).toHaveURL(`${origin}/dcamp/${forum.slug}/${topics[30].slug}/230`);
-  await expect(page.locator("#c-230.flash")).toBeInViewport();
+  const firstUnread = page.locator("#c-230.flash");
+  await expect(firstUnread).toBeInViewport();
+  await expect.poll(() => firstUnread.evaluate(reply => Math.abs(
+    reply.getBoundingClientRect().top - parseFloat(getComputedStyle(reply).scrollMarginTop)
+  ))).toBeLessThanOrEqual(2);
   if (android) {
     const editor = page.locator(".composer trix-editor");
     await editor.fill("Unsent Android reply");

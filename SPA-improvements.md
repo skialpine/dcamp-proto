@@ -40,6 +40,10 @@ Changing the system text size while reading a long topic shifted the iPad simula
 
 The current prototype captures the visible paragraph relative to the sticky header before applying a new native text size. The fixture verifies both scaling directions with browser scroll anchoring disabled. Native verification remains separate.
 
+## Start tall unread replies at the beginning
+
+New opens a topic at its first unread reply. The hosted SPA centers that reply, so on an iPhone a reply taller than the available view can start midway down. Align tall replies at the top while the thread settles, and preserve the reader's position after they start scrolling. Verify with a long first unread reply and with an image above it that loads late. The native prototype applies this alignment to direct reply links.
+
 ## Restore search filters when returning from a result
 
 Opening a search result and going Back restores the query but resets content types, age, and sort. Store the selected filters with the history entry and apply them before making the search request on return. Verify that using Enter to search, changing filters, opening a reply, and going Back restores the same narrowed results and ordering.

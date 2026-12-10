@@ -36,7 +36,7 @@ const comments = Array.from({ length: 24 }, (_, index) => {
   };
 });
 
-async function withReply(check) {
+async function withReply(check, { long = false } = {}) {
   const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
   const writes = [];
   const errors = [];
@@ -68,7 +68,10 @@ async function withReply(check) {
         }
         if (action === "message" && url.searchParams.get("id") === String(topic.id) &&
             url.searchParams.get("c") === String(targetId)) {
-          data = { message: topic, comments, project_name: forum.name };
+          const thread = long ? comments.map((comment) => comment.id === targetId
+            ? { ...comment, body: comment.body + "<p>More detail in the unread reply.</p>".repeat(40) }
+            : comment) : comments;
+          data = { message: topic, comments: thread, project_name: forum.name };
         }
         if (data) return route.fulfill({ json: { ok: true, ...data } });
       }
@@ -113,7 +116,7 @@ async function withReply(check) {
       };
     });
     const initial = await position();
-    assert.ok(Math.abs(initial.centerOffset) <= 60, JSON.stringify({ initial }));
+    if (!long) assert.ok(Math.abs(initial.centerOffset) <= 60, JSON.stringify({ initial }));
     const pending = images.map((path) => page.locator(`img[src="${path}"]`));
     for (const image of pending) {
       assert.equal(await image.evaluate((element) => element.complete), false);
@@ -132,6 +135,19 @@ async function withReply(check) {
     assert.deepEqual(errors, [], "uncaught browser errors");
   }
 }
+
+test("a tall linked reply lands at its beginning and stays there as the thread settles", async () => {
+  await withReply(async ({ page, target, position, release }) => {
+    const topMargin = await target.evaluate((element) => parseFloat(getComputedStyle(element).scrollMarginTop));
+    const topOffset = async () => Math.abs((await position()).top - topMargin);
+    await expect.poll(topOffset).toBeLessThanOrEqual(2);
+    await release(0);
+    await page.clock.runFor(spaCorrectionWindow);
+    await expect.poll(topOffset).toBeLessThanOrEqual(2);
+    await release(1);
+    await expect.poll(topOffset).toBeLessThanOrEqual(2);
+  }, { long: true });
+});
 
 test("reply permalink keeps the exact reply in view as images above it load", async () => {
   await withReply(async ({ page, target, position, release }) => {
