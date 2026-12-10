@@ -1,0 +1,54 @@
+name: Native desktop smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Release build run ID containing the Windows and Linux artifacts
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  smoke:
+    name: ${{ matrix.platform }} install and launch
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-22.04
+          - platform: windows-x64
+            runner: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run }}
+          name: dcamp-${{ matrix.platform }}
+          path: package
+      - name: Install Linux package
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          packages=(package/*.deb)
+          test "${#packages[@]}" -eq 1
+          test -f "${packages[0]}"
+          sudo apt-get install -y "./${packages[0]}" xvfb xauth dbus-x11 python3-pyatspi
+      - name: Check Linux sign-in screen
+        if: runner.os == 'Linux'
+        env:
+          NO_AT_BRIDGE: "0"
+          GTK_A11Y: "1"
+        run: dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/smoke-linux.py
+      - name: Install and check Windows sign-in screen
+        if: runner.os == 'Windows'
+        run: ./scripts/smoke-windows.ps1
