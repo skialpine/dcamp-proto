@@ -106,7 +106,7 @@ Verify that a member can join and then leave each forum type, that Home and disc
 
 In My settings, Display name and About me have visible labels that are separate from their inputs. The notification checkboxes also lack accessible names identifying the event and channel. Associate the profile labels with their controls and give each notification checkbox a name that includes its row and column.
 
-Verify that the profile fields can be located by their visible labels and that a screen reader announces both the event and channel while tabbing through the notification matrix. Check both posting and read-only member settings.
+Verify that the profile fields can be located by their visible labels and that a screen reader announces both the event and channel while tabbing through the notification matrix. Check both posting and read-only member settings. The native prototype adds these names and verifies them in both settings roles.
 
 ## Verify saved Basecamp notice templates reopen in the editor
 

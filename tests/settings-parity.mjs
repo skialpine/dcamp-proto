@@ -110,19 +110,22 @@ async function checkSettings(role, canPost, canSeeProblems) {
     });
 
     const page = native?.page ?? await context.newPage();
+    if (!native) {
+      await page.addInitScript({ path: "src-tauri/src/settings-accessibility.js" });
+    }
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => pageErrors.push(error.message));
     const account = page.locator("#me-chip");
-    const name = page.locator("#set-name");
-    const about = page.locator("#set-about");
+    const name = page.getByRole("textbox", { name: "Display name", exact: true });
+    const about = page.getByRole("textbox", { name: "About me", exact: true });
     const city = page.getByPlaceholder("City", { exact: true });
     const country = page.getByPlaceholder("Search country…");
     const showLocation = page.getByRole("checkbox", { name: "Show my city & country on my profile card" });
-    const mentionEmail = page.locator('[data-kind="mention"][data-style="email"]');
-    const mentionPopup = page.locator('[data-kind="mention"][data-style="popup"]');
-    const dmPopup = page.locator('[data-kind="dm"][data-style="popup"]');
-    const newTopic = page.locator(".notif-nt");
-    const newProblems = page.locator(".notif-nt-prob");
+    const mentionEmail = page.getByRole("checkbox", { name: "When someone @mentions me, Email" });
+    const mentionPopup = page.getByRole("checkbox", { name: "When someone @mentions me, Popup" });
+    const dmPopup = page.getByRole("checkbox", { name: "When someone sends me a direct message, Popup" });
+    const newTopic = page.getByRole("checkbox", { name: "When someone starts a new topic, Popup" });
+    const newProblems = page.getByRole("checkbox", { name: "…including new Problems, Popup" });
     const dark = page.getByRole("button", { name: "Dark", exact: true });
 
     async function openSettings() {
@@ -131,6 +134,7 @@ async function checkSettings(role, canPost, canSeeProblems) {
       await check(page).toHaveURL(origin + settingsPath);
       await check(page.getByRole("heading", { name: "My settings", exact: true })).toBeVisible();
       await check(page.getByRole("link", { name: "dcamp identity", includeHidden: true })).toHaveCount(0);
+      await check(page.getByRole("textbox", { name: "Email address", exact: true })).toBeVisible();
     }
 
     async function expectSavedSettings() {
