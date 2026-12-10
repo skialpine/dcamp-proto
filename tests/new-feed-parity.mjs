@@ -247,6 +247,10 @@ try {
   await expect(first).toBeHidden();
   await expect(undo).toBeFocused();
   assert.deepEqual(markedRead, []);
+  // Android WebView 91 has no Array.prototype.at.
+  await page.evaluate(() => {
+    Object.defineProperty(Array.prototype, "at", { value: undefined });
+  });
   await undo.press("Enter");
   await expect(first).toBeVisible();
   await expect(mark).toBeFocused();

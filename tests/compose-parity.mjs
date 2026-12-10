@@ -298,6 +298,10 @@ try {
 
   await editor.fill("Older edit from this tab");
   const otherTab = await context.newPage();
+  await otherTab.addInitScript(() => {
+    // Older Android WebViews have getRandomValues but lack randomUUID.
+    Object.defineProperty(window.crypto, "randomUUID", { value: undefined });
+  });
   await otherTab.addInitScript({ path: new URL("../frontend/dcamp-comment-edit-drafts.js", import.meta.url).pathname });
   otherTab.on("pageerror", error => errors.push(error.message));
   await otherTab.goto(origin + topicPath);

@@ -85,7 +85,7 @@
     undo.type = "button";
     undo.setAttribute("aria-keyshortcuts", "Meta+Z Control+Z");
     undo.addEventListener("click", () => {
-      const id = [...pending.keys()].at(-1);
+      const id = [...pending.keys()].pop();
       clearAll(false);
       if (id) {
         const buttons = [...rowsFor(id)].map(row => row.querySelector(".nfy-mark"));

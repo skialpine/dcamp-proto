@@ -24,7 +24,8 @@
 
   function save(key, body) {
     try {
-      const value = JSON.stringify({ body, revision: crypto.randomUUID() });
+      const revision = crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join("-");
+      const value = JSON.stringify({ body, revision });
       localStorage.setItem(key, value);
       return value;
     } catch {}
