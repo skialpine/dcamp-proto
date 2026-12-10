@@ -1,62 +1,59 @@
 (() => {
   if (location.origin !== "https://decentespresso.com") return;
 
-  document.addEventListener("DOMContentLoaded", () => {
-    const app = document.getElementById("app");
-    if (!app) return;
+  const compact = matchMedia("(max-width: 640px)");
+  const listPath = /^\/(?:support\/)?dcamp\/(?:dm|pings)\/?$/;
+  const threadPath = /^\/(?:support\/)?dcamp\/(?:dm|pings)\/\d+(?:\/\d+)?\/?$/;
+  const showingList = () => listPath.test(location.pathname) &&
+    (!location.hash.startsWith("#/") || /^#\/pings\/?$/.test(location.hash));
 
+  // The SPA reads this preference when it opens the list. On compact screens
+  // keep the saved preference available to wider layouts without auto-opening
+  // the thread (which replaces the list's history entry and can mark it read).
+  const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie");
+  if (cookie?.get && cookie.set) {
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      get() {
+        const value = cookie.get.call(this);
+        return compact.matches && showingList()
+          ? value.split(/;\s*/).filter(entry => !entry.startsWith("dcamp_last_dm=")).join("; ")
+          : value;
+      },
+      set(value) { cookie.set.call(this, value); },
+    });
+  }
+
+  function updateLayout() {
+    const root = document.documentElement;
+    if (!root) return;
+    root.toggleAttribute("data-dcamp-compact-dm-list", compact.matches && showingList());
+    root.toggleAttribute("data-dcamp-compact-dm-thread", compact.matches && threadPath.test(location.pathname));
+  }
+
+  for (const method of ["pushState", "replaceState"]) {
+    const write = history[method].bind(history);
+    history[method] = (...args) => {
+      write(...args);
+      updateLayout();
+    };
+  }
+  window.addEventListener("popstate", updateLayout);
+  compact.addEventListener("change", updateLayout);
+
+  document.addEventListener("DOMContentLoaded", () => {
     const style = document.createElement("style");
     style.textContent = `
-      .dcamp-conversations-toggle { display: none; }
-      @media (max-width: 640px) {
-        .pings-layout.dcamp-compact-conversations { flex-direction: column; gap: 10px; }
-        .dcamp-compact-conversations > .dcamp-conversations-toggle {
-          display: block;
-          align-self: stretch;
-          position: sticky;
-          top: var(--topbar-h, 56px);
-          z-index: 2;
-          background: var(--panel);
-        }
-        .dcamp-compact-conversations > .ping-main,
-        .dcamp-compact-conversations.dcamp-show-conversations > .ping-list { width: 100%; }
-        .dcamp-compact-conversations .conv-dropdown,
-        .dcamp-compact-conversations.dcamp-show-conversations > .ping-main { display: none; }
-        .dcamp-compact-conversations.dcamp-show-conversations > .ping-list { display: block; }
+      [data-dcamp-compact-dm-list] .pings-layout > .ping-list {
+        display: block;
+        width: 100%;
+      }
+      [data-dcamp-compact-dm-list] .pings-layout > .ping-main,
+      [data-dcamp-compact-dm-thread] .pings-layout .conv-dropdown {
+        display: none;
       }
     `;
     document.head.appendChild(style);
-
-    function addToggle() {
-      const layout = app.querySelector(".pings-layout");
-      if (!layout || layout.classList.contains("dcamp-compact-conversations")) return;
-      const list = layout.querySelector(".ping-list");
-      const picker = layout.querySelector(".conv-dropdown");
-      if (!list || !picker) return;
-
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "btn dcamp-conversations-toggle";
-      button.textContent = picker.getAttribute("aria-label") || "Conversations";
-      list.id = "dcamp-compact-conversation-list";
-      button.setAttribute("aria-controls", list.id);
-
-      function showList(show) {
-        layout.classList.toggle("dcamp-show-conversations", show);
-        button.setAttribute("aria-expanded", String(show));
-      }
-      showList(false);
-      button.addEventListener("click", () => showList(!layout.classList.contains("dcamp-show-conversations")));
-      list.addEventListener("click", event => {
-        if (event.target.closest?.("a.conv") && layout.classList.contains("dcamp-show-conversations")) {
-          showList(false);
-        }
-      });
-      layout.prepend(button);
-      layout.classList.add("dcamp-compact-conversations");
-    }
-
-    new MutationObserver(addToggle).observe(app, { childList: true });
-    addToggle();
+    updateLayout();
   }, { once: true });
 })();

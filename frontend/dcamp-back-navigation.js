@@ -231,7 +231,10 @@
     button.style.cssText = "flex:none;width:44px;height:44px;padding:0;margin-inline-start:-8px;";
     button.addEventListener("click", (event) => {
       if (backPending) return;
-      waitForDestination(event.detail === 0);
+      // Compact native DMs reuse the same mounted layout on return to the list.
+      if (!document.documentElement.hasAttribute("data-dcamp-compact-dm-thread")) {
+        waitForDestination(event.detail === 0);
+      }
       if (depth() > 0) history.back();
       else location.replace("/dcamp/");
     });

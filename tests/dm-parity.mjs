@@ -72,6 +72,7 @@ try {
   const pageErrors = [];
   for (const width of widths) {
     const requestedCursors = [];
+    const openedThreads = [];
     let historyRead = false;
     let incomingAvailable = false;
     const incomingRequests = [];
@@ -106,6 +107,9 @@ try {
             case "bootstrap":
               data = { me, projects: [], categories: [], can_post: 1, lang: "en" };
               break;
+            case "projects":
+              data = { projects: [] };
+              break;
             case "dm_conversations":
               data = { conversations: conversations.map((conversation) =>
                 historyRead && conversation.id === Number(historyId)
@@ -137,7 +141,10 @@ try {
                   data = { ...data, messages: [...data.messages, incoming], max_id: incoming.id };
                 }
               }
-              if (data) requestedThreads.add(`${width}:${id}`);
+              if (data) {
+                requestedThreads.add(`${width}:${id}`);
+                openedThreads.push(id);
+              }
               break;
             case "dm_poll":
               if (threads.has(id)) {
@@ -157,7 +164,7 @@ try {
 
         const file = url.pathname.split("/").at(-1);
         if (url.origin === origin && request.isNavigationRequest() &&
-            (url.pathname === dmPath || /^\/dcamp\/dm\/\d+\/\d+$/.test(url.pathname))) {
+            (url.pathname === "/dcamp/" || url.pathname === dmPath || /^\/dcamp\/dm\/\d+\/\d+$/.test(url.pathname))) {
           return route.fulfill({ body: html, contentType: "text/html" });
         }
         if (assets.has(file) && ["script", "stylesheet"].includes(request.resourceType()) &&
@@ -295,37 +302,46 @@ try {
 
       if (!android && width === 390) {
         await context.addInitScript({
-          content: readFileSync(new URL("../src-tauri/src/compact-conversations.js", import.meta.url), "utf8"),
+          content: [
+            "../src-tauri/src/compact-conversations.js",
+            "../frontend/dcamp-back-navigation.js",
+          ].map(path => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n"),
         });
-        await page.goto(origin + dmPath);
-        await page.waitForURL(`${origin}${dmPath}/${me.id}/${first.id}`);
-        await message(first).waitFor();
-        assert.equal(await picker.isVisible(), false);
+        await page.goto(origin + "/dcamp/");
+        openedThreads.length = 0;
+        await page.locator(".dm-card").click();
+        await expect(page).toHaveURL(origin + dmPath);
+        await list.getByRole("searchbox", { name: "Find a person…" }).waitFor();
+        const firstLink = list.getByRole("link", { name: /Fixture Ada/ });
+        const secondLink = list.getByRole("link", { name: /Fixture Lin/ });
+        await secondLink.waitFor();
+        assert.deepEqual(openedThreads, [], "Opening Direct Messages must leave the last thread unread");
+        await expect(thread).toBeHidden();
 
-        const toggle = page.getByRole("button", { name: "Conversations", exact: true });
+        await firstLink.click();
+        await message(first).waitFor();
         const editor = thread.locator("trix-editor");
         const draft = "Fixture draft kept unsent";
         await expect(editor).toHaveText(draft);
-        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-        assert.ok(await toggle.evaluate(button => {
-          const bar = document.querySelector("#topbar").getBoundingClientRect();
-          const bounds = button.getBoundingClientRect();
-          return bounds.top >= bar.bottom - 1 && bounds.bottom <= innerHeight;
-        }), "Conversation switching must remain reachable at the bottom of the thread");
-        await toggle.click();
-        assert.equal(await toggle.getAttribute("aria-expanded"), "true");
-        await list.getByRole("searchbox", { name: "Find a person…" }).waitFor();
-        await list.getByRole("link", { name: /Fixture Ada/ }).waitFor();
-        await thread.waitFor({ state: "hidden" });
-        await toggle.click();
-        await expect(editor).toHaveText(draft);
-
-        await toggle.click();
-        await list.getByRole("link", { name: /Fixture Lin/ }).click();
+        await expect(picker).toBeHidden();
+        await expect(list).toBeHidden();
+        await page.getByRole("button", { name: "Go back", exact: true }).click();
+        await expect(page).toHaveURL(origin + dmPath);
+        await secondLink.click();
         await message(second).waitFor();
-        assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-        assert.equal(await list.isVisible(), false);
-        console.log("Compact native view: the saved thread opens with a reachable Conversations button, and switching uses the searchable list.");
+        await expect(editor).toHaveText("");
+        await page.goBack();
+        await expect(page).toHaveURL(origin + dmPath);
+        await firstLink.click();
+        await expect(editor).toHaveText(draft);
+        assert.deepEqual(openedThreads, [String(first.id), String(second.id), String(first.id)]);
+
+        await page.setViewportSize({ width: 1280, height: 844 });
+        await page.goto(origin + dmPath);
+        await expect(page).toHaveURL(`${origin}${dmPath}/${me.id}/${first.id}`);
+        await expect(list).toBeVisible();
+        await expect(thread).toBeVisible();
+        console.log("Compact native view: Home opened the list without visiting the last thread, Back returned to the list, drafts survived switching, and wide layout kept its saved thread.");
       }
     } finally {
       if (!android) await context.close();
