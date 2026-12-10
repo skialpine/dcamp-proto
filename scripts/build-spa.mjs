@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 
 const baseline = new URL("../baseline/spa/index.html", import.meta.url);
+const icon = new URL("../src-tauri/icons/32x32.png", import.meta.url);
 const frontend = new URL("../frontend/", import.meta.url);
 const scripts = [
   "dcamp-back-navigation.js",
@@ -25,5 +26,7 @@ if (html.split(marker).length !== 2) {
 const tags = scripts.map(file => `<script src="/dcamp/${file}"></script>\n`).join("");
 await mkdir(output, { recursive: true });
 for (const file of scripts) await copyFile(new URL(file, frontend), new URL(file, output));
-await writeFile(new URL("index.html", output), html.replace(marker, tags + marker));
+await copyFile(icon, new URL("favicon.png", output));
+const document = html.replace("</head>", '  <link rel="icon" href="/dcamp/favicon.png" type="image/png">\n</head>');
+await writeFile(new URL("index.html", output), document.replace(marker, tags + marker));
 console.log("Built the dcamp SPA document and shared frontend scripts in dist/dcamp/");
