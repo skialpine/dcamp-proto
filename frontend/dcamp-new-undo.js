@@ -8,8 +8,25 @@
   let undo;
   const rowsFor = (id) => document.querySelectorAll(`.nfy-row[data-id="${id}"]`);
 
+  const editing = element => element?.closest?.("input, textarea, select, [contenteditable], trix-editor");
+  const modalOpen = () => document.querySelector("dialog[open], #modal-overlay:not(.hidden), #lightbox:not(.hidden)");
+  const canUseSystemUndo = typeof dcampSystemNewUndo !== "undefined" && dcampSystemNewUndo;
+  let systemAvailable = false;
+
+  function syncSystemUndo() {
+    if (!canUseSystemUndo) return;
+    const available = pending.size > 0 && !document.hidden && !editing(document.activeElement) && !modalOpen();
+    if (systemAvailable === available) return;
+    systemAvailable = available;
+    window.__TAURI_INTERNALS__.invoke("plugin:dcamp-new-undo|set_available", { available })
+      .catch(() => {
+        if (systemAvailable === available) systemAvailable = !available;
+      });
+  }
+
   function updateNotice() {
     if (!notice) return;
+    syncSystemUndo();
     notice.hidden = pending.size === 0;
     if (notice.hidden) return;
     const label = pending.size === 1 ? "Marking item read…" : "Marking items read…";
@@ -67,12 +84,18 @@
     if (!pending.size || event.defaultPrevented || event.isComposing || event.repeat ||
         event.key.toLowerCase() !== "z" || event.metaKey === event.ctrlKey ||
         event.altKey || event.shiftKey) return;
-    if (event.target.closest?.("input, textarea, select, [contenteditable], trix-editor") ||
-        document.querySelector("dialog[open], #modal-overlay:not(.hidden), #lightbox:not(.hidden)")) return;
+    if (editing(event.target) || modalOpen()) return;
     event.preventDefault();
     undo.click();
   });
 
+  if (canUseSystemUndo) {
+    window.addEventListener("dcamp-native-new-undo", () => {
+      if (systemAvailable && !editing(document.activeElement) && !modalOpen()) undo.click();
+    });
+    document.addEventListener("visibilitychange", syncSystemUndo);
+    document.addEventListener("focusin", syncSystemUndo);
+  }
   window.addEventListener("pagehide", () => clearAll(false));
   document.addEventListener("DOMContentLoaded", () => {
     notice = document.createElement("div");
@@ -123,6 +146,7 @@
         if (member() !== item.member) clear(id, false);
         else for (const row of rowsFor(id)) row.setAttribute("data-dcamp-read-pending", "");
       }
+      syncSystemUndo();
     }).observe(document.body, { childList: true, subtree: true });
   }, { once: true });
 })();

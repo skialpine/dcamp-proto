@@ -22,12 +22,24 @@ fn main() {
             .file(source)
             .compile("dcamp_apple_notifications");
     }
+    if os == "ios" {
+        println!("cargo:rerun-if-changed=src/ios_new_undo.mm");
+        cc::Build::new()
+            .cpp(true)
+            .flag("-fobjc-arc")
+            .file("src/ios_new_undo.mm")
+            .compile("dcamp_ios_new_undo");
+    }
 
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .plugin(
                 "dcamp-android-text-size",
                 tauri_build::InlinedPlugin::new().commands(&["text_size"]),
+            )
+            .plugin(
+                "dcamp-new-undo",
+                tauri_build::InlinedPlugin::new().commands(&["set_available"]),
             )
             .plugin(
                 "dcamp-share",
@@ -45,6 +57,7 @@ fn main() {
                     "take_route",
                     "configure_poll",
                     "poll_status",
+                    "poll_delivered",
                     "previous_poll_opt_in",
                 ]),
             ),

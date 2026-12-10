@@ -1,5 +1,5 @@
 (() => {
-  if (location.origin !== "https://decentespresso.com" ||
+  if (!dcampTextPage ||
       !/^\/(?:support\/)?dcamp(?:\/|$)/.test(location.pathname)) return;
 
   let polling = false;

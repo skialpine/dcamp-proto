@@ -32,6 +32,7 @@ android {
     namespace = "com.decentespresso.dcamp.prototype"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
+        buildConfigField("boolean", "DCAMP_FCM", fcmEnabled.toString())
         applicationId = "com.decentespresso.dcamp.prototype"
         minSdk = 24
         targetSdk = 37
@@ -86,6 +87,7 @@ dependencies {
     if (fcmEnabled) {
         implementation("com.google.firebase:firebase-messaging:25.0.2")
     }
+    implementation("androidx.work:work-runtime:2.12.0")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.10.1")

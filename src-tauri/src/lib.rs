@@ -7,16 +7,14 @@ mod android_text_size;
 #[cfg(desktop)]
 mod desktop_text_size;
 #[cfg(target_os = "ios")]
+mod ios_new_undo;
+#[cfg(target_os = "ios")]
 mod ios_share_inbox;
 #[cfg(all(feature = "remote-notifications", target_os = "macos"))]
 mod macos_push;
 #[cfg(target_os = "ios")]
 mod pull_to_refresh;
-#[cfg(any(
-    target_os = "ios",
-    target_os = "macos",
-    all(feature = "remote-notifications", target_os = "android")
-))]
+#[cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))]
 mod push;
 #[cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))]
 mod share;
@@ -128,10 +126,21 @@ pub fn run() {
         include_str!("../../frontend/dcamp-login-autofill.js")
     );
     let script = format!(
-        "(() => {{ const dcampMobileBrowser = {}; const dcampForumPage = {};\n{}\n{script}\n}})();",
+        "(() => {{ const dcampMobileBrowser = {}; const dcampForumPage = {}; const dcampSystemNewUndo = {};\n{}\n{script}\n}})();",
         cfg!(mobile),
         dcamp_forum_page_guard(),
+        cfg!(target_os = "ios"),
         include_str!("popup-links.js")
+    );
+
+    #[cfg(mobile)]
+    let script = format!(
+        "{script}\n(() => {{ const dcampForumPage = {}; const dcampNewIos = {}; const dcampMobileVersion = {:?};\n{}\n{}\n}})();",
+        dcamp_forum_page_guard(),
+        cfg!(target_os = "ios"),
+        env!("CARGO_PKG_VERSION"),
+        include_str!("mobile-new-gestures.js"),
+        include_str!("mobile-about.js")
     );
 
     #[cfg(target_os = "ios")]
@@ -191,12 +200,9 @@ pub fn run() {
     #[cfg(target_os = "ios")]
     let builder = builder
         .plugin(text_size::plugin())
+        .plugin(ios_new_undo::plugin())
         .plugin(ios_share_inbox::init());
-    #[cfg(any(
-        target_os = "ios",
-        target_os = "macos",
-        all(feature = "remote-notifications", target_os = "android")
-    ))]
+    #[cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))]
     let builder = builder.plugin(push::plugin());
     #[cfg(any(target_os = "ios", target_os = "macos"))]
     let builder = builder.setup(|app| {

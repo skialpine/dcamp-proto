@@ -8,7 +8,7 @@ name = "dcamp_prototype_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
-remote-notifications = ["dep:dispatch2", "dep:jni", "dep:objc2-user-notifications", "dep:serde_json"]
+remote-notifications = ["dep:dispatch2", "dep:objc2-user-notifications", "dep:serde_json"]
 
 [build-dependencies]
 cc = "1"
@@ -19,7 +19,8 @@ tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 
 [target.'cfg(target_os = "android")'.dependencies]
-jni = { version = "0.21", optional = true }
+jni = "0.21"
+serde = { version = "1", features = ["derive"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 block2 = "0.6"

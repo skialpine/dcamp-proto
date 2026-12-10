@@ -120,8 +120,30 @@ class MainActivity : TauriActivity() {
     contentWebView?.settings?.textZoom = zoom
   }
 
+  override fun onStart() {
+    super.onStart()
+    AndroidNotificationPoll.foreground = true
+  }
+
+  override fun onStop() {
+    AndroidNotificationPoll.foreground = false
+    super.onStop()
+  }
+
+  override fun onRequestPermissionsResult(
+    requestCode: Int,
+    permissions: Array<String>,
+    grantResults: IntArray,
+  ) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    if (requestCode == AndroidNotificationPoll.PERMISSION_REQUEST) {
+      AndroidNotificationPoll.permissionChanged(this)
+    }
+  }
+
   override fun onResume() {
     super.onResume()
+    AndroidNotificationPoll.resume(this)
     sharedLinks.resume()
     deliverPushRoute()
   }
@@ -151,7 +173,7 @@ class MainActivity : TauriActivity() {
   }
 
   private fun deliverPushRoute() {
-    val envelope = FcmBridge.takeRoute() ?: return
+    val envelope = FcmBridge.takeRoute() ?: AndroidNotificationPoll.takeRoute() ?: return
     try {
       nativeOnFcmRoute(envelope)
     } catch (_: UnsatisfiedLinkError) {

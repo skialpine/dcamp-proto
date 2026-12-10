@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
-const origin = "https://decentespresso.com";
+const origin = "https://fr.decentespresso.com";
 const source = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 
@@ -61,7 +61,10 @@ try {
       window.setInterval = setInterval;
     };
   });
-  await page.addScriptTag({ content: source("src-tauri/src/share-inbox.js") });
+  await page.addScriptTag({
+    content: `(() => { const dcampTextPage = location.origin === "${origin}";
+      ${source("src-tauri/src/share-inbox.js")} })()`,
+  });
   const poll = () => page.evaluate(() => fixture.poll());
   const calls = () => page.evaluate(() => fixture.calls.map(([name, args]) => [name, args?.id ?? args?.url ?? null]));
   await poll();

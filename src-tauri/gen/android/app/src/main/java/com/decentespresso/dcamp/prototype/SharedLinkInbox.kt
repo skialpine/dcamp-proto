@@ -79,13 +79,14 @@ internal class SharedLinkInbox {
     val view = webView ?: return
     val payload = pending.firstOrNull() ?: return
     val page = parseUri(view.url.orEmpty())
-    if (page == null || page.scheme != "https" || page.host != "decentespresso.com" ||
+    if (page == null || page.scheme != "https" || page.host !in DCAMP_HOSTS ||
       (page.port != -1 && page.port != 443) || !DCAMP_PATH.containsMatchIn(page.rawPath.orEmpty())
     ) {
       schedule(RETRY_MILLIS)
       return
     }
 
+    val expectedOrigin = JSONObject.quote("https://${page.host}")
     val json = JSONObject.quote(payload)
       .replace("\u2028", "\\u2028")
       .replace("\u2029", "\\u2029")
@@ -93,7 +94,7 @@ internal class SharedLinkInbox {
     view.evaluateJavascript(
       """
       (() => {
-        if (location.origin !== "https://decentespresso.com" ||
+        if (location.origin !== $expectedOrigin ||
             !/^\/(?:support\/)?dcamp(?:\/|$)/.test(location.pathname)) return false;
         // Keep subsequent shares queued while the current share dialog is open.
         if (document.hidden || !window.dcampApp?.state().me ||
@@ -131,6 +132,16 @@ internal class SharedLinkInbox {
     const val MAX_TEXT_LENGTH = 8_192
     const val MAX_TITLE_LENGTH = 512
     const val RETRY_MILLIS = 500L
+    val DCAMP_HOSTS = setOf(
+      "decentespresso.com",
+      "ar.decentespresso.com",
+      "de.decentespresso.com",
+      "es.decentespresso.com",
+      "fr.decentespresso.com",
+      "kr.decentespresso.com",
+      "zh-hans.decentespresso.com",
+      "zh-hant.decentespresso.com",
+    )
     val DCAMP_PATH = Regex("^/(?:support/)?dcamp(?:/|$)")
     val WEB_URL = Regex("""\bhttps?://[^\s<>"\u201c\u201d]+""", RegexOption.IGNORE_CASE)
 

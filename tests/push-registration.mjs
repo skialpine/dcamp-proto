@@ -64,6 +64,8 @@ async function fixture(run, platform = "apns", previousOptIn = null) {
             case "plugin:dcamp-push|configure_poll":
               window.pollConfiguration.push(args);
               return window.mockPollConfiguration(args);
+            case "plugin:dcamp-push|poll_delivered":
+              return window.nativeDelivered ?? [];
             case "plugin:dcamp-push|poll_status":
               return (await window.mockPollingEnabled()) ? (window.nativePollStatus ?? 1) : 0;
             case "plugin:dcamp-push|previous_poll_opt_in":
@@ -193,7 +195,7 @@ test("iOS polling uses the same settings and tap routing without registering a p
     window.notificationRoutes = [JSON.stringify({ person_id: "18", route: "/dm/5" })];
     window.pollPush();
   });
-  await status("iOS chooses when to check");
+  await status("Background notifications are enabled.");
   assert.equal(await page.evaluate(() => window.openedRoute), undefined);
   await page.evaluate(async () => {
     window.notificationRoutes = [JSON.stringify({ person_id: "17", route: "/dm/5" })];
@@ -258,3 +260,21 @@ test("Apple push imports a polling opt-in once and respects an APNs opt-out afte
   await enable.waitFor();
   assert.equal(await page.evaluate(() => window.pushStarts), 0);
 }, "apns", true));
+
+test("Android does not repeat a device notification in the foreground toast queue", () => fixture(async ({
+  page, enable, status, writes,
+}) => {
+  await enable.click();
+  await page.evaluate(() => {
+    window.nativePollStatus = 2;
+    window.nativeDelivered = ["3"];
+    window.pollPush();
+  });
+  await status("Background notifications are enabled.");
+  const items = await page.evaluate(async () => {
+    const response = await fetch("/support/dcamp/api.adp?action=notif_poll");
+    return (await response.json()).items;
+  });
+  assert.deepEqual(items, []);
+  assert.deepEqual(writes, []);
+}, "android-poll"));

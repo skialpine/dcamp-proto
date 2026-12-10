@@ -26,6 +26,14 @@
     private static native void nativeOnFcmToken(java.lang.String, java.lang.String);
 }
 
+-keep class com.decentespresso.dcamp.prototype.DcampNotificationPollPlugin {
+    public <init>(android.app.Activity);
+    public void configurePoll(app.tauri.plugin.Invoke);
+    public void pollStatus(app.tauri.plugin.Invoke);
+    public void pollDelivered(app.tauri.plugin.Invoke);
+    public void previousPollOptIn(app.tauri.plugin.Invoke);
+}
+
 -keep class com.decentespresso.dcamp.prototype.DcampSharePlugin {
     public <init>(android.app.Activity);
     public void shareLink(app.tauri.plugin.Invoke);

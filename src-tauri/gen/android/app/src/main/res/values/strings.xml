@@ -1,4 +1,9 @@
 <resources>
     <string name="app_name">"dcamp Prototype"</string>
     <string name="main_activity_title">"dcamp Prototype"</string>
+    <string name="notification_poll_dm">Direct messages</string>
+    <string name="notification_poll_mentions">Mentions</string>
+    <string name="notification_poll_replies">Replies</string>
+    <string name="notification_poll_channel">Other dcamp activity</string>
+    <string name="notification_poll_body">You have new dcamp activity.</string>
 </resources>

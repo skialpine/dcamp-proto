@@ -31,3 +31,11 @@ Compared the shipped native sources with the prototype shell and reviewed existi
 ### Next audit checkpoint
 
 Diff each client from the exact commit above to the revision under review. Reopen rows touched by native source, capabilities, manifests, platform dependencies, or packaging changes. Record the new three commit IDs and any device or emulator evidence. Keep each entry so the prior audit can be reproduced.
+
+### Implementation outcome
+
+- **New gestures and Undo.** The native shell adds iPhone and iPad swipe, Android long-press, and an iOS system Undo responder while a topic mark-read is queued. Existing editor undo and the visible Undo button remain available. The installed Android emulator verified long-press, mark-read and Undo with fixtures. Physical iOS swipe and Shake to Undo remain open.
+- **Phone notifications.** Ordinary Android builds add opt-in WorkManager polling and system channels. The installed Android API 36 emulator scheduled work after opt-in from French Settings, then turned it off. The API 30 emulator checked the same controls. A native fixture verified one scheduled job, foreground suppression and account-scoped opt-out. The installed API 36 emulator also verified the four notification channels and the delivery-history bridge. Live delivery and notification taps remain open.
+- **Incoming sharing.** The French Android emulator fixture opened the recipient picker from an incoming share intent. The iOS bridge passed the localized fixture and compiled. A signed iOS share build still requires an App Group development provisioning profile for `com.decentespresso.dcamp.prototype.share`. Xcode automatic signing could not create it because the team reached Apple’s App ID creation limit.
+- **About and release checks.** Both mobile apps show the installed version and check the prototype's published GitHub releases. The Android emulator verified selection of a newer APK release. The iOS fixture verified that unsigned archives are described as requiring signing.
+- **System-browser sign-in.** The [OAuth handoff review](ios-oauth-session-handoff.md) records the needed server exchange and client registration. The hosted session still uses the working WebView sign-in.

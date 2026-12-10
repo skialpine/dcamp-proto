@@ -4,12 +4,14 @@
 ))]
 use std::ffi::{c_char, CStr};
 use std::sync::Mutex;
+#[cfg(target_os = "android")]
+use tauri::{plugin::PluginHandle, Manager};
 use tauri::{plugin::TauriPlugin, Runtime, Webview};
 
-const USE_POLLING: bool = cfg!(all(
-    any(target_os = "ios", target_os = "macos"),
-    not(feature = "remote-notifications")
-));
+#[cfg(target_os = "android")]
+struct AndroidPollBridge<R: Runtime>(PluginHandle<R>);
+
+const USE_POLLING: bool = !cfg!(feature = "remote-notifications");
 
 #[cfg(all(
     any(target_os = "ios", target_os = "macos"),
@@ -113,7 +115,7 @@ pub fn receive_route(route: &str) {
     }
 }
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "remote-notifications"))]
 #[no_mangle]
 pub extern "system" fn Java_com_decentespresso_dcamp_prototype_MainActivity_nativeOnFcmToken(
     mut env: jni::JNIEnv,
@@ -295,12 +297,90 @@ fn previous_poll_opt_in<R: Runtime>(
     }))
 }
 
+#[cfg(all(target_os = "android", not(feature = "remote-notifications")))]
+#[tauri::command]
+async fn configure_poll<R: Runtime>(
+    webview: Webview<R>,
+    member: Option<String>,
+    ask: bool,
+) -> Result<(), String> {
+    #[derive(serde::Serialize)]
+    struct Configuration {
+        member: Option<String>,
+        origin: String,
+        ask: bool,
+    }
+    let url = checked_url(&webview)?;
+    webview
+        .state::<AndroidPollBridge<R>>()
+        .0
+        .run_mobile_plugin_with_webview_async(
+            &webview,
+            "configurePoll",
+            Configuration {
+                member,
+                origin: url.origin().ascii_serialization(),
+                ask,
+            },
+        )
+        .await
+        .map(|_: bool| ())
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(all(target_os = "android", not(feature = "remote-notifications")))]
+#[tauri::command]
+async fn poll_status<R: Runtime>(webview: Webview<R>) -> Result<i32, String> {
+    check_origin(&webview)?;
+    webview
+        .state::<AndroidPollBridge<R>>()
+        .0
+        .run_mobile_plugin_with_webview_async(&webview, "pollStatus", ())
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(all(target_os = "android", not(feature = "remote-notifications")))]
+#[tauri::command]
+async fn poll_delivered<R: Runtime>(
+    webview: Webview<R>,
+    member: String,
+) -> Result<Vec<String>, String> {
+    check_origin(&webview)?;
+    webview.state::<AndroidPollBridge<R>>().0
+        .run_mobile_plugin_with_webview_async(
+            &webview, "pollDelivered", std::collections::BTreeMap::from([("member", member)])
+        )
+        .await.map_err(|error| error.to_string())
+}
+
+#[cfg(all(target_os = "android", feature = "remote-notifications"))]
+#[tauri::command]
+async fn previous_poll_opt_in<R: Runtime>(
+    webview: Webview<R>,
+    member: String,
+) -> Result<Option<bool>, String> {
+    check_origin(&webview)?;
+    webview
+        .state::<AndroidPollBridge<R>>()
+        .0
+        .run_mobile_plugin_with_webview_async(
+            &webview,
+            "previousPollOptIn",
+            std::collections::BTreeMap::from([("member", member)]),
+        )
+        .await
+        .map_err(|error| error.to_string())
+}
+
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     let builder = tauri::plugin::Builder::new("dcamp-push").js_init_script(format!(
         "(() => {{ const dcampPushPlatform = '{}'; const dcampForumPage = {};\n{}\n}})();",
         if USE_POLLING {
             if cfg!(target_os = "macos") {
                 "mac-poll"
+            } else if cfg!(target_os = "android") {
+                "android-poll"
             } else {
                 "poll"
             }
@@ -312,19 +392,17 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         crate::dcamp_forum_page_guard(),
         include_str!("push.js")
     ));
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        not(feature = "remote-notifications")
-    ))]
+    #[cfg(all(target_os = "android", not(feature = "remote-notifications")))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        configure_poll, poll_status, poll_delivered, take_route
+    ]);
+    #[cfg(all(not(target_os = "android"), not(feature = "remote-notifications")))]
     let builder = builder.invoke_handler(tauri::generate_handler![
         configure_poll,
         poll_status,
         take_route
     ]);
-    #[cfg(all(
-        feature = "remote-notifications",
-        any(target_os = "ios", target_os = "macos")
-    ))]
+    #[cfg(feature = "remote-notifications")]
     let builder = builder.invoke_handler(tauri::generate_handler![
         start,
         token,
@@ -332,6 +410,13 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         previous_poll_opt_in
     ]);
     #[cfg(target_os = "android")]
-    let builder = builder.invoke_handler(tauri::generate_handler![start, token, take_route]);
+    let builder = builder.setup(|app, api| {
+        let handle = api.register_android_plugin(
+            "com.decentespresso.dcamp.prototype",
+            "DcampNotificationPollPlugin",
+        )?;
+        app.manage(AndroidPollBridge(handle));
+        Ok(())
+    });
     builder.build()
 }

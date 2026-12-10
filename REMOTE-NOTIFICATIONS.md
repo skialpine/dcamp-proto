@@ -1,6 +1,6 @@
 # Remote notifications
 
-Ordinary iPhone, iPad, and Mac builds offer opt-in background checks using the existing dcamp session and notification queue. Remote push remains deployment-gated. After a decision to deploy, use the `remote-notifications` Cargo feature for a separately signed deployment build. In that build, a signed-in member can enable device notifications under **My settings**. Live registration and delivery require backend and provider configuration.
+Ordinary iPhone, iPad, Mac, and Android builds offer opt-in background checks using the existing dcamp session and notification queue. Remote push remains deployment-gated. After a decision to deploy, use the `remote-notifications` Cargo feature for a separately signed deployment build. In that build, a signed-in member can enable device notifications under **My settings**. Live registration and delivery require backend and provider configuration.
 
 | Platform | Client implementation | Deployment dependency |
 | --- | --- | --- |
@@ -10,11 +10,11 @@ Ordinary iPhone, iPad, and Mac builds offer opt-in background checks using the e
 | Windows | Provider adapter pending | Confirm Windows Push Notification Services and package identity requirements with the deployment owner. |
 | Linux | Provider adapter pending | Confirm a delivery transport and how a closed app is activated on supported distributions. UnifiedPush is one candidate. |
 
-## Background checks on Apple devices
+## Background checks
 
-In the native app, open **My settings → Enable device notifications** and allow system notifications. Your device choice follows your account across supported dcamp languages. On iPhone and iPad, leave Background App Refresh enabled. On iPhone and iPad, the app requests its next check after 15 minutes. On Mac, it requests a repeating check about every 15 minutes while dcamp is running and in the background. The operating system schedules the checks. After quitting the Mac app, delivery requires the APNs build. New alerts use generic text and can open the matching conversation or reply. The check reads the existing notification queue and suppresses repeats on the device. It leaves the shared queue available to other clients.
+In the native app, open **My settings → Enable device notifications** and allow system notifications. Your device choice follows your account across supported dcamp languages. On iPhone and iPad, leave Background App Refresh enabled. On iPhone and iPad, the app requests its next check after 15 minutes. On Mac, it requests a repeating check about every 15 minutes while dcamp is running and in the background. The operating system schedules the checks. After quitting the Mac app, delivery requires the APNs build. Android schedules a connected WorkManager check about every 15 minutes in the background and provides separate system channels for direct messages, mentions, replies, and other activity. New alerts use generic text and can open the matching conversation or reply. The check reads the existing notification queue and suppresses repeats on the device. It leaves the shared queue available to other clients.
 
-When APNs is available, use the `remote-notifications` build. It retires background polling, imports the device’s existing opt-in once when the member opens the English dcamp site, and uses the same tap routing.
+When APNs or FCM is available, use the `remote-notifications` build and the provider configuration for that platform. The provider build retires background polling and imports the device’s prior opt-in once from the hosted English dcamp site. Android also suppresses foreground toasts for alerts that the device already delivered.
 
 ## Backend contract
 

@@ -15,7 +15,9 @@ fn bridge_for<R: Runtime>(webview: &Webview<R>) -> Result<Option<&'static AnyCla
     let is_dcamp_path = matches!(path, "/dcamp" | "/support/dcamp")
         || path.starts_with("/dcamp/")
         || path.starts_with("/support/dcamp/");
-    if !crate::is_dcamp_origin(&current) || !is_dcamp_path {
+    if !is_dcamp_path
+        || !(crate::is_dcamp_origin(&current) || crate::is_localized_dcamp_page(&current))
+    {
         return Ok(None);
     }
 

@@ -1,6 +1,7 @@
 (() => {
   const macPolling = dcampPushPlatform === "mac-poll";
-  const backgroundPolling = dcampPushPlatform === "poll" || macPolling;
+  const androidPolling = dcampPushPlatform === "android-poll";
+  const backgroundPolling = dcampPushPlatform === "poll" || macPolling || androidPolling;
   const canonicalPage = location.origin === "https://decentespresso.com";
   const pollPage = backgroundPolling && typeof dcampForumPage === "boolean" && dcampForumPage;
   if ((!canonicalPage && !pollPage) || !/^\/dcamp(?:\/|$)/.test(location.pathname)) return;
@@ -99,7 +100,7 @@
       await syncPolling(id);
       return;
     }
-    if (dcampPushPlatform === "apns" && !migrationChecked) {
+    if (!migrationChecked) {
       migrationChecked = true;
       if (!localStorage.getItem(migrationKey)) {
         const optedIn = await window.__TAURI_INTERNALS__.invoke("plugin:dcamp-push|previous_poll_opt_in", { member: id })
@@ -163,7 +164,7 @@
 
   function poll() {
     const id = member();
-    const needsMigration = dcampPushPlatform === "apns" && !migrationChecked;
+    const needsMigration = !backgroundPolling && !migrationChecked;
     if (!id || loggingOut || running || document.hidden) return;
     if (!backgroundPolling && !needsMigration && !enabledFor(id) && !binding()) return;
     running = sync(id).catch(() => {
@@ -183,6 +184,23 @@
         registrationStatus === "enabled" && enabledFor(member()) && !document.hasFocus()) {
       // An inactive Mac window can stay visible in WebKit. Leave its queue for the native check.
       return Response.json({ ok: true, items: [] });
+    }
+    if (androidPolling && isNotificationAPI && action === "notif_poll" && method.toUpperCase() === "GET") {
+      const id = member();
+      const response = await request(input, options);
+      if (!response.ok || !enabledFor(id) || member() !== id || loggingOut) return response;
+      try {
+        const delivered = new Set(await window.__TAURI_INTERNALS__.invoke("plugin:dcamp-push|poll_delivered", { member: id }));
+        if (!delivered.size || member() !== id || loggingOut) return response;
+        const data = await response.clone().json();
+        if (Array.isArray(data?.items)) {
+          const items = data.items.filter(item => !delivered.has(String(item.id)));
+          return new Response(JSON.stringify({ ...data, items }), { headers: { "content-type": "application/json" } });
+        }
+      } catch {
+        // Leave the hosted queue available if the local delivery history is inaccessible.
+      }
+      return response;
     }
     if (isNotificationAPI && action === "auth_logout" && method.toUpperCase() === "POST") {
       const id = member();
@@ -231,9 +249,9 @@
         pending: "Checking permission for background notifications…",
         enabled: macPolling
           ? "Background notifications are enabled while dcamp is running."
-          : "Background notifications are enabled. iOS chooses when to check.",
+          : "Background notifications are enabled.",
         permission_denied: "Notification permission is off. Allow notifications in system settings, then retry.",
-        native_failed: macPolling
+        native_failed: macPolling || androidPolling
           ? "Couldn’t schedule background notifications. Try again."
           : "Couldn’t schedule background notifications. Check Background App Refresh in system settings, then retry.",
       }[state];
@@ -292,7 +310,7 @@
           }
           nativeMember = undefined;
           if (!backgroundPolling) {
-            if (dcampPushPlatform === "apns") localStorage.setItem(migrationKey, "1");
+            localStorage.setItem(migrationKey, "1");
             localStorage.setItem(preferenceKey, id);
           }
           if (backgroundPolling) {
