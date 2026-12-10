@@ -1,6 +1,7 @@
 // The Linux smoke wrapper maps both hosts to loopback and trusts its test certificate.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:https";
+import { dirname, join } from "node:path";
 
 const host = "decentespresso.com";
 const staticHost = "fast.decentespresso.com";
@@ -101,17 +102,50 @@ const { DCAMP_LINUX_TLS_KEY, DCAMP_LINUX_TLS_CERT } = process.env;
 if (!DCAMP_LINUX_TLS_KEY || !DCAMP_LINUX_TLS_CERT) {
   throw new Error("Set DCAMP_LINUX_TLS_KEY and DCAMP_LINUX_TLS_CERT to the fixture TLS files");
 }
+const photoName = "dcamp-fixture.png";
+const previewPath = `/fixture/${photoName}`;
+const photoPath = join(dirname(DCAMP_LINUX_TLS_CERT), "attachment-fixture", photoName);
 const server = createServer({
   key: readFileSync(DCAMP_LINUX_TLS_KEY),
   cert: readFileSync(DCAMP_LINUX_TLS_CERT),
-}, (request, response) => {
+}, async (request, response) => {
   const url = new URL(`https://${host}${request.url}`);
   const requestHost = request.headers.host?.replace(/:\d+$/, "");
+  if (requestHost === host && request.method === "POST" &&
+      url.pathname === "/support/dcamp/api.adp" &&
+      request.headers["content-type"]?.startsWith("multipart/form-data;")) {
+    try {
+      const chunks = [];
+      let length = 0;
+      for await (const chunk of request) {
+        length += chunk.length;
+        if (length > 8192) return send(response, 413, "text/plain", "Fixture upload too large");
+        chunks.push(chunk);
+      }
+      const form = await new Response(Buffer.concat(chunks), {
+        headers: { "content-type": request.headers["content-type"] },
+      }).formData();
+      const file = form.get("file");
+      if (form.get("action") === "upload" && file?.name === photoName &&
+          Buffer.from(await file.arrayBuffer()).equals(readFileSync(photoPath))) {
+        console.log(`uploaded ${photoName}`);
+        return send(response, 200, "application/json", JSON.stringify({
+          ok: true, url: `https://${host}${previewPath}`,
+        }));
+      }
+    } catch (error) {
+      console.error("Fixture upload could not be read:", error.message);
+    }
+    return send(response, 400, "text/plain", "Unexpected fixture upload");
+  }
   if (request.method !== "GET") {
     return send(response, 405, "text/plain", "Read-only fixture");
   }
   if (url.pathname === "/health" && [host, "127.0.0.1"].includes(requestHost)) {
     return send(response, 200, "text/plain", "ok");
+  }
+  if (requestHost === host && url.pathname === previewPath) {
+    return send(response, 200, "image/png", readFileSync(photoPath));
   }
   if (requestHost === host && url.pathname === "/downloads") {
     if (request.headers["user-agent"] === "dcamp-fixture-handler") {

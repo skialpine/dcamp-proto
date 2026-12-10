@@ -1,5 +1,6 @@
 """Exercise member navigation through the installed Linux app's accessibility tree."""
 
+import base64
 import os
 import subprocess
 import time
@@ -73,6 +74,10 @@ class Dcamp:
                     return
             except NotImplementedError:
                 pass
+        self.click_pointer(item, name)
+
+    @staticmethod
+    def click_pointer(item, name):
         bounds = item.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
         if bounds.width <= 0 or bounds.height <= 0:
             raise RuntimeError(f"Could not activate {name}")
@@ -87,6 +92,11 @@ def main():
         or Path(os.environ["XDG_CONFIG_HOME"]).resolve() != profile / "config"
     ):
         raise RuntimeError("Run the member checks with the isolated fixture profile")
+    photo = profile / "attachment-fixture" / "dcamp-fixture.png"
+    photo.parent.mkdir()
+    photo.write_bytes(base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0XQAAAAASUVORK5CYII="
+    ))
     applications = profile / "data" / "applications"
     applications.mkdir(parents=True, exist_ok=True)
     handler = applications / "dcamp-fixture-browser.desktop"
@@ -95,7 +105,9 @@ def main():
         'Exec=/usr/bin/curl --noproxy "*" --fail --user-agent dcamp-fixture-handler %u\nMimeType=x-scheme-handler/https;\n'
     )
     subprocess.run(["gio", "mime", "x-scheme-handler/https", handler.name], check=True)
-    with subprocess.Popen(["dcamp-prototype"]) as app:
+    subprocess.run(["gsettings", "set", "org.gtk.Settings.FileChooser", "startup-mode", "cwd"],
+                   check=True)
+    with subprocess.Popen(["dcamp-prototype"], cwd=photo.parent) as app:
         try:
             ui = Dcamp(app)
             ui.wait("New", pyatspi.ROLE_PUSH_BUTTON, timeout=45)
@@ -115,6 +127,17 @@ def main():
             ui.click("Cancel", pyatspi.ROLE_PUSH_BUTTON)
             ui.wait("Fixture linked reply")
             print("Installed Linux app opened and canceled the native file dialog.", flush=True)
+            ui.click("Attach files", pyatspi.ROLE_PUSH_BUTTON, use_pointer=True)
+            chooser = ui.wait("Select Files", pyatspi.ROLE_FILE_CHOOSER)
+            filename = ui.wait(photo.name)
+            open_button = find(chooser, lambda node: node.name == "Open" and
+                               node.getRole() == pyatspi.ROLE_PUSH_BUTTON)
+            if open_button is None:
+                raise RuntimeError(f"Cannot select {photo.name} in the native file dialog")
+            ui.click_pointer(filename, photo.name)
+            ui.click_pointer(open_button, "Open")
+            wait_for_fixture_event("uploaded dcamp-fixture.png")
+            print("Installed Linux selected a PNG and uploaded its exact bytes to the fixture.", flush=True)
             ui.click("Go back", pyatspi.ROLE_PUSH_BUTTON)
             ui.wait("Fixture pressure topic", pyatspi.ROLE_LINK, actionable=True)
             print("Installed Linux app opened an exact Search reply and Back restored the result.", flush=True)

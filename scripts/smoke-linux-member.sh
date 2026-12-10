@@ -52,7 +52,7 @@ sudo ip netns exec "$namespace" sysctl -qw net.ipv4.ip_unprivileged_port_start=4
 sudo ip netns exec "$namespace" runuser -u "$(id -un)" -- env \
   DCAMP_LINUX_TLS_KEY="$fixture_dir/server.key" DCAMP_LINUX_TLS_CERT="$fixture_dir/server.crt" \
   XDG_DATA_HOME="$fixture_dir/data" XDG_CONFIG_HOME="$fixture_dir/config" \
-  XDG_CACHE_HOME="$fixture_dir/cache" NO_AT_BRIDGE=0 GTK_A11Y=1 GIO_USE_NETWORK_MONITOR=netlink \
+  XDG_CACHE_HOME="$fixture_dir/cache" LC_ALL=C.UTF-8 NO_AT_BRIDGE=0 GTK_A11Y=1 GIO_USE_NETWORK_MONITOR=netlink \
   bash -eu -c '
     log="$2/fixture.log"
     "$1" scripts/smoke-linux-member-fixture.mjs > "$log" 2>&1 &
