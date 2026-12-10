@@ -10,20 +10,23 @@ use tauri::webview::PlatformWebview;
 use tauri::{plugin::PluginHandle, Manager};
 use tauri::{plugin::TauriPlugin, Runtime, Url, Webview};
 
+fn is_shareable_link(current: &Url, url: &Url) -> bool {
+    let current_path = current.path();
+    (crate::is_dcamp_origin(current) || crate::is_localized_dcamp_page(current))
+        && (matches!(current_path, "/dcamp" | "/support/dcamp")
+            || current_path.starts_with("/dcamp/")
+            || current_path.starts_with("/support/dcamp/"))
+        && url.origin() == current.origin()
+        && url.path().starts_with("/dcamp/")
+        && url.username().is_empty()
+        && url.password().is_none()
+}
+
 #[tauri::command]
 async fn share_link<R: Runtime>(webview: Webview<R>, url: String) -> Result<(), String> {
     let current = webview.url().map_err(|error| error.to_string())?;
     let url = Url::parse(&url).map_err(|_| "Invalid dcamp link")?;
-    let current_path = current.path();
-    if !crate::is_dcamp_origin(&current)
-        || !(matches!(current_path, "/dcamp" | "/support/dcamp")
-            || current_path.starts_with("/dcamp/")
-            || current_path.starts_with("/support/dcamp/"))
-        || !crate::is_dcamp_origin(&url)
-        || !url.path().starts_with("/dcamp/")
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
+    if !is_shareable_link(&current, &url) {
         return Err("Only dcamp links can be shared".into());
     }
 
@@ -150,4 +153,26 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         Ok(())
     });
     builder.build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn localized_sharing_is_scoped_to_the_current_dcamp_site() {
+        let current = Url::parse("https://fr.decentespresso.com/dcamp/forum/topic/18").unwrap();
+        for (destination, allowed) in [
+            ("https://fr.decentespresso.com/dcamp/forum/topic/18", true),
+            ("https://fr.decentespresso.com/downloads", false),
+            ("https://de.decentespresso.com/dcamp/forum/topic/18", false),
+            ("https://fr.decentespresso.com:8443/dcamp/forum/topic/18", false),
+            ("https://user@fr.decentespresso.com/dcamp/forum/topic/18", false),
+        ] {
+            let url = Url::parse(destination).unwrap();
+            assert_eq!(is_shareable_link(&current, &url), allowed, "{destination}");
+        }
+        let outside = Url::parse("https://fr.decentespresso.com/downloads").unwrap();
+        assert!(!is_shareable_link(&outside, &current));
+    }
 }
