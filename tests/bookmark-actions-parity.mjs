@@ -117,7 +117,7 @@ try {
 
   context.setDefaultTimeout(5000);
   context.on("weberror", (error) => pageErrors.push(error.error().message));
-  const page = native?.page ?? await context.newPage();
+  let page = native?.page ?? await context.newPage();
   if (native && !android) await page.setViewportSize({ width: 390, height: 260 });
   const check = expect.configure({ timeout: 5000 });
   const topicDetail = () => page.locator(".msg-detail");
