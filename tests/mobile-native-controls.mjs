@@ -67,8 +67,29 @@ async function touch(page, kind, x) {
 }
 
 test("iPhone swipe marks a New topic and the system undo restores it", () => fixture(async page => {
-  await touch(page, "touchstart", 180);
-  await touch(page, "touchend", 80);
+  await page.addStyleTag({ content: ".nfy-row { height: 120px; }" });
+  const row = page.locator(".nfy-row");
+  await expect(row).toHaveCSS("touch-action", "pan-y pinch-zoom");
+  const input = await page.context().newCDPSession(page);
+  const send = (type, touchPoints = []) => input.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await send("touchStart", [{ x: 125, y: 55 }]);
+  await send("touchMove", [{ x: 120, y: 95 }]);
+  await send("touchEnd");
+  await expect(row).toHaveCSS("translate", "none");
+  await expect(row).toBeVisible();
+
+  await send("touchStart", [{ x: 370, y: 55 }]);
+  await send("touchMove", [{ x: 332, y: 66 }]);
+  await expect(row).toHaveCSS("translate", "-38px");
+  await send("touchEnd");
+  await expect(row).toHaveCSS("translate", "none");
+  await expect(row).toBeVisible();
+
+  await send("touchStart", [{ x: 370, y: 55 }]);
+  await send("touchMove", [{ x: 332, y: 66 }]);
+  await send("touchMove", [{ x: 266, y: 84 }]);
+  await expect(row).toHaveCSS("translate", "-104px");
+  await send("touchEnd");
   await expect(page.getByText("Test topic")).toBeHidden();
   assert.deepEqual(await page.evaluate(() => nativeUndo), [true]);
   await page.getByRole("textbox", { name: "Draft" }).focus();

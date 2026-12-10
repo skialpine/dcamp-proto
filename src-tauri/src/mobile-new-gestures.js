@@ -5,10 +5,39 @@
   let hold;
   let completed;
   let menu;
+  const finishing = new WeakSet();
+
+  if (dcampNewIos) {
+    document.addEventListener("DOMContentLoaded", () => {
+      const style = document.createElement("style");
+      style.textContent = `.nfy-out .nfy-row { touch-action: pan-y pinch-zoom; }`;
+      document.head.append(style);
+    }, { once: true });
+  }
 
   function cancelGesture() {
     clearTimeout(hold);
+    if (gesture?.dragging) gesture.row.style.removeProperty("translate");
     gesture = undefined;
+  }
+
+  function settleSwipe(start, mark) {
+    const { row, direction, offset } = start;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      finishing.add(row);
+      const destination = mark ? direction * row.getBoundingClientRect().width : 0;
+      const animation = row.animate(
+        [{ translate: `${offset}px` }, { translate: `${destination}px` }],
+        { duration: 160, easing: "ease-out" },
+      );
+      animation.addEventListener("finish", () => {
+        finishing.delete(row);
+        if (mark && row.isConnected) markRead(row);
+      }, { once: true });
+      animation.addEventListener("cancel", () => finishing.delete(row), { once: true });
+    } else if (mark) {
+      markRead(row);
+    }
   }
 
   function markRead(row) {
@@ -49,12 +78,16 @@
   document.addEventListener("touchstart", event => {
     cancelGesture();
     completed = undefined;
-    if (event.touches.length !== 1 || event.target.closest?.("button, input, textarea, [contenteditable]")) return;
+    if (event.touches.length !== 1) return;
     const row = event.target.closest?.(".nfy-out .nfy-row");
-    if (!row?.querySelector(".nfy-mark:not(:disabled)")) return;
+    if (!row?.querySelector(".nfy-mark:not(:disabled)") || finishing.has(row)) return;
+    const control = event.target.closest("button, input, textarea, [contenteditable]");
+    if (control && !(dcampNewIos && control.matches(".nfy-mark"))) return;
     const touch = event.touches[0];
-    if (dcampNewIos && (touch.clientX < 25 || touch.clientX > innerWidth - 25)) return;
-    gesture = { row, x: touch.clientX, y: touch.clientY };
+    const direction = dcampNewIos && getComputedStyle(row).direction === "rtl" ? 1 : -1;
+    const leadingEdge = direction === 1 ? innerWidth - touch.clientX : touch.clientX;
+    if (dcampNewIos && leadingEdge < 25) return;
+    gesture = { row, direction, x: touch.clientX, y: touch.clientY };
     if (!dcampNewIos) {
       hold = setTimeout(() => {
         completed = row;
@@ -66,21 +99,39 @@
 
   document.addEventListener("touchmove", event => {
     if (!gesture) return;
+    if (event.touches.length !== 1) {
+      cancelGesture();
+      return;
+    }
     const touch = event.touches[0];
-    if (event.touches.length !== 1 || Math.abs(touch.clientY - gesture.y) > 20 ||
-        (!dcampNewIos && Math.abs(touch.clientX - gesture.x) > 12)) cancelGesture();
-  }, { passive: true });
+    const dx = touch.clientX - gesture.x;
+    const dy = Math.abs(touch.clientY - gesture.y);
+    if (!dcampNewIos) {
+      if (dy > 20 || Math.abs(dx) > 12) cancelGesture();
+      return;
+    }
+    const distance = dx * gesture.direction;
+    if (!gesture.dragging) {
+      if ((dy > 10 && dy >= Math.abs(dx)) || distance < -10) {
+        cancelGesture();
+        return;
+      }
+      if (distance <= Math.max(10, dy)) return;
+      gesture.dragging = true;
+    }
+    event.preventDefault();
+    gesture.offset = gesture.direction * Math.max(distance, 0);
+    gesture.row.style.translate = `${gesture.offset}px`;
+  }, { passive: !dcampNewIos });
 
   document.addEventListener("touchcancel", cancelGesture, { passive: true });
   document.addEventListener("touchend", event => {
     const start = gesture;
     cancelGesture();
-    if (!start || !dcampNewIos || event.touches.length || event.changedTouches.length !== 1) return;
+    if (!start?.dragging || event.touches.length || event.changedTouches.length !== 1) return;
     const touch = event.changedTouches[0];
-    const trailing = getComputedStyle(start.row).direction === "rtl" ? 1 : -1;
-    if ((touch.clientX - start.x) * trailing < 65 || Math.abs(touch.clientY - start.y) > 20) return;
     event.preventDefault();
-    markRead(start.row);
+    settleSwipe(start, (touch.clientX - start.x) * start.direction >= 65);
   }, { passive: false });
 
   document.addEventListener("contextmenu", event => {
