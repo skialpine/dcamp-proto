@@ -111,12 +111,12 @@ async function withReply(check, { long = false } = {}) {
       const rect = element.getBoundingClientRect();
       return {
         top: Math.round(rect.top),
-        centerOffset: Math.round(rect.top + rect.height / 2 - innerHeight / 2),
+        topOffset: Math.round(rect.top - parseFloat(getComputedStyle(element).scrollMarginTop)),
         scrollY: Math.round(window.scrollY),
       };
     });
     const initial = await position();
-    if (!long) assert.ok(Math.abs(initial.centerOffset) <= 60, JSON.stringify({ initial }));
+    assert.ok(Math.abs(initial.topOffset) <= 2, JSON.stringify({ initial }));
     const pending = images.map((path) => page.locator(`img[src="${path}"]`));
     for (const image of pending) {
       assert.equal(await image.evaluate((element) => element.complete), false);
@@ -138,8 +138,7 @@ async function withReply(check, { long = false } = {}) {
 
 test("a tall linked reply lands at its beginning and stays there as the thread settles", async () => {
   await withReply(async ({ page, target, position, release }) => {
-    const topMargin = await target.evaluate((element) => parseFloat(getComputedStyle(element).scrollMarginTop));
-    const topOffset = async () => Math.abs((await position()).top - topMargin);
+    const topOffset = async () => Math.abs((await position()).topOffset);
     await expect.poll(topOffset).toBeLessThanOrEqual(2);
     await release(0);
     await page.clock.runFor(spaCorrectionWindow);
@@ -152,15 +151,15 @@ test("a tall linked reply lands at its beginning and stays there as the thread s
 test("reply permalink keeps the exact reply in view as images above it load", async () => {
   await withReply(async ({ page, target, position, release }) => {
     await release(0);
-    await expect.poll(async () => Math.abs((await position()).centerOffset), {
+    await expect.poll(async () => Math.abs((await position()).topOffset), {
       timeout: 2500,
-    }).toBeLessThanOrEqual(120);
+    }).toBeLessThanOrEqual(2);
 
     // Release the second image after the SPA's last scheduled correction (1800 ms).
     await page.clock.runFor(spaCorrectionWindow);
     await release(1);
-    await expect.poll(async () => Math.abs((await position()).centerOffset))
-      .toBeLessThanOrEqual(120);
+    await expect.poll(async () => Math.abs((await position()).topOffset))
+      .toBeLessThanOrEqual(2);
     await expect(target).toBeInViewport({ timeout: 500 });
   });
 });

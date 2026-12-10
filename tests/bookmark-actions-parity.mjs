@@ -55,9 +55,10 @@ const browser = native?.browser ?? await chromium.launch({ executablePath: proce
 try {
   const context = native?.page.context() ?? await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 260 } });
   const routes = native?.page ?? context;
-  if (!native) await context.addInitScript({
-    content: readFileSync(new URL("../frontend/dcamp-back-navigation.js", import.meta.url), "utf8"),
-  });
+  if (!native) {
+    await context.addInitScript({ path: "frontend/dcamp-back-navigation.js" });
+    await context.addInitScript({ path: "frontend/dcamp-reply-anchor.js" });
+  }
   await routes.routeWebSocket("**/*", (socket) => socket.close());
   await routes.route("**/*", async (route) => {
     const request = route.request();
@@ -194,7 +195,15 @@ try {
 
   const replyPage = await openFullPageBookmark(replyTitle);
   await check(replyPage).toHaveURL(origin + replyPath);
-  await check(replyPage.locator(".comment.flash")).toHaveAttribute("id", `c-${reply.id}`);
+  if (!native) {
+    await replyPage.setViewportSize({ width: 390, height: 844 });
+    await replyPage.reload();
+  }
+  const linkedReply = replyPage.locator(".comment.flash");
+  await check(linkedReply).toHaveAttribute("id", `c-${reply.id}`);
+  await check.poll(() => linkedReply.evaluate(element => Math.abs(
+    element.getBoundingClientRect().top - parseFloat(getComputedStyle(element).scrollMarginTop)
+  ))).toBeLessThanOrEqual(2);
   if (android) {
     android.back();
     await check(page).toHaveURL(origin + bookmarksPath);

@@ -10,15 +10,38 @@
     return path.match(/^\/dcamp\/[^/]+\/[^/]+\/(\d+)\/?$/)?.[1];
   }
 
+  let endSpace;
+  function allowTopAlignment(reply) {
+    const app = reply.closest("#app");
+    const root = document.scrollingElement;
+    if (!app || !root) return;
+
+    let margin = parseFloat(getComputedStyle(reply).scrollMarginTop) || 0;
+    const toolbarBottom = Math.ceil(document.getElementById("topbar")?.getBoundingClientRect().bottom ?? 0);
+    if (toolbarBottom > margin) {
+      margin = toolbarBottom;
+      reply.style.scrollMarginTop = margin + "px";
+    }
+    const target = root.scrollTop + reply.getBoundingClientRect().top - margin;
+    const extra = Math.ceil(target - Math.max(0, root.scrollHeight - root.clientHeight));
+    if (extra <= 0) return;
+
+    // Short final replies need extra room below the thread to reach the toolbar.
+    // The SPA clears this spacer with the rest of the thread on navigation.
+    if (endSpace?.parentNode !== app) {
+      endSpace = document.createElement("div");
+      endSpace.setAttribute("aria-hidden", "true");
+      app.appendChild(endSpace);
+    }
+    endSpace.style.height = (endSpace.offsetHeight + extra) + "px";
+  }
+
   const scrollIntoView = Element.prototype.scrollIntoView;
   Element.prototype.scrollIntoView = function (options) {
     if (options?.block === "center" && this.matches(".comment") &&
         this.id === "c-" + currentReply()) {
-      const topMargin = parseFloat(getComputedStyle(this).scrollMarginTop) || 0;
-      const height = window.visualViewport?.height ?? window.innerHeight;
-      if (this.getBoundingClientRect().height + topMargin > height) {
-        options = { ...options, block: "start" };
-      }
+      allowTopAlignment(this);
+      options = { ...options, block: "start" };
     }
     return scrollIntoView.call(this, options);
   };
