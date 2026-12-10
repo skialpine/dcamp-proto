@@ -1,7 +1,7 @@
 (() => {
   if (location.origin !== "https://decentespresso.com") return;
 
-  function openLink(href, { popup, trusted, download = false }) {
+  function openLink(href, { popup, trusted, download = false, systemBrowser = false }) {
     let url;
     try {
       url = new URL(href, document.baseURI);
@@ -10,7 +10,7 @@
     }
     if (!["https:", "http:", "mailto:", "tel:"].includes(url.protocol)) return false;
 
-    if (url.origin === location.origin) {
+    if (!systemBrowser && url.origin === location.origin) {
       if (url.pathname === "/dcamp" || url.pathname.startsWith("/dcamp/")) {
         if (!popup) return false;
         // Internal tokens need the SPA router, even when a link asked for a
@@ -27,7 +27,7 @@
 
     if (trusted) {
       const args = { url: url.href };
-      if (dcampMobileBrowser && !download && ["https:", "http:"].includes(url.protocol)) {
+      if (dcampMobileBrowser && !systemBrowser && !download && ["https:", "http:"].includes(url.protocol)) {
         args.with = "inAppBrowser";
       }
       window.__TAURI_INTERNALS__.invoke("plugin:opener|open_url", args)
@@ -35,6 +35,31 @@
     }
     return true;
   }
+
+  // Basecamp linking in the reference native app starts from dcamp Settings
+  // in the system browser, where the OAuth session can finish.
+  const basecampControls = "#bc-expired-banner .bcx-renew, .set-bc-row .bc-link-btn, .bc-note .bc-warn-link";
+  function labelBasecampControls() {
+    const controls = document.querySelectorAll(basecampControls);
+    if (!controls.length) return;
+    const label = "Open settings on the web";
+    const translated = window.dcampApp?.t?.(label) ?? label;
+    for (const control of controls) {
+      if (control.textContent !== translated) control.textContent = translated;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    labelBasecampControls();
+    new MutationObserver(labelBasecampControls).observe(document.body, { childList: true, subtree: true });
+  }, { once: true });
+
+  document.addEventListener("click", event => {
+    if (event.defaultPrevented || event.button !== 0 || !event.target.closest?.(basecampControls)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openLink("/dcamp/settings", { trusted: event.isTrusted, systemBrowser: true });
+  }, { capture: true });
 
   // iOS WebKit has no Tauri new-window callback. Route the SPA's explicit
   // popups and new-tab links through the shell's navigation policy.

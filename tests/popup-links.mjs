@@ -25,6 +25,8 @@ try {
           <a href="https://example.test/plain">Plain outside link</a>
           <button onclick="window.open('mailto:fixture@example.test', '_blank')">Email</button>
           <button onclick="setTimeout(() => { window.open('https://example.test/delayed', '_blank'); window.fixtureDelayed = true; }, 0)">Delayed popup</button>
+          <div id="bc-expired-banner"><button class="bcx-renew" onclick="window.fixtureRenewed = true">Renew Basecamp login</button></div>
+          <div class="set-bc-row"><button class="bc-link-btn" onclick="window.fixtureRenewed = true">Link your Basecamp account</button></div>
           <iframe src="https://www.youtube.com/embed/Video123"></iframe>
           <script>window.open('https://www.youtube.com/watch?v=Video123', '_blank')</script>`,
       });
@@ -69,6 +71,11 @@ try {
   await page.getByText("Plain outside link").evaluate(link => link.click());
   await page.getByText("Plain outside link").click();
   await page.getByText("Email", { exact: true }).click();
+  const webSettings = page.getByRole("button", { name: "Open settings on the web" });
+  await webSettings.first().evaluate(button => button.click());
+  await webSettings.first().click();
+  await webSettings.last().click();
+  assert.equal(await page.evaluate(() => window.fixtureRenewed), undefined);
   await page.getByText("Delayed popup", { exact: true }).click();
   await page.waitForFunction(() => window.fixtureDelayed);
   assert.equal(page.url(), summary);
@@ -79,6 +86,8 @@ try {
     { url: origin + "/support/dcamp/attachments/fixture.txt" },
     { url: "https://example.test/plain", with: "inAppBrowser" },
     { url: "mailto:fixture@example.test" },
+    { url: origin + "/dcamp/settings" },
+    { url: origin + "/dcamp/settings" },
   ].map(args => ({ command: "plugin:opener|open_url", ...args })));
   console.log("Popup link fixtures passed");
 } finally {

@@ -188,6 +188,7 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 - Current iOS build and sign-in smoke: the unsigned device archive built locally, and the simulator package reached the hosted sign-in screen on a fresh iPhone 17 simulator. The current Mac bundle built and passed strict code-signature verification.
 - WEB-01 (current hosted SPA, intercepted): a Commons discussion link opened the exact reply, displayed the source item and link, and Back returned to the item and its filtered list. Both query-form and path-form reply URLs reached the same reply. The query-form reply aligned below the native toolbar.
 - META-02 (reporting fixture): a read-only member could report another member. Empty and canceled reports sent zero requests. A failed report kept its reason and required an explicit retry. The fixture verified the reported member ID and the originating topic URL.
+- WEB-02 (native Basecamp handoff): following the shipped iOS client, the prototype opens dcamp Settings in the system browser for linking or renewal. The fixture verified that the banner and Settings send the browser only the settings URL and perform no renewal request in the shell. Live Basecamp authorization requires a linked test account.
 - WEB-05 (source comparison): the hosted Language menu uses `/langswitch` to hand off the session to a locale subdomain and retain the current route. The native navigation policy currently permits the English host. Localized host navigation and native behavior there remain open.
 
 ## Evidence still needed
