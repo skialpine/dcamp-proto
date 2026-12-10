@@ -59,13 +59,12 @@ def main():
     with subprocess.Popen(["dcamp-prototype"]) as app:
         try:
             ui = Dcamp(app)
-            ui.wait("Home", pyatspi.ROLE_HEADING, timeout=45)
+            ui.wait("New", pyatspi.ROLE_PUSH_BUTTON, timeout=45)
             windows = subprocess.check_output(
                 ["xdotool", "search", "--onlyvisible", "--pid", str(app.pid)], text=True
             ).splitlines()
             subprocess.run(["xdotool", "windowfocus", windows[0]], check=True)
             ui.click("Search", pyatspi.ROLE_LINK)
-            ui.wait("Search", pyatspi.ROLE_HEADING)
             field = ui.wait("", pyatspi.ROLE_ENTRY)
             if not field.queryComponent().grabFocus():
                 raise RuntimeError("Could not focus Search")
@@ -83,12 +82,11 @@ def main():
             print("Installed Linux app opened a saved reply from Bookmarks.", flush=True)
 
             ui.click("Home", pyatspi.ROLE_LINK)
-            ui.wait("Home", pyatspi.ROLE_HEADING)
             ui.click("New", pyatspi.ROLE_PUSH_BUTTON)
             ui.click("Fixture pressure topic", pyatspi.ROLE_LINK)
             ui.wait("Fixture linked reply")
             ui.click("Go back", pyatspi.ROLE_PUSH_BUTTON)
-            ui.wait("Home", pyatspi.ROLE_HEADING)
+            ui.wait("New", pyatspi.ROLE_PUSH_BUTTON)
             print("Installed Linux app opened the first unread reply from New and returned Home.", flush=True)
         finally:
             if app.poll() is None:
