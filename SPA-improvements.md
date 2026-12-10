@@ -2,6 +2,14 @@
 
 The proposed code changes describe work for the shared SPA. Each proposal targets the current snapshot in `baseline/spa/` and should be checked again when the hosted assets change. These proposals use JavaScript v421 and CSS v253 as recorded with their hashes in the [pinned SPA snapshot](baseline/README.md#spa-source-snapshot).
 
+## Keep striped tables readable in sent direct messages
+
+A pasted table in a sent direct message inherits white text from the sender's blue bubble. The table stylesheet gives every second body row a light background while leaving that text white. The header and odd rows stay readable, and the even-row text is still present.
+
+### Proposed code change
+
+In `dcamp.css`, add `color:var(--ink)` to the existing `tbody tr:nth-child(even) td` table rule alongside `background:var(--bg)`. That pairs the theme's foreground and background on the striped cells. Verify a pasted table with at least two body rows in sent and received DMs in light and dark mode, including after reloading the thread. Check that headers, links, and the composer remain readable.
+
 ## Keep the forum available when leaving through the account menu
 
 The account menu's **Go back to /support** and **Decent Website** actions replace the current page through `location.href`. In a native shell this can remove the forum toolbar that a member needs to return. Use links for these destinations so browsers can offer their standard link controls and native shells can present a dismissible browser. Verify both actions and return to the same topic and scroll position. The native prototype hands off these two account menu destinations without navigating away from the forum.
