@@ -73,6 +73,8 @@ try {
   for (const width of widths) {
     const requestedCursors = [];
     const openedThreads = [];
+    const listRequests = [];
+    let longConversationList = false;
     let historyRead = false;
     let incomingAvailable = false;
     const incomingRequests = [];
@@ -110,13 +112,26 @@ try {
             case "projects":
               data = { projects: [] };
               break;
-            case "dm_conversations":
-              data = { conversations: conversations.map((conversation) =>
+            case "dm_conversations": {
+              const { q, offset, limit } = Object.fromEntries(url.searchParams);
+              listRequests.push({ q, offset });
+              const pool = longConversationList
+                ? [...Array.from({ length: 32 }, (_, index) => ({
+                  id: 300 + index, members: [{ id: 400 + index, name: `Fixture contact ${index + 1}` }],
+                  last: "Earlier conversation", unread: 0,
+                })), ...conversations]
+                : conversations;
+              const matches = pool.filter(conversation =>
+                !q || conversation.members.some(person => person.name.toLowerCase().includes(q.toLowerCase())));
+              const start = Number(offset || 0);
+              const end = start + Number(limit || 30);
+              data = { has_more: end < matches.length, conversations: matches.slice(start, end).map((conversation) =>
                 historyRead && conversation.id === Number(historyId)
                   ? { ...conversation, unread: 0 }
                   : conversation,
               ) };
               break;
+            }
             case "dm_thread":
               if (id === historyId && (url.searchParams.has("bca") || url.searchParams.has("bid"))) {
                 const cursor = ["bca", "bid", "limit"].map((key) => url.searchParams.get(key));
@@ -233,7 +248,7 @@ try {
           assert.equal(await picker.isVisible(), false);
         }
         console.log(`Wide (${width}px): both conversations stayed visible beside each selected thread.`);
-      } else {
+      } else if (!android || width > 640) {
         await picker.waitFor();
         await picker.locator(`option[value="${first.id}"]`).getByText(`(${first.unread})`).waitFor({ state: "attached" });
         assert.equal(await list.isVisible(), false);
@@ -300,13 +315,15 @@ try {
       assert.deepEqual(requestedCursors, expectedCursors);
       console.log(`Width ${width}: an unread thread opened at the newest message, both older pages held the viewport, an incoming poll held the reading position, and the direct link highlighted the exact message.`);
 
-      if (!android && width === 390) {
-        await context.addInitScript({
-          content: [
-            "../src-tauri/src/compact-conversations.js",
-            "../frontend/dcamp-back-navigation.js",
-          ].map(path => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n"),
-        });
+      if (width <= 640) {
+        if (!android) {
+          await context.addInitScript({
+            content: [
+              "../src-tauri/src/compact-conversations.js",
+              "../frontend/dcamp-back-navigation.js",
+            ].map(path => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n"),
+          });
+        }
         await page.goto(origin + "/dcamp/");
         openedThreads.length = 0;
         await page.locator(".dm-card").click();
@@ -322,10 +339,25 @@ try {
         await message(first).waitFor();
         const editor = thread.locator("trix-editor");
         const draft = "Fixture draft kept unsent";
+        if (android) {
+          await editor.fill(draft);
+          await page.waitForFunction(({ id, draft }) =>
+            JSON.parse(localStorage.getItem(`dcamp_draft_dm_${id}`))?.body.includes(draft),
+          { id: first.id, draft });
+        }
         await expect(editor).toHaveText(draft);
         await expect(picker).toBeHidden();
         await expect(list).toBeHidden();
-        await page.getByRole("button", { name: "Go back", exact: true }).click();
+        if (android) {
+          if (android.keyboardVisible()) {
+            android.back();
+            await expect.poll(android.keyboardVisible).toBe(false);
+          }
+          android.back();
+        } else {
+          await page.getByRole("button", { name: "Go back", exact: true }).click();
+        }
+        await expect(page).toHaveURL(origin + dmPath);
         await expect(page).toHaveURL(origin + dmPath);
         await secondLink.click();
         await message(second).waitFor();
@@ -336,12 +368,33 @@ try {
         await expect(editor).toHaveText(draft);
         assert.deepEqual(openedThreads, [String(first.id), String(second.id), String(first.id)]);
 
-        await page.setViewportSize({ width: 1280, height: 844 });
-        await page.goto(origin + dmPath);
-        await expect(page).toHaveURL(`${origin}${dmPath}/${me.id}/${first.id}`);
-        await expect(list).toBeVisible();
-        await expect(thread).toBeVisible();
-        console.log("Compact native view: Home opened the list without visiting the last thread, Back returned to the list, drafts survived switching, and wide layout kept its saved thread.");
+        longConversationList = true;
+        await page.goBack();
+        const filter = list.getByRole("searchbox", { name: "Find a person…" });
+        await filter.fill("fixture");
+        await expect.poll(() => listRequests.at(-1)?.q).toBe("fixture");
+        await list.getByRole("button", { name: /Show more/ }).click();
+        await expect(list.locator(".conv")).toHaveCount(34);
+        assert.ok(listRequests.some(({ q, offset }) => q === "fixture" && offset === "30"));
+        await firstLink.scrollIntoViewIfNeeded();
+        const previousListScroll = await list.evaluate(el => el.scrollTop);
+        assert.ok(previousListScroll > 0);
+        await firstLink.click();
+        await expect(editor).toHaveText(draft);
+        await page.getByRole("button", { name: "Go back", exact: true }).click();
+        await expect(filter).toHaveValue("fixture");
+        await expect(list.locator(".conv")).toHaveCount(34);
+        await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeCloseTo(previousListScroll, 0);
+
+        if (!android) {
+          longConversationList = false;
+          await page.setViewportSize({ width: 1280, height: 844 });
+          await page.goto(origin + dmPath);
+          await expect(page).toHaveURL(`${origin}${dmPath}/${me.id}/${first.id}`);
+          await expect(list).toBeVisible();
+          await expect(thread).toBeVisible();
+        }
+        console.log("Compact native view: Home opened the list, and Back retained the filter, loaded pages, scroll position, and thread drafts.");
       }
     } finally {
       if (!android) await context.close();
