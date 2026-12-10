@@ -161,7 +161,7 @@ async function checkSettings(role, canPost, canSeeProblems) {
     await page.goto(origin + homePath);
     await check(account).toHaveAccessibleName("Your account: Fixture Member");
     await openSettings();
-    if (android) {
+    if (native) {
       const textSize = page.getByLabel("Text size", { exact: true });
       await check(textSize).toBeEnabled();
       const initial = await textSize.inputValue();
@@ -171,25 +171,39 @@ async function checkSettings(role, canPost, canSeeProblems) {
           range.selectNodeContents(element);
           return range.getBoundingClientRect().width;
         });
-      await textSize.selectOption("standard");
-      await check(textSize).toHaveValue("standard");
-      await check(textSize).toBeEnabled();
-      const standard = await headingWidth();
-      try {
-        await textSize.selectOption("extraExtraLarge");
-        await check.poll(headingWidth).toBeGreaterThan(standard * 1.3);
-        await page.reload();
-        await check(textSize).toHaveValue("extraExtraLarge");
-        await check.poll(headingWidth).toBeGreaterThan(standard * 1.3);
-        await textSize.selectOption("system");
-        await check(textSize).toHaveValue("system");
+      if (android) {
+        await textSize.selectOption("standard");
+        await check(textSize).toHaveValue("standard");
         await check(textSize).toBeEnabled();
-      } finally {
-        await textSize.selectOption(initial);
-        await check(textSize).toHaveValue(initial);
-        await check(textSize).toBeEnabled();
+        const standard = await headingWidth();
+        try {
+          await textSize.selectOption("extraExtraLarge");
+          await check.poll(headingWidth).toBeGreaterThan(standard * 1.3);
+          await page.reload();
+          await check(textSize).toHaveValue("extraExtraLarge");
+          await check.poll(headingWidth).toBeGreaterThan(standard * 1.3);
+          await textSize.selectOption("system");
+          await check(textSize).toHaveValue("system");
+          await check(textSize).toBeEnabled();
+        } finally {
+          await textSize.selectOption(initial);
+          await check(textSize).toHaveValue(initial);
+          await check(textSize).toBeEnabled();
+        }
+      } else {
+        const standard = await headingWidth();
+        try {
+          await textSize.selectOption("1.5");
+          await check.poll(headingWidth).toBeGreaterThan(standard * 1.3);
+          await page.reload();
+          await check(textSize).toHaveValue("1.5");
+          await check.poll(headingWidth).toBeGreaterThan(standard * 1.3);
+        } finally {
+          await textSize.selectOption(initial);
+          await check(textSize).toHaveValue(initial);
+        }
       }
-      assert.deepEqual(writes, [], "Android text size changes are device-local");
+      assert.deepEqual(writes, [], "Text size changes are device-local");
     }
     await check(name).toHaveValue("Fixture Member");
     await check(about).toHaveValue("Initial bio");

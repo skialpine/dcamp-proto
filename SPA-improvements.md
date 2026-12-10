@@ -111,3 +111,12 @@ Verify that the profile fields can be located by their visible labels and that a
 ## Verify saved Basecamp notice templates reopen in the editor
 
 In the offline Basecamp notices fixture, a saved template returned by the mocked `bc_notice_get` sometimes left the Trix editor blank. The fixture enters text directly to verify preview and apply. Reproduce against an approved admin test environment after prototype evaluation. If confirmed, load the saved template after the active editor initializes and surface any load failure. Verify both menu entry and direct-link entry, then check that preview uses the saved text on the first attempt.
+
+
+## Clear an unread mention when opened from See all activity
+
+Opening a mention from the bell marks that notification read. Opening the same unread row from the full Activity feed navigates to the destination without sending the row’s read IDs. The shipped iOS app marks the row read from either view. Reuse the bell’s read handler when activating a full-feed row. Verify that only that mention clears, unrelated rows stay unread, and Back restores the updated list.
+
+## Announce reaction counts and selection
+
+The shipped iOS app announces each reaction once with its total count and whether the member selected it. Add the equivalent accessible name and pressed state when the SPA renders reaction buttons. Verify a selected reaction, a repeated text note, and an emoji with an overflow count. The native prototype adds these attributes to the hosted page.

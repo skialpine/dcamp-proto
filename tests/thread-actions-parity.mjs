@@ -21,7 +21,9 @@ const topic = {
   id: 10, project_id: forum.id, slug: "fixture-topic", subject: "Fixture thread actions",
   author: { id: 2, name: "Fixture Peer" }, body: "<p>Fixture topic body</p>",
   created_at: Math.floor(Date.now() / 1000), lang: "en",
-  boosts: { list: [{ content: "👍", count: 2 }, { content: "❤️", count: 10 }] },
+  boosts: { mine: "👍", list: [
+    { content: "👍", count: 2 }, { content: "❤️", count: 10 }, { content: "Nice shot", count: 3 },
+  ] },
 };
 const topicPath = `/dcamp/${forum.slug}/${topic.slug}`;
 const reads = {
@@ -47,6 +49,14 @@ try {
     const isApi = url.origin === origin && url.pathname === apiPath;
     if (request.method() !== "GET") {
       const body = new URLSearchParams(request.postData());
+      if (isApi && request.method() === "POST" && action === "boost_toggle" &&
+          body.get("action") === action && body.get("parent_type") === "message" &&
+          body.get("parent_id") === String(topic.id) && body.get("content") === "👍" &&
+          body.size === 4 && topic.boosts.mine === "👍") {
+        topic.boosts.mine = "";
+        topic.boosts.list[0].count = 1;
+        return route.fulfill({ json: { ok: true, boosts: topic.boosts } });
+      }
       const field = { thread_follow: "follow", thread_mute: "mute" }[action];
       const value = body.get(field);
       if (request.method() !== "POST" || !isApi || !field || !["0", "1"].includes(value) ||
@@ -93,6 +103,7 @@ try {
   });
 
   const page = await context.newPage();
+  await page.addInitScript({ path: "src-tauri/src/reaction-accessibility.js" });
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const check = expect.configure({ timeout: 5000 });
   const detail = page.locator(".msg-detail");
@@ -129,6 +140,11 @@ try {
   await expect(detail.locator('[data-emoji="👍"] .g')).toHaveText(["👍", "👍"]);
   await expect(detail.locator('[data-emoji="❤️"] .g')).toHaveCount(8);
   await expect(detail.locator('[data-emoji="❤️"] .n')).toHaveText("+2");
+  await expect(detail.getByRole("button", { name: "👍, 2", pressed: true })).toBeVisible();
+  await expect(detail.getByRole("button", { name: "❤️, 10", pressed: false })).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Nice shot, 3", pressed: false })).toBeVisible();
+  await detail.getByRole("button", { name: "👍, 2", pressed: true }).click();
+  await expect(detail.getByRole("button", { name: "👍, 1", pressed: false })).toBeVisible();
   await check(detail.getByRole("heading", { name: topic.subject })).toBeVisible();
   await checkState(0, 0);
 

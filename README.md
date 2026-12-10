@@ -93,7 +93,7 @@ Run `npx playwright install webkit` and set `DCAMP_TEST_WEBKIT=1` when running t
 
 Remote notifications are disabled in normal builds. See the [deployment requirements](REMOTE-NOTIFICATIONS.md) for opt-in Apple and Android builds and provider verification.
 
-On macOS, use **View → Bigger Font Size, Smaller Font Size, or Default Font Size**. The selected size is stored on that Mac.
+On macOS, Windows, and Linux, use **My settings → Text size** to preview and select a size. The **View** menu and its shortcuts change the same device-local setting.
 
 ## GitHub release builds
 

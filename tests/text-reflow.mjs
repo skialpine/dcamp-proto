@@ -92,11 +92,14 @@ try {
   await page.route("**/*", (route) => {
     if (route.request().url() !== "https://decentespresso.com/dcamp/") return route.abort();
     return route.fulfill({ contentType: "text/html", body: `<p style="font-size:20px">Fixture text</p><input aria-label="Draft">
+      <main id="app"><section class="set-page"></section></main>
       <script>${scaler}\n${desktop}</script>` });
   });
   await page.goto("https://decentespresso.com/dcamp/");
   const draft = page.getByRole("textbox", { name: "Draft" });
   await draft.fill("Unsent draft");
+  const text = page.getByText("Fixture text", { exact: true });
+  const textSize = page.getByLabel("Text size", { exact: true });
   for (const [shortcut, size] of [
     ["Control+Equal", 22],
     ["Control+Equal", 24],
@@ -104,11 +107,23 @@ try {
     ["Control+0", 20],
   ]) {
     await draft.press(shortcut);
-    await expect(page.locator("p")).toHaveCSS("font-size", `${size}px`);
+    await expect(text).toHaveCSS("font-size", `${size}px`);
+    await expect(textSize).toHaveValue(String(size / 20));
     await expect(draft).toHaveValue("Unsent draft");
     await expect(draft).toBeFocused();
   }
   console.log("Windows WebView shortcuts resized text without altering or blurring the focused draft.");
+
+  await textSize.selectOption("1.5");
+  await expect(text).toHaveCSS("font-size", "30px");
+  await page.reload();
+  await expect(textSize).toHaveValue("1.5");
+  await expect(text).toHaveCSS("font-size", "30px");
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent("dcamp-desktop-text-size", { detail: "default" }));
+  });
+  await expect(textSize).toHaveValue("1");
+  await expect(text).toHaveCSS("font-size", "20px");
 } finally {
   await browser.close();
 }
