@@ -17,7 +17,7 @@ const USE_POLLING: bool = cfg!(all(
 ))]
 extern "C" {
     fn dcamp_apple_prepare_poll(route: unsafe extern "C" fn(*const c_char));
-    fn dcamp_apple_configure_poll(member: *const c_char, ask: bool);
+    fn dcamp_apple_configure_poll(member: *const c_char, origin: *const c_char, ask: bool);
     fn dcamp_apple_poll_status() -> i32;
 }
 
@@ -152,14 +152,19 @@ pub extern "system" fn Java_com_decentespresso_dcamp_prototype_MainActivity_nati
     }
 }
 
-fn check_origin<R: Runtime>(webview: &Webview<R>) -> Result<(), String> {
+fn checked_url<R: Runtime>(webview: &Webview<R>) -> Result<tauri::Url, String> {
     let url = webview.url().map_err(|error| error.to_string())?;
-    if crate::is_dcamp_origin(&url) && (url.path() == "/dcamp" || url.path().starts_with("/dcamp/"))
-    {
-        Ok(())
+    let allowed_origin =
+        crate::is_dcamp_origin(&url) || (USE_POLLING && crate::is_localized_dcamp_page(&url));
+    if allowed_origin && (url.path() == "/dcamp" || url.path().starts_with("/dcamp/")) {
+        Ok(url)
     } else {
         Err("Notifications are available only in dcamp".into())
     }
+}
+
+fn check_origin<R: Runtime>(webview: &Webview<R>) -> Result<(), String> {
+    checked_url(webview).map(|_| ())
 }
 
 #[cfg(feature = "remote-notifications")]
@@ -229,7 +234,9 @@ fn configure_poll<R: Runtime>(
     member: Option<String>,
     ask: bool,
 ) -> Result<(), String> {
-    check_origin(&webview)?;
+    let url = checked_url(&webview)?;
+    let origin = std::ffi::CString::new(url.origin().ascii_serialization())
+        .map_err(|error| error.to_string())?;
     let member = member
         .map(|id| {
             if id.is_empty() || id.len() > 20 || !id.bytes().all(|b| b.is_ascii_digit()) {
@@ -242,6 +249,7 @@ fn configure_poll<R: Runtime>(
         .run_on_main_thread(move || unsafe {
             dcamp_apple_configure_poll(
                 member.as_ref().map_or(std::ptr::null(), |id| id.as_ptr()),
+                origin.as_ptr(),
                 ask,
             );
         })
@@ -267,9 +275,29 @@ async fn poll_status<R: Runtime>(webview: Webview<R>) -> Result<i32, String> {
         .ok_or_else(|| "Notification status unavailable".into())
 }
 
+#[cfg(all(
+    feature = "remote-notifications",
+    any(target_os = "ios", target_os = "macos")
+))]
+#[tauri::command]
+fn previous_poll_opt_in<R: Runtime>(
+    webview: Webview<R>,
+    member: String,
+) -> Result<Option<bool>, String> {
+    use objc2_foundation::{NSString, NSUserDefaults};
+
+    check_origin(&webview)?;
+    let defaults = NSUserDefaults::standardUserDefaults();
+    let enabled_member = defaults.stringForKey(&NSString::from_str("DcampNotificationPollMember"));
+    let configured = defaults.boolForKey(&NSString::from_str("DcampNotificationPollConfigured"));
+    Ok((configured || enabled_member.is_some()).then(|| {
+        enabled_member.is_some_and(|enabled_member| enabled_member == NSString::from_str(&member))
+    }))
+}
+
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     let builder = tauri::plugin::Builder::new("dcamp-push").js_init_script(format!(
-        "(() => {{ const dcampPushPlatform = '{}';\n{}\n}})();",
+        "(() => {{ const dcampPushPlatform = '{}'; const dcampForumPage = {};\n{}\n}})();",
         if USE_POLLING {
             if cfg!(target_os = "macos") {
                 "mac-poll"
@@ -281,6 +309,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         } else {
             "apns"
         },
+        crate::dcamp_forum_page_guard(),
         include_str!("push.js")
     ));
     #[cfg(all(
@@ -292,7 +321,17 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         poll_status,
         take_route
     ]);
-    #[cfg(feature = "remote-notifications")]
+    #[cfg(all(
+        feature = "remote-notifications",
+        any(target_os = "ios", target_os = "macos")
+    ))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        start,
+        token,
+        take_route,
+        previous_poll_opt_in
+    ]);
+    #[cfg(target_os = "android")]
     let builder = builder.invoke_handler(tauri::generate_handler![start, token, take_route]);
     builder.build()
 }

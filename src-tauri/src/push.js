@@ -1,12 +1,14 @@
 (() => {
-  if (location.origin !== "https://decentespresso.com" ||
-      !/^\/dcamp(?:\/|$)/.test(location.pathname)) return;
-
   const macPolling = dcampPushPlatform === "mac-poll";
   const backgroundPolling = dcampPushPlatform === "poll" || macPolling;
+  const canonicalPage = location.origin === "https://decentespresso.com";
+  const pollPage = backgroundPolling && typeof dcampForumPage === "boolean" && dcampForumPage;
+  if ((!canonicalPage && !pollPage) || !/^\/dcamp(?:\/|$)/.test(location.pathname)) return;
+
   const api = new URL("/support/dcamp/api.adp", location.origin);
   const preferenceKey = "dcamp_prototype_push_member";
   const bindingKey = "dcamp_prototype_push_binding";
+  const migrationKey = "dcamp_prototype_poll_migrated";
   const request = window.fetch.bind(window);
   const invoke = (command) => window.__TAURI_INTERNALS__.invoke("plugin:dcamp-push|" + command);
   function member() {
@@ -14,13 +16,18 @@
     return id ? String(id) : "";
   }
   const binding = () => JSON.parse(localStorage.getItem(bindingKey) || "null");
-  const enabledFor = (id) => !!id && localStorage.getItem(preferenceKey) === id;
+  let pollingEnabled = false;
+  const enabledFor = (id) => !!id && (backgroundPolling
+    ? nativeMember === id && pollingEnabled
+    : localStorage.getItem(preferenceKey) === id);
+  const settingEnabledFor = (id) => enabledFor(id) || (!backgroundPolling && binding()?.member === id);
   let running;
   let nativeMember;
   let registrationStatus = "";
   let paintSetting = () => {};
   let loggingOut = false;
   let retryAfter = 0;
+  let migrationChecked = false;
 
   async function post(action, params) {
     const endpoint = new URL(api);
@@ -67,16 +74,15 @@
   }
 
   async function syncPolling(id) {
-    const desired = enabledFor(id) ? id : "";
-    if (nativeMember !== desired) {
-      await configurePolling(desired, false);
-    }
-    if (!desired || member() !== id || loggingOut) return;
+    if (nativeMember !== id) await configurePolling(id, false);
+    const state = await invoke("poll_status");
+    if (member() !== id || loggingOut) return;
+    pollingEnabled = state !== 0;
+    registrationStatus = ["", "pending", "enabled", "permission_denied", "native_failed"][state]
+      ?? "native_failed";
+    if (!pollingEnabled) return;
     const route = await invoke("take_route");
     if (member() === id && enabledFor(id) && !loggingOut) openRoute(route, id);
-    const state = await invoke("poll_status");
-    registrationStatus = ["pending", "pending", "enabled", "permission_denied", "native_failed"][state]
-      ?? "native_failed";
   }
 
   async function configurePolling(id, ask) {
@@ -85,12 +91,24 @@
       ask,
     });
     nativeMember = id;
+    pollingEnabled = !!id && ask;
   }
 
   async function sync(id) {
     if (backgroundPolling) {
       await syncPolling(id);
       return;
+    }
+    if (dcampPushPlatform === "apns" && !migrationChecked) {
+      migrationChecked = true;
+      if (!localStorage.getItem(migrationKey)) {
+        const optedIn = await window.__TAURI_INTERNALS__.invoke("plugin:dcamp-push|previous_poll_opt_in", { member: id })
+          .catch(() => null);
+        if (member() !== id || loggingOut) return;
+        if (optedIn === true) localStorage.setItem(preferenceKey, id);
+        if (optedIn === false && enabledFor(id)) localStorage.removeItem(preferenceKey);
+        if (optedIn !== null) localStorage.setItem(migrationKey, "1");
+      }
     }
     const saved = binding();
     const route = await invoke("take_route").catch(() => null);
@@ -145,7 +163,9 @@
 
   function poll() {
     const id = member();
-    if (!id || loggingOut || running || document.hidden || (!backgroundPolling && !enabledFor(id) && !binding())) return;
+    const needsMigration = dcampPushPlatform === "apns" && !migrationChecked;
+    if (!id || loggingOut || running || document.hidden) return;
+    if (!backgroundPolling && !needsMigration && !enabledFor(id) && !binding()) return;
     running = sync(id).catch(() => {
       if (backgroundPolling) registrationStatus = "native_failed";
     }).finally(() => {
@@ -202,7 +222,7 @@
     const t = (label) => window.dcampApp?.t(label) ?? label;
     retry.textContent = t("Retry device notification registration");
     function paint() {
-      const buttonLabel = t(enabledFor(id) || binding()?.member === id
+      const buttonLabel = t(settingEnabledFor(id)
         ? "Turn off device notifications"
         : "Enable device notifications");
       if (button.textContent !== buttonLabel) button.textContent = buttonLabel;
@@ -256,22 +276,25 @@
       button.disabled = true;
       settingError = "";
       try {
-        if (backgroundPolling) await running;
+        await running;
         if (member() !== id || loggingOut) return;
-        if (enabledFor(id) || binding()?.member === id) {
+        if (settingEnabledFor(id)) {
           localStorage.removeItem(preferenceKey);
           await running;
           if (backgroundPolling) await configurePolling("", false);
           else await removeBinding(id);
           if (!backgroundPolling) nativeMember = undefined;
         } else {
-          const saved = binding();
+          const saved = backgroundPolling ? null : binding();
           if (saved && saved.member !== id) {
             settingError = "Sign in to the previous account to turn off its device notifications first.";
             return;
           }
           nativeMember = undefined;
-          localStorage.setItem(preferenceKey, id);
+          if (!backgroundPolling) {
+            if (dcampPushPlatform === "apns") localStorage.setItem(migrationKey, "1");
+            localStorage.setItem(preferenceKey, id);
+          }
           if (backgroundPolling) {
             registrationStatus = "pending";
             await configurePolling(id, true);

@@ -30,7 +30,7 @@ fn is_dcamp_origin(url: &Url) -> bool {
 }
 
 // The hosted Language menu switches through /langswitch. Permit the localized
-// forum routes without expanding the origins eligible for native commands.
+// forum routes. Each native command applies its own origin and path rules.
 const DCAMP_LANGUAGE_HOSTS: &[&str] = &[
     "ar.decentespresso.com",
     "de.decentespresso.com",

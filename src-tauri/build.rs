@@ -45,6 +45,7 @@ fn main() {
                     "take_route",
                     "configure_poll",
                     "poll_status",
+                    "previous_poll_opt_in",
                 ]),
             ),
     )

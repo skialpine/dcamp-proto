@@ -12,9 +12,9 @@ Ordinary iPhone, iPad, and Mac builds offer opt-in background checks using the e
 
 ## Background checks on Apple devices
 
-On the English dcamp site in the native app, open **My settings → Enable device notifications**, and allow system notifications. On iPhone and iPad, leave Background App Refresh enabled. On iPhone and iPad, the app requests its next check after 15 minutes. On Mac, it requests a repeating check about every 15 minutes while dcamp is running and in the background. The operating system schedules the checks. After quitting the Mac app, delivery requires the APNs build. New alerts use generic text and can open the matching conversation or reply. The check reads the existing notification queue and suppresses repeats on the device. It leaves the shared queue available to other clients.
+In the native app, open **My settings → Enable device notifications** and allow system notifications. Your device choice follows your account across supported dcamp languages. On iPhone and iPad, leave Background App Refresh enabled. On iPhone and iPad, the app requests its next check after 15 minutes. On Mac, it requests a repeating check about every 15 minutes while dcamp is running and in the background. The operating system schedules the checks. After quitting the Mac app, delivery requires the APNs build. New alerts use generic text and can open the matching conversation or reply. The check reads the existing notification queue and suppresses repeats on the device. It leaves the shared queue available to other clients.
 
-When APNs is available, use the `remote-notifications` build. It retires background polling and uses the same member opt-in and tap routing for APNs registration.
+When APNs is available, use the `remote-notifications` build. It retires background polling, imports the device’s existing opt-in once when the member opens the English dcamp site, and uses the same tap routing.
 
 ## Backend contract
 

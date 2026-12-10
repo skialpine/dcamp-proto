@@ -8,7 +8,8 @@ const css = readFileSync(new URL("../baseline/spa/dcamp.css", import.meta.url), 
 const preferenceKey = "dcamp_prototype_push_member";
 const bindingKey = "dcamp_prototype_push_binding";
 
-async function fixture(run, platform = "apns") {
+async function fixture(run, platform = "apns", previousOptIn = null) {
+  let pollingAccount = null;
   const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
   try {
     const context = await browser.newContext({ serviceWorkers: "block" });
@@ -16,16 +17,21 @@ async function fixture(run, platform = "apns") {
     const writes = [];
     let failRegistration = false;
     let failUnregister = false;
+    await context.exposeBinding("mockPollConfiguration", (_context, { member, ask }) => {
+      if (ask) pollingAccount = member;
+      if (!member || pollingAccount !== member) pollingAccount = null;
+    });
+    await context.exposeBinding("mockPollingEnabled", () => pollingAccount !== null);
     await context.route("**/*", async (route) => {
       const request = route.request();
       const url = new URL(request.url());
-      if (request.method() === "GET" && url.href === "https://decentespresso.com/dcamp/") {
+      if (request.method() === "GET" && url.pathname === "/dcamp/") {
         return route.fulfill({
           contentType: "text/html",
           body: '<link rel="stylesheet" href="/fixture.css"><main id="app"><div class="set-page"></div></main>',
         });
       }
-      if (request.method() === "GET" && url.href === "https://decentespresso.com/fixture.css") {
+      if (request.method() === "GET" && url.pathname === "/fixture.css") {
         return route.fulfill({ contentType: "text/css", body: css });
       }
       if (request.method() === "GET" && url.searchParams.get("action") === "notif_poll") {
@@ -40,7 +46,7 @@ async function fixture(run, platform = "apns") {
       }
       return route.abort();
     });
-    await page.addInitScript(() => {
+    await page.addInitScript((previousOptIn) => {
       window.DCAMP_AUTHED = true;
       window.dcampApp = {
         state: () => ({ me: { id: 17 } }),
@@ -57,9 +63,11 @@ async function fixture(run, platform = "apns") {
               return window.notificationRoutes?.shift() ?? null;
             case "plugin:dcamp-push|configure_poll":
               window.pollConfiguration.push(args);
-              return;
+              return window.mockPollConfiguration(args);
             case "plugin:dcamp-push|poll_status":
-              return window.nativePollStatus ?? 1;
+              return (await window.mockPollingEnabled()) ? (window.nativePollStatus ?? 1) : 0;
+            case "plugin:dcamp-push|previous_poll_opt_in":
+              return previousOptIn;
             case "plugin:dcamp-push|start":
               window.pushStarts++;
               return;
@@ -71,8 +79,10 @@ async function fixture(run, platform = "apns") {
           }
         },
       };
-    });
-    await page.addInitScript({ content: `const dcampPushPlatform = ${JSON.stringify(platform)};\n${source}` });
+    }, previousOptIn);
+    await page.addInitScript({ content: `const dcampPushPlatform = ${JSON.stringify(platform)};
+      const dcampForumPage = ["https://decentespresso.com", "https://fr.decentespresso.com"].includes(location.origin);
+      ${source}` });
     await page.goto("https://decentespresso.com/dcamp/");
     await run({
       page,
@@ -215,3 +225,36 @@ test("an inactive Mac leaves its queue for the native check only while device no
   await disable.click();
   assert.deepEqual(await checkQueue(false), [{ id: 3 }]);
 }, "mac-poll"));
+
+test("a French page keeps the device opt-in and can route alerts and stop polling on sign-out", () => fixture(async ({
+  page, enable, disable, writes,
+}) => {
+  await enable.click();
+  await disable.waitFor();
+  await page.goto("https://fr.decentespresso.com/dcamp/");
+  await disable.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.pollConfiguration), [{ member: "17", ask: false }]);
+  await page.evaluate(() => {
+    window.notificationRoutes = [JSON.stringify({ person_id: "17", route: "/message/5?c=9" })];
+    window.pollPush();
+  });
+  await page.waitForFunction(() => window.openedRoute === "/message/5?c=9");
+  await page.evaluate(() => fetch("/support/dcamp/api.adp?action=auth_logout", { method: "POST" }));
+  assert.deepEqual(await page.evaluate(() => window.pollConfiguration.at(-1)), { member: null, ask: false });
+  assert.deepEqual(writes, [["auth_logout", {}]]);
+  await page.goto("https://decentespresso.com/dcamp/");
+  await page.waitForFunction(() => window.pollConfiguration.length === 1);
+  await enable.waitFor();
+}, "poll"));
+
+test("Apple push imports a polling opt-in once and respects an APNs opt-out after reload", () => fixture(async ({
+  page, enable, disable,
+}) => {
+  await disable.waitFor();
+  await page.waitForFunction(() => window.pushStarts === 1);
+  await disable.click();
+  await page.reload();
+  await page.evaluate(() => window.pollPush());
+  await enable.waitFor();
+  assert.equal(await page.evaluate(() => window.pushStarts), 0);
+}, "apns", true));

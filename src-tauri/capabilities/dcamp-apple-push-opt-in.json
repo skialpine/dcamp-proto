@@ -1,0 +1,9 @@
+{
+  "identifier": "dcamp-apple-push-opt-in",
+  "description": "Allow migration of device notification opt-in to Apple push.",
+  "webviews": ["main"],
+  "local": false,
+  "remote": { "urls": ["https://decentespresso.com/dcamp", "https://decentespresso.com/dcamp/*"] },
+  "platforms": ["iOS", "macOS"],
+  "permissions": ["dcamp-push:allow-previous-poll-opt-in"]
+}

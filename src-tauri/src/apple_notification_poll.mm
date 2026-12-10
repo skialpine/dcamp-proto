@@ -10,8 +10,10 @@
 
 static NSString *const taskID = @"com.decentespresso.dcamp.prototype.notification-refresh";
 static NSString *const memberKey = @"DcampNotificationPollMember";
+static NSString *const configuredKey = @"DcampNotificationPollConfigured";
 static NSString *const deliveredKey = @"DcampNotificationPollDelivered";
-static NSString *const api = @"https://decentespresso.com/support/dcamp/api.adp";
+static NSString *const serverKey = @"DcampNotificationPollOrigin";
+static NSString *const defaultOrigin = @"https://decentespresso.com";
 static NSString *const notificationPrefix = @"dcamp.poll.";
 static void (*openRoute)(const char *);
 #if TARGET_OS_OSX
@@ -116,9 +118,9 @@ static bool schedule(void) {
 
 static id delegate;
 
-static void get(NSURLSession *session, NSDictionary *headers, NSString *action,
+static void get(NSURLSession *session, NSDictionary *headers, NSURL *api, NSString *action,
                 void (^completion)(NSDictionary *)) {
-    NSURL *url = [NSURL URLWithString:[api stringByAppendingFormat:@"?action=%@", action]];
+    NSURL *url = [NSURL URLWithString:[api.absoluteString stringByAppendingFormat:@"?action=%@", action]];
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
     request.allHTTPHeaderFields = headers;
     NSURLSessionDataTask *task = [session dataTaskWithRequest:request completionHandler:
@@ -134,14 +136,13 @@ static void get(NSURLSession *session, NSDictionary *headers, NSString *action,
     [task resume];
 }
 
-static NSDictionary *cookieHeaders(NSArray<NSHTTPCookie *> *cookies) {
-    NSURL *url = [NSURL URLWithString:api];
+static NSDictionary *cookieHeaders(NSArray<NSHTTPCookie *> *cookies, NSURL *url) {
     NSMutableArray<NSHTTPCookie *> *matching = [NSMutableArray array];
     for (NSHTTPCookie *cookie in cookies) {
         NSString *domain = cookie.domain.lowercaseString;
         NSString *path = cookie.path;
         BOOL domainMatches = [domain isEqualToString:url.host] ||
-            ([domain hasPrefix:@"."] && [[@"." stringByAppendingString:url.host] isEqualToString:domain]);
+            ([domain hasPrefix:@"."] && [[@"." stringByAppendingString:url.host] hasSuffix:domain]);
         BOOL pathMatches = [path isEqualToString:url.path] ||
             [url.path hasPrefix:[path hasSuffix:@"/"] ? path : [path stringByAppendingString:@"/"]];
         if (domainMatches && pathMatches && (!cookie.expiresDate || cookie.expiresDate.timeIntervalSinceNow > 0)) {
@@ -159,6 +160,8 @@ static void refresh(void (^completed)(BOOL), void (^onExpire)(dispatch_block_t))
         return;
     }
 
+    NSString *origin = [defaults stringForKey:serverKey] ?: defaultOrigin;
+    NSURL *api = [NSURL URLWithString:[origin stringByAppendingString:@"/support/dcamp/api.adp"]];
     NSURLSessionConfiguration *options = NSURLSessionConfiguration.ephemeralSessionConfiguration;
     options.HTTPShouldSetCookies = NO;
     options.HTTPCookieStorage = nil;
@@ -186,16 +189,16 @@ static void refresh(void (^completed)(BOOL), void (^onExpire)(dispatch_block_t))
             }
             [WKWebsiteDataStore.defaultDataStore.httpCookieStore getAllCookies:^(NSArray<NSHTTPCookie *> *cookies) {
                 if (!valid()) { finish(YES); return; }
-                NSDictionary *headers = cookieHeaders(cookies);
+                NSDictionary *headers = cookieHeaders(cookies, api);
                 if (!headers.count) { finish(NO); return; }
-                get(session, headers, @"bootstrap", ^(NSDictionary *bootstrap) {
+                get(session, headers, api, @"bootstrap", ^(NSDictionary *bootstrap) {
                     id me = bootstrap[@"me"];
                     if (!valid() || ![me isKindOfClass:NSDictionary.class] ||
                         ![memberID(me[@"id"]) isEqualToString:member]) {
                         finish(NO);
                         return;
                     }
-                    get(session, headers, @"notif_poll", ^(NSDictionary *response) {
+                    get(session, headers, api, @"notif_poll", ^(NSDictionary *response) {
                         if (!valid() || ![response[@"items"] isKindOfClass:NSArray.class]) {
                             finish(NO);
                             return;
@@ -266,23 +269,28 @@ extern "C" void dcamp_apple_prepare_poll(void (*route)(const char *)) {
 
 extern "C" int dcamp_apple_poll_status(void) { return status; }
 
-extern "C" void dcamp_apple_configure_poll(const char *identifier, bool ask) {
-    if (!supportsNotifications()) {
-        status = identifier ? 4 : 0;
-        return;
-    }
+extern "C" void dcamp_apple_configure_poll(const char *identifier, const char *origin, bool ask) {
     NSString *member = identifier ? memberID(@(identifier)) : nil;
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSString *previous = [defaults stringForKey:memberKey];
+    if (previous || ask) [defaults setBool:YES forKey:configuredKey];
+    if (!ask && ![member isEqualToString:previous]) member = nil;
+    if (!supportsNotifications()) {
+        status = member ? 4 : 0;
+        return;
+    }
     NSUInteger started = ++configuration;
     if (!member || ![member isEqualToString:previous]) {
         [defaults removeObjectForKey:memberKey];
         [defaults removeObjectForKey:deliveredKey];
+        [defaults removeObjectForKey:serverKey];
         cancelSchedule();
         clearNotifications();
     }
     status = member ? 1 : 0;
     if (!member) return;
+    [defaults setObject:member forKey:memberKey];
+    [defaults setObject:@(origin) forKey:serverKey];
     void (^complete)(BOOL) = ^(BOOL allowed) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (started != configuration) return;
@@ -291,7 +299,6 @@ extern "C" void dcamp_apple_configure_poll(const char *identifier, bool ask) {
                 cancelSchedule();
                 return;
             }
-            [defaults setObject:member forKey:memberKey];
 #if TARGET_OS_OSX
             if (!scheduler) {
                 scheduler = [[NSBackgroundActivityScheduler alloc] initWithIdentifier:taskID];

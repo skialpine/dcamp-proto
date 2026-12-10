@@ -1,9 +1,37 @@
 {
   "identifier": "dcamp-apple-notification-poll",
   "description": "Allow the hosted dcamp Apple settings to opt into background notification checks.",
-  "webviews": ["main"],
+  "webviews": [
+    "main"
+  ],
   "local": false,
-  "remote": { "urls": ["https://decentespresso.com/dcamp", "https://decentespresso.com/dcamp/*"] },
-  "platforms": ["iOS", "macOS"],
-  "permissions": ["dcamp-push:allow-configure-poll", "dcamp-push:allow-poll-status", "dcamp-push:allow-take-route"]
+  "remote": {
+    "urls": [
+      "https://decentespresso.com/dcamp",
+      "https://decentespresso.com/dcamp/*",
+      "https://ar.decentespresso.com/dcamp",
+      "https://ar.decentespresso.com/dcamp/*",
+      "https://de.decentespresso.com/dcamp",
+      "https://de.decentespresso.com/dcamp/*",
+      "https://es.decentespresso.com/dcamp",
+      "https://es.decentespresso.com/dcamp/*",
+      "https://fr.decentespresso.com/dcamp",
+      "https://fr.decentespresso.com/dcamp/*",
+      "https://kr.decentespresso.com/dcamp",
+      "https://kr.decentespresso.com/dcamp/*",
+      "https://zh-hans.decentespresso.com/dcamp",
+      "https://zh-hans.decentespresso.com/dcamp/*",
+      "https://zh-hant.decentespresso.com/dcamp",
+      "https://zh-hant.decentespresso.com/dcamp/*"
+    ]
+  },
+  "platforms": [
+    "iOS",
+    "macOS"
+  ],
+  "permissions": [
+    "dcamp-push:allow-configure-poll",
+    "dcamp-push:allow-poll-status",
+    "dcamp-push:allow-take-route"
+  ]
 }
