@@ -273,7 +273,7 @@ try {
         assert.equal((await editor.innerText()).trim(), "");
         await picker.selectOption(String(first.id));
         await message(first).waitFor();
-        assert.equal((await editor.innerText()).trim(), draft);
+        await expect(editor).toHaveText(draft);
         assert.equal(await thread.locator(".dm-body").getByText(draft, { exact: true }).count(), 0);
         console.log(`Compact (${width}px): the picker opened both threads and restored the unsent draft only in its original conversation.`);
       }
