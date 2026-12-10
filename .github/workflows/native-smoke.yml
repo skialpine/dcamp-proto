@@ -49,7 +49,7 @@ jobs:
           NO_AT_BRIDGE: "0"
           GTK_A11Y: "1"
         run: dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/smoke-linux.py
-      - name: Install and check Windows sign-in screen
+      - name: Install and check Windows sign-in and text size
         if: runner.os == 'Windows'
         run: ./scripts/smoke-windows.ps1
       - uses: actions/setup-node@v7
