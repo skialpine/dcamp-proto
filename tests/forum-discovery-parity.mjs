@@ -27,7 +27,10 @@ const forums = [
     color: "#834567", description: "Coffee from Fixture Roasting",
   },
 ];
+const pages = new Set([homePath, `${homePath}find/region`, `${homePath}find/roaster`,
+  ...forums.map(({ slug }) => `${homePath}${slug}/`)]);
 const myProjects = new Set();
+let rejectLeave = true;
 const flags = { show_regions: 1, show_roasters: 1 };
 const requests = [];
 const writes = [];
@@ -37,6 +40,8 @@ const fixtures = {
   home_summary_info: { first: true },
   home_summary: {},
   location_get: { located: true, city: "Denver", country_code: "US" },
+  messages: { messages: [], total: 0 },
+  categories: { categories: [] },
   activity_unread: { unread: 0 },
   dm_unread: { unread: 0 },
   chat_unread: { unread: 0 },
@@ -61,6 +66,16 @@ try {
           body.action === action && forum && !myProjects.has(forum.id)) {
         writes.push(body);
         myProjects.add(forum.id);
+        return route.fulfill({ json: { ok: true } });
+      }
+      if (isApi && method === "POST" && action === "project_leave" &&
+          body.action === action && forum && myProjects.has(forum.id)) {
+        writes.push(body);
+        if (rejectLeave) {
+          rejectLeave = false;
+          return route.fulfill({ json: { ok: false, error: "Fixture rejected leave" } });
+        }
+        myProjects.delete(forum.id);
         return route.fulfill({ json: { ok: true } });
       }
       unexpectedWrites.push({ method, url: request.url(), body });
@@ -89,8 +104,7 @@ try {
       }
       return data ? route.fulfill({ json: { ok: true, ...data } }) : route.abort();
     }
-    if (requestOrigin === origin && request.isNavigationRequest() &&
-        [homePath, `${homePath}find/region`, `${homePath}find/roaster`].includes(pathname)) {
+    if (requestOrigin === origin && request.isNavigationRequest() && pages.has(pathname)) {
       return route.fulfill({ body: html, contentType: "text/html" });
     }
     const file = pathname.split("/").at(-1);
@@ -104,6 +118,7 @@ try {
   });
 
   const page = await context.newPage();
+  await page.addInitScript({ path: "src-tauri/src/forum-membership.js" });
   page.setDefaultTimeout(5000);
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const home = origin + homePath;
@@ -138,10 +153,19 @@ try {
     await page.goto(home);
     await expect(homeMember(forum.name)).toBeVisible();
 
-    // The pinned SPA has no Leave control for opt-in forums. Simulate removal
-    // from the account elsewhere and check what the SPA renders after reload.
-    assert.equal(myProjects.delete(forum.id), true);
-    await page.reload();
+    await homeMember(forum.name).click();
+    await page.getByRole("button", { name: "Open forum", exact: true }).click();
+    await expect(page).toHaveURL(`${home}${forum.slug}/`);
+    const leave = page.getByRole("button", { name: "Leave forum", exact: true });
+    await expect(leave).toBeEnabled();
+    if (rejectLeave) {
+      await leave.click();
+      await expect(page.getByText("Couldn’t leave this forum. Try again.")).toBeVisible();
+      await expect(leave).toBeEnabled();
+      assert.equal(myProjects.has(forum.id), true);
+    }
+    await leave.click();
+    await expect(page).toHaveURL(home);
     await expect(page.locator(".find-card").filter({ hasText: title })).toBeVisible();
     await expect(homeMember(forum.name)).toHaveCount(0);
     await findLink(title).click();
@@ -174,10 +198,16 @@ try {
   }
 
   assert.deepEqual(requests, ["region", "region", "region", "roaster", "roaster", "roaster", "region", "roaster"]);
-  assert.deepEqual(writes, forums.map(({ id }) => ({ action: "project_join", id: String(id) })));
+  assert.deepEqual(writes, [
+    { action: "project_join", id: "41" },
+    { action: "project_leave", id: "41" },
+    { action: "project_leave", id: "41" },
+    { action: "project_join", id: "42" },
+    { action: "project_leave", id: "42" },
+  ]);
   assert.deepEqual(unexpectedWrites, []);
   assert.deepEqual(pageErrors, []);
-  console.log("FIND-02 passed discovery, join, and reload after simulated membership removal for regional and roaster forums, plus feature flag gating.");
+  console.log("FIND-02 passed discovery, join, leave, and retry after a rejected request for regional and roaster forums, plus feature flag gating.");
 } finally {
   await browser.close();
 }

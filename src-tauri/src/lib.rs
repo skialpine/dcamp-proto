@@ -65,6 +65,8 @@ pub fn run() {
         "\n",
         include_str!("reaction-accessibility.js"),
         "\n",
+        include_str!("forum-membership.js"),
+        "\n",
         include_str!("../../frontend/dcamp-back-navigation.js"),
         "\n",
         include_str!("../../frontend/dcamp-comment-edit-drafts.js"),

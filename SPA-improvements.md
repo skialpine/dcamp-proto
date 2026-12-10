@@ -100,7 +100,7 @@ The pinned SPA lets members join from discovery. Joined forums disappear from di
 
 Add a Leave action for joined regional and roaster forums. After the service confirms removal, update the member's Home list and make the forum available in discovery again.
 
-Verify that a member can join and then leave each forum type, that Home and discovery reflect the new state immediately, and that both lists still agree after reload. The FIND-02 offline fixture currently verifies reload after simulating account membership removal.
+Verify that a member can join and then leave each forum type, that Home and discovery reflect the new state immediately, and that both lists still agree after reload. The native prototype exposes Leave forum on a joined forum’s page. Its fixture verifies removal, retry after failure, and discovery after Home reload.
 
 ## Name settings fields and notification controls for assistive technology
 

@@ -2,96 +2,115 @@
 
 Use these references to enumerate observable workflows. Source presence is evidence of an implementation path. Reachability, account permissions, and expected runtime effects need separate checks.
 
+## Member route and control coverage
+
+Routes are relative to `/dcamp`. The clean router also handles the legacy `/support/dcamp` entry and hash navigation. Treat these as source-level mappings. The runtime evidence and remaining checks live in the [parity matrix](parity-matrix.md).
+
+| Surface | Parity matrix | Entry conditions |
+| --- | --- | --- |
+| Sign-in, account creation, and password recovery | AUTH-01 | Signed-out entry and the applicable branch of the email flow |
+| Home, Help, forum cards, inline New, and the docked New, Bookmarks, Activity and Summary controls | READ-06, READ-06A, READ-06B, META-01, WEB-06 | Signed-in member. Docking depends on layout and saved preferences. Help and download links are member-accessible. |
+| Board lists, Blog, Docs, board and thread summaries, clean topic and reply URLs | READ-01 through READ-04, META-01, NAV-01, NAV-02 | Visible board or thread. Problems status actions require the author or an administrator. |
+| Topic creation, owned edits, replies, quotes, attachments, formatting, and thread actions | WRITE-01, READ-05, READ-07 | `CAN_POST` gates posting. Ownership gates ordinary member edits and deletion. Moderation actions for other members belong to WEB-03. |
+| Search and Ask Derek, regional and roaster discovery, Commons pages and summaries | FIND-01, FIND-02, WEB-01 | Search is available to members. Discovery follows `SHOW_REGIONS` and `SHOW_ROASTERS`. Commons entry depends on account configuration. |
+| Notification bell, full Activity, reactions roundup, and email summaries | META-01 | Member session and matching activity or subscription fixtures |
+| Main and forum chat, chat summaries and message links, DM list and threads, participant actions | TALK-01, TALK-02, TALK-03, META-01 | Eligible board or conversation. Read-only members can view permitted content without a composer. |
+| Person cards, mentions, member activity, reporting, and mute | META-02 | Visible member or mention. Administrative identity details belong to WEB-03. |
+| My settings, Basecamp link prompts and account state, support links, logout and global read control | AUTH-01, META-01, META-02, WEB-02, WEB-06 | Member session. Basecamp prompts depend on link and expiry state. |
+| Language menu, translated content and original-text toggle | WEB-05 | Supported locale and a different source language for the content toggle |
+| Members and merge tools, Adminland and its routes including Experts roster, Basecamp notice publishing, and translation management | WEB-03 | Admin only. Some entries also require feature flags. The member-facing language, expert search and Basecamp controls are covered above. |
+| Browser agent tools | WEB-04 | Available only when the browser exposes the capability and the account permits the equivalent UI action |
+
 ## SPA screens and routes
 
-- [spa/dcamp.js:2404](spa/dcamp.js#L2404) — `function viewHome(autoWin, openActivity) {`
-- [spa/dcamp.js:2504](spa/dcamp.js#L2504) — `function viewHelp() {`
-- [spa/dcamp.js:2774](spa/dcamp.js#L2774) — `function viewFind(kind) {`
-- [spa/dcamp.js:2832](spa/dcamp.js#L2832) — `function viewSummaries() {`
-- [spa/dcamp.js:2993](spa/dcamp.js#L2993) — `function viewProject(pid, autoWin) {`
-- [spa/dcamp.js:3641](spa/dcamp.js#L3641) — `function viewMessage(id, commentId, showAll) {`
-- [spa/dcamp.js:4624](spa/dcamp.js#L4624) — `function viewBcNotices() {`
-- [spa/dcamp.js:4866](spa/dcamp.js#L4866) — `function viewExperts() {`
-- [spa/dcamp.js:4948](spa/dcamp.js#L4948) — `function viewAdminAudit() {`
-- [spa/dcamp.js:5057](spa/dcamp.js#L5057) — `function viewAdminIdentity() {`
-- [spa/dcamp.js:5141](spa/dcamp.js#L5141) — `function viewMembers() {`
-- [spa/dcamp.js:5250](spa/dcamp.js#L5250) — `function viewMemberMerges() {`
-- [spa/dcamp.js:5333](spa/dcamp.js#L5333) — `function viewMergeAccounts() {`
-- [spa/dcamp.js:5778](spa/dcamp.js#L5778) — `function viewChat(anchor, room, title, autoWin) {`
-- [spa/dcamp.js:5913](spa/dcamp.js#L5913) — `function viewChatRoom(pid, autoWin) {`
-- [spa/dcamp.js:5934](spa/dcamp.js#L5934) — `function viewPings(convoId, msgAnchor) {`
-- [spa/dcamp.js:6463](spa/dcamp.js#L6463) — `function viewUsageAdmin() {`
-- [spa/dcamp.js:6523](spa/dcamp.js#L6523) — `function viewAdminland() {`
-- [spa/dcamp.js:6642](spa/dcamp.js#L6642) — `function viewComposerTest() {`
-- [spa/dcamp.js:6697](spa/dcamp.js#L6697) — `function viewBasecampAdmin() {`
-- [spa/dcamp.js:7009](spa/dcamp.js#L7009) — `function viewSettingsAdmin() {`
-- [spa/dcamp.js:7127](spa/dcamp.js#L7127) — `function viewAiProvidersAdmin() {`
-- [spa/dcamp.js:7183](spa/dcamp.js#L7183) — `function viewModerationAdmin() {`
-- [spa/dcamp.js:7360](spa/dcamp.js#L7360) — `function viewVizAdmin() {`
-- [spa/dcamp.js:7428](spa/dcamp.js#L7428) — `function viewDatabase() {`
-- [spa/dcamp.js:7500](spa/dcamp.js#L7500) — `function viewPendingForums() {`
-- [spa/dcamp.js:7570](spa/dcamp.js#L7570) — `function viewRegionsAdmin() {`
-- [spa/dcamp.js:7621](spa/dcamp.js#L7621) — `function viewRoastersAdmin() {`
-- [spa/dcamp.js:7738](spa/dcamp.js#L7738) — `function viewTranslations() {`
-- [spa/dcamp.js:8052](spa/dcamp.js#L8052) — `function viewUiPhrases(lang) {`
-- [spa/dcamp.js:8229](spa/dcamp.js#L8229) — `function viewDeleted(kind) {`
-- [spa/dcamp.js:8353](spa/dcamp.js#L8353) — `function viewSearch(q0) {`
-- [spa/dcamp.js:8715](spa/dcamp.js#L8715) — `function viewSettings() {`
-- [spa/dcamp.js:9662](spa/dcamp.js#L9662) — `function viewReactions() {`
-- [spa/dcamp.js:9971](spa/dcamp.js#L9971) — `function viewCommons(autoWin) {`
-- [spa/dcamp.js:10047](spa/dcamp.js#L10047) — `function viewCommonsKind(plural, qs) {`
-- [spa/dcamp.js:10106](spa/dcamp.js#L10106) — `function viewCommonsItem(plural, slug) {`
-- [spa/dcamp.js:10148](spa/dcamp.js#L10148) — `function viewBookmarks() {`
-- [spa/dcamp.js:10585](spa/dcamp.js#L10585) — `var RESERVED = { members: 1, settings: 1, help: 1, search: 1, find: 1, room: 1, chat: 1, dm: 1, pings: 1, summaries: 1, summary: 1, adminland: 1, p: 1, activity: 1, reactions: 1, bookmarks: 1, discuss`
-- [spa/dcamp.js:10588](spa/dcamp.js#L10588) — `function route() {`
-- [spa/dcamp.js:10649](spa/dcamp.js#L10649) — `function dispatch(h) {`
-- [spa/dcamp.js:10662](spa/dcamp.js#L10662) — `else if ((m = h.match(/^\/project\/(\d+)\/summary\/(\d+)/))) { viewProject(m[1], parseInt(m[2], 10)); }`
-- [spa/dcamp.js:10663](spa/dcamp.js#L10663) — `else if ((m = h.match(/^\/project\/(\d+)/))) { viewProject(m[1]); }`
-- [spa/dcamp.js:10664](spa/dcamp.js#L10664) — `else if ((m = h.match(/^\/message\/(\d+)(?:\?c=(\d+))?/))) { viewMessage(m[1], m[2]); }`
-- [spa/dcamp.js:10665](spa/dcamp.js#L10665) — `else if ((m = h.match(/^\/commons\/summary(?:\/(\d+))?\/?$/))) { viewCommons(m[1] != null ? parseInt(m[1], 10) : 0); }`
-- [spa/dcamp.js:10666](spa/dcamp.js#L10666) — `else if ((m = h.match(/^\/commons\/([a-z]+)\/([a-z0-9-]+)/))) { viewCommonsItem(m[1], m[2]); }`
-- [spa/dcamp.js:10667](spa/dcamp.js#L10667) — `else if ((m = h.match(/^\/commons\/([a-z]+)(\?.*)?$/))) { viewCommonsKind(m[1], m[2]); }`
-- [spa/dcamp.js:10668](spa/dcamp.js#L10668) — `else if (h.match(/^\/commons/)) { viewCommons(); }`
-- [spa/dcamp.js:10669](spa/dcamp.js#L10669) — `else if (h.match(/^\/members\/merges/)) { viewMemberMerges(); }`
-- [spa/dcamp.js:10670](spa/dcamp.js#L10670) — `else if (h.match(/^\/members\/merge-accounts/)) { viewMergeAccounts(); }`
-- [spa/dcamp.js:10671](spa/dcamp.js#L10671) — `else if (h.match(/^\/members/)) { viewMembers(); }`
-- [spa/dcamp.js:10672](spa/dcamp.js#L10672) — `else if (h.match(/^\/settings/)) { viewSettings(); }`
-- [spa/dcamp.js:10673](spa/dcamp.js#L10673) — `else if (h.match(/^\/help/)) { viewHelp(); }`
-- [spa/dcamp.js:10674](spa/dcamp.js#L10674) — `else if (h.match(/^\/activity$/)) { viewHome(null, true); }   // home with the Recent activity feed open`
-- [spa/dcamp.js:10675](spa/dcamp.js#L10675) — `else if (h.match(/^\/reactions$/)) { viewReactions(); }`
-- [spa/dcamp.js:10676](spa/dcamp.js#L10676) — `else if (h.match(/^\/bookmarks$/)) { viewBookmarks(); }`
-- [spa/dcamp.js:10677](spa/dcamp.js#L10677) — `else if ((m = h.match(/^\/search\/(.+)/))) { viewSearch(decodeURIComponent(m[1])); }`
-- [spa/dcamp.js:10678](spa/dcamp.js#L10678) — `else if (h.match(/^\/search/)) { viewSearch(""); }`
-- [spa/dcamp.js:10679](spa/dcamp.js#L10679) — `else if ((m = h.match(/^\/find\/(region|roaster)/))) { viewFind(m[1]); }`
-- [spa/dcamp.js:10680](spa/dcamp.js#L10680) — `else if ((m = h.match(/^\/room\/(\d+)\/summary\/(\d+)/))) { viewChatRoom(m[1], parseInt(m[2], 10)); }`
-- [spa/dcamp.js:10681](spa/dcamp.js#L10681) — `else if ((m = h.match(/^\/room\/(\d+)/))) { viewChatRoom(m[1]); }`
-- [spa/dcamp.js:10682](spa/dcamp.js#L10682) — `else if ((m = h.match(/^\/chat\/summary\/(\d+)/))) { viewChat(null, "main", null, parseInt(m[1], 10)); }`
-- [spa/dcamp.js:10683](spa/dcamp.js#L10683) — `else if ((m = h.match(/^\/chat(?:\?m=(\d+))?/))) { viewChat(m[1]); }`
-- [spa/dcamp.js:10684](spa/dcamp.js#L10684) — `else if ((m = h.match(/^\/pings\/(\d+)(?:\?m=(\d+))?/))) { viewPings(m[1], m[2]); }`
-- [spa/dcamp.js:10685](spa/dcamp.js#L10685) — `else if (h.match(/^\/pings/)) { viewPings(null); }`
-- [spa/dcamp.js:10686](spa/dcamp.js#L10686) — `else if (h.match(/^\/summaries/)) { viewSummaries(); }`
-- [spa/dcamp.js:10687](spa/dcamp.js#L10687) — `else if ((m = h.match(/^\/summary\/(\d+)/))) { viewHome(parseInt(m[1], 10)); }`
-- [spa/dcamp.js:10688](spa/dcamp.js#L10688) — `else if (h.match(/^\/adminland\/messages/)) { viewDeleted("messages"); }`
-- [spa/dcamp.js:10689](spa/dcamp.js#L10689) — `else if (h.match(/^\/adminland\/comments/)) { viewDeleted("comments"); }`
-- [spa/dcamp.js:10690](spa/dcamp.js#L10690) — `else if ((m = h.match(/^\/adminland\/translations\/ui\/([\w-]+)/))) { viewUiPhrases(m[1]); }`
-- [spa/dcamp.js:10691](spa/dcamp.js#L10691) — `else if (h.match(/^\/adminland\/ai-providers/)) { viewAiProvidersAdmin(); }`
-- [spa/dcamp.js:10692](spa/dcamp.js#L10692) — `else if (h.match(/^\/adminland\/translations/)) { viewTranslations(); }`
-- [spa/dcamp.js:10693](spa/dcamp.js#L10693) — `else if (h.match(/^\/adminland\/pending/)) { viewPendingForums(); }`
-- [spa/dcamp.js:10694](spa/dcamp.js#L10694) — `else if (h.match(/^\/adminland\/database/)) { viewDatabase(); }`
-- [spa/dcamp.js:10695](spa/dcamp.js#L10695) — `else if (h.match(/^\/adminland\/visualizer/)) { viewVizAdmin(); }`
-- [spa/dcamp.js:10696](spa/dcamp.js#L10696) — `else if (h.match(/^\/adminland\/regions/)) { viewRegionsAdmin(); }`
-- [spa/dcamp.js:10697](spa/dcamp.js#L10697) — `else if (h.match(/^\/adminland\/roasters/)) { viewRoastersAdmin(); }`
-- [spa/dcamp.js:10698](spa/dcamp.js#L10698) — `else if (h.match(/^\/adminland\/settings/)) { viewSettingsAdmin(); }`
-- [spa/dcamp.js:10699](spa/dcamp.js#L10699) — `else if (h.match(/^\/adminland\/moderation/)) { viewModerationAdmin(); }`
-- [spa/dcamp.js:10700](spa/dcamp.js#L10700) — `else if (h.match(/^\/adminland\/basecamp/)) { viewBasecampAdmin(); }`
-- [spa/dcamp.js:10701](spa/dcamp.js#L10701) — `else if (h.match(/^\/adminland\/composer-test/)) { viewComposerTest(); }`
-- [spa/dcamp.js:10702](spa/dcamp.js#L10702) — `else if (h.match(/^\/adminland\/audit/)) { viewAdminAudit(); }`
-- [spa/dcamp.js:10703](spa/dcamp.js#L10703) — `else if (h.match(/^\/adminland\/identity/)) { viewAdminIdentity(); }`
-- [spa/dcamp.js:10704](spa/dcamp.js#L10704) — `else if (h.match(/^\/adminland\/experts/)) { viewExperts(); }`
-- [spa/dcamp.js:10705](spa/dcamp.js#L10705) — `else if (h.match(/^\/adminland\/bc-notices/)) { viewBcNotices(); }`
-- [spa/dcamp.js:10706](spa/dcamp.js#L10706) — `else if (h.match(/^\/adminland\/usage/)) { viewUsageAdmin(); }`
-- [spa/dcamp.js:10707](spa/dcamp.js#L10707) — `else if (h.match(/^\/adminland/)) { viewAdminland(); }`
-- [spa/dcamp.js:10939](spa/dcamp.js#L10939) — `function showLoggedOut() {`
+- [spa/dcamp.js:2415](spa/dcamp.js#L2415) — `function viewHome(autoWin, openActivity) {`
+- [spa/dcamp.js:2515](spa/dcamp.js#L2515) — `function viewHelp() {`
+- [spa/dcamp.js:2785](spa/dcamp.js#L2785) — `function viewFind(kind) {`
+- [spa/dcamp.js:2843](spa/dcamp.js#L2843) — `function viewSummaries() {`
+- [spa/dcamp.js:3004](spa/dcamp.js#L3004) — `function viewProject(pid, autoWin) {`
+- [spa/dcamp.js:3652](spa/dcamp.js#L3652) — `function viewMessage(id, commentId, showAll) {`
+- [spa/dcamp.js:4635](spa/dcamp.js#L4635) — `function viewBcNotices() {`
+- [spa/dcamp.js:4877](spa/dcamp.js#L4877) — `function viewExperts() {`
+- [spa/dcamp.js:4959](spa/dcamp.js#L4959) — `function viewAdminAudit() {`
+- [spa/dcamp.js:5068](spa/dcamp.js#L5068) — `function viewAdminIdentity() {`
+- [spa/dcamp.js:5152](spa/dcamp.js#L5152) — `function viewMembers() {`
+- [spa/dcamp.js:5261](spa/dcamp.js#L5261) — `function viewMemberMerges() {`
+- [spa/dcamp.js:5344](spa/dcamp.js#L5344) — `function viewMergeAccounts() {`
+- [spa/dcamp.js:5789](spa/dcamp.js#L5789) — `function viewChat(anchor, room, title, autoWin) {`
+- [spa/dcamp.js:5924](spa/dcamp.js#L5924) — `function viewChatRoom(pid, autoWin) {`
+- [spa/dcamp.js:5945](spa/dcamp.js#L5945) — `function viewPings(convoId, msgAnchor) {`
+- [spa/dcamp.js:6474](spa/dcamp.js#L6474) — `function viewUsageAdmin() {`
+- [spa/dcamp.js:6534](spa/dcamp.js#L6534) — `function viewAdminland() {`
+- [spa/dcamp.js:6653](spa/dcamp.js#L6653) — `function viewComposerTest() {`
+- [spa/dcamp.js:6708](spa/dcamp.js#L6708) — `function viewBasecampAdmin() {`
+- [spa/dcamp.js:7020](spa/dcamp.js#L7020) — `function viewSettingsAdmin() {`
+- [spa/dcamp.js:7138](spa/dcamp.js#L7138) — `function viewAiProvidersAdmin() {`
+- [spa/dcamp.js:7194](spa/dcamp.js#L7194) — `function viewModerationAdmin() {`
+- [spa/dcamp.js:7371](spa/dcamp.js#L7371) — `function viewVizAdmin() {`
+- [spa/dcamp.js:7439](spa/dcamp.js#L7439) — `function viewDatabase() {`
+- [spa/dcamp.js:7511](spa/dcamp.js#L7511) — `function viewPendingForums() {`
+- [spa/dcamp.js:7581](spa/dcamp.js#L7581) — `function viewRegionsAdmin() {`
+- [spa/dcamp.js:7632](spa/dcamp.js#L7632) — `function viewRoastersAdmin() {`
+- [spa/dcamp.js:7749](spa/dcamp.js#L7749) — `function viewTranslations() {`
+- [spa/dcamp.js:8063](spa/dcamp.js#L8063) — `function viewUiPhrases(lang) {`
+- [spa/dcamp.js:8240](spa/dcamp.js#L8240) — `function viewDeleted(kind) {`
+- [spa/dcamp.js:8364](spa/dcamp.js#L8364) — `function viewSearch(q0) {`
+- [spa/dcamp.js:8726](spa/dcamp.js#L8726) — `function viewSettings() {`
+- [spa/dcamp.js:9673](spa/dcamp.js#L9673) — `function viewReactions() {`
+- [spa/dcamp.js:10096](spa/dcamp.js#L10096) — `function viewCommons(autoWin) {`
+- [spa/dcamp.js:10172](spa/dcamp.js#L10172) — `function viewCommonsKind(plural, qs) {`
+- [spa/dcamp.js:10231](spa/dcamp.js#L10231) — `function viewCommonsItem(plural, slug) {`
+- [spa/dcamp.js:10294](spa/dcamp.js#L10294) — `function viewBookmarks() {`
+- [spa/dcamp.js:10731](spa/dcamp.js#L10731) — `var RESERVED = { members: 1, settings: 1, help: 1, search: 1, find: 1, room: 1, chat: 1, dm: 1, pings: 1, summaries: 1, summary: 1, adminland: 1, p: 1, activity: 1, reactions: 1, bookmarks: 1, discuss: 1, commons: 1 };`
+- [spa/dcamp.js:10734](spa/dcamp.js#L10734) — `function route() {`
+- [spa/dcamp.js:10795](spa/dcamp.js#L10795) — `function dispatch(h) {`
+- [spa/dcamp.js:10808](spa/dcamp.js#L10808) — `else if ((m = h.match(/^\/project\/(\d+)\/summary\/(\d+)/))) { viewProject(m[1], parseInt(m[2], 10)); }`
+- [spa/dcamp.js:10809](spa/dcamp.js#L10809) — `else if ((m = h.match(/^\/project\/(\d+)/))) { viewProject(m[1]); }`
+- [spa/dcamp.js:10810](spa/dcamp.js#L10810) — `else if ((m = h.match(/^\/message\/(\d+)(?:\?c=(\d+))?/))) { viewMessage(m[1], m[2]); }`
+- [spa/dcamp.js:10811](spa/dcamp.js#L10811) — `else if ((m = h.match(/^\/commons\/summary(?:\/(\d+))?\/?$/))) { viewCommons(m[1] != null ? parseInt(m[1], 10) : 0); }`
+- [spa/dcamp.js:10812](spa/dcamp.js#L10812) — `else if ((m = h.match(/^\/commons\/([a-z]+)\/([a-z0-9-]+)/))) { viewCommonsItem(m[1], m[2]); }`
+- [spa/dcamp.js:10813](spa/dcamp.js#L10813) — `else if ((m = h.match(/^\/commons\/([a-z]+)(\?.*)?$/))) { viewCommonsKind(m[1], m[2]); }`
+- [spa/dcamp.js:10814](spa/dcamp.js#L10814) — `else if (h.match(/^\/commons/)) { viewCommons(); }`
+- [spa/dcamp.js:10815](spa/dcamp.js#L10815) — `else if (h.match(/^\/members\/merges/)) { viewMemberMerges(); }`
+- [spa/dcamp.js:10816](spa/dcamp.js#L10816) — `else if (h.match(/^\/members\/merge-accounts/)) { viewMergeAccounts(); }`
+- [spa/dcamp.js:10817](spa/dcamp.js#L10817) — `else if (h.match(/^\/members/)) { viewMembers(); }`
+- [spa/dcamp.js:10818](spa/dcamp.js#L10818) — `else if (h.match(/^\/settings/)) { viewSettings(); }`
+- [spa/dcamp.js:10819](spa/dcamp.js#L10819) — `else if (h.match(/^\/help/)) { viewHelp(); }`
+- [spa/dcamp.js:10820](spa/dcamp.js#L10820) — `else if (h.match(/^\/activity$/)) { viewHome(null, true); }   // home with the Recent activity feed open`
+- [spa/dcamp.js:10821](spa/dcamp.js#L10821) — `else if (h.match(/^\/reactions$/)) { viewReactions(); }`
+- [spa/dcamp.js:10822](spa/dcamp.js#L10822) — `else if (h.match(/^\/bookmarks$/)) { viewBookmarks(); }`
+- [spa/dcamp.js:10823](spa/dcamp.js#L10823) — `else if ((m = h.match(/^\/search\/(.+)/))) { viewSearch(decodeURIComponent(m[1])); }`
+- [spa/dcamp.js:10824](spa/dcamp.js#L10824) — `else if (h.match(/^\/search/)) { viewSearch(""); }`
+- [spa/dcamp.js:10825](spa/dcamp.js#L10825) — `else if ((m = h.match(/^\/find\/(region|roaster)/))) { viewFind(m[1]); }`
+- [spa/dcamp.js:10826](spa/dcamp.js#L10826) — `else if ((m = h.match(/^\/room\/(\d+)\/summary\/(\d+)/))) { viewChatRoom(m[1], parseInt(m[2], 10)); }`
+- [spa/dcamp.js:10827](spa/dcamp.js#L10827) — `else if ((m = h.match(/^\/room\/(\d+)/))) { viewChatRoom(m[1]); }`
+- [spa/dcamp.js:10828](spa/dcamp.js#L10828) — `else if ((m = h.match(/^\/chat\/summary\/(\d+)/))) { viewChat(null, "main", null, parseInt(m[1], 10)); }`
+- [spa/dcamp.js:10829](spa/dcamp.js#L10829) — `else if ((m = h.match(/^\/chat(?:\?m=(\d+))?/))) { viewChat(m[1]); }`
+- [spa/dcamp.js:10830](spa/dcamp.js#L10830) — `else if ((m = h.match(/^\/pings\/(\d+)(?:\?m=(\d+))?/))) { viewPings(m[1], m[2]); }`
+- [spa/dcamp.js:10831](spa/dcamp.js#L10831) — `else if (h.match(/^\/pings/)) { viewPings(null); }`
+- [spa/dcamp.js:10832](spa/dcamp.js#L10832) — `else if (h.match(/^\/summaries/)) { viewSummaries(); }`
+- [spa/dcamp.js:10833](spa/dcamp.js#L10833) — `else if ((m = h.match(/^\/summary\/(\d+)/))) { viewHome(parseInt(m[1], 10)); }`
+- [spa/dcamp.js:10834](spa/dcamp.js#L10834) — `else if (h.match(/^\/adminland\/messages/)) { viewDeleted("messages"); }`
+- [spa/dcamp.js:10835](spa/dcamp.js#L10835) — `else if (h.match(/^\/adminland\/comments/)) { viewDeleted("comments"); }`
+- [spa/dcamp.js:10836](spa/dcamp.js#L10836) — `else if ((m = h.match(/^\/adminland\/translations\/ui\/([\w-]+)/))) { viewUiPhrases(m[1]); }`
+- [spa/dcamp.js:10837](spa/dcamp.js#L10837) — `else if (h.match(/^\/adminland\/ai-providers/)) { viewAiProvidersAdmin(); }`
+- [spa/dcamp.js:10838](spa/dcamp.js#L10838) — `else if (h.match(/^\/adminland\/translations/)) { viewTranslations(); }`
+- [spa/dcamp.js:10839](spa/dcamp.js#L10839) — `else if (h.match(/^\/adminland\/pending/)) { viewPendingForums(); }`
+- [spa/dcamp.js:10840](spa/dcamp.js#L10840) — `else if (h.match(/^\/adminland\/database/)) { viewDatabase(); }`
+- [spa/dcamp.js:10841](spa/dcamp.js#L10841) — `else if (h.match(/^\/adminland\/visualizer/)) { viewVizAdmin(); }`
+- [spa/dcamp.js:10842](spa/dcamp.js#L10842) — `else if (h.match(/^\/adminland\/regions/)) { viewRegionsAdmin(); }`
+- [spa/dcamp.js:10843](spa/dcamp.js#L10843) — `else if (h.match(/^\/adminland\/roasters/)) { viewRoastersAdmin(); }`
+- [spa/dcamp.js:10844](spa/dcamp.js#L10844) — `else if (h.match(/^\/adminland\/settings/)) { viewSettingsAdmin(); }`
+- [spa/dcamp.js:10845](spa/dcamp.js#L10845) — `else if (h.match(/^\/adminland\/moderation/)) { viewModerationAdmin(); }`
+- [spa/dcamp.js:10846](spa/dcamp.js#L10846) — `else if (h.match(/^\/adminland\/basecamp/)) { viewBasecampAdmin(); }`
+- [spa/dcamp.js:10847](spa/dcamp.js#L10847) — `else if (h.match(/^\/adminland\/composer-test/)) { viewComposerTest(); }`
+- [spa/dcamp.js:10848](spa/dcamp.js#L10848) — `else if (h.match(/^\/adminland\/audit/)) { viewAdminAudit(); }`
+- [spa/dcamp.js:10849](spa/dcamp.js#L10849) — `else if (h.match(/^\/adminland\/identity/)) { viewAdminIdentity(); }`
+- [spa/dcamp.js:10850](spa/dcamp.js#L10850) — `else if (h.match(/^\/adminland\/experts/)) { viewExperts(); }`
+- [spa/dcamp.js:10851](spa/dcamp.js#L10851) — `else if (h.match(/^\/adminland\/bc-notices/)) { viewBcNotices(); }`
+- [spa/dcamp.js:10852](spa/dcamp.js#L10852) — `else if (h.match(/^\/adminland\/usage/)) { viewUsageAdmin(); }`
+- [spa/dcamp.js:10853](spa/dcamp.js#L10853) — `else if (h.match(/^\/adminland/)) { viewAdminland(); }`
+- [spa/dcamp.js:11085](spa/dcamp.js#L11085) — `function showLoggedOut() {`
 
 ## SPA API action call sites
 
@@ -101,241 +120,241 @@ Use these references to enumerate observable workflows. Source presence is evide
 - [spa/dcamp.js:296](spa/dcamp.js#L296) — `api("ui_prefs_save", { name: key, value: value == null ? "" : String(value) }, "POST")`
 - [spa/dcamp.js:460](spa/dcamp.js#L460) — `return api("bc_link_start", { return_to: "#" + CUR_TOKEN }, "POST")`
 - [spa/dcamp.js:844](spa/dcamp.js#L844) — `api("message_set_status", { id: m.id, status: pair[0] }, "POST").then(function (r) {`
-- [spa/dcamp.js:1247](spa/dcamp.js#L1247) — `api("mention_search", { q: info.q }).then(function (d) {`
-- [spa/dcamp.js:2409](spa/dcamp.js#L2409) — `(bh ? Promise.resolve({ projects: PROJECTS }) : api("projects")).then(function (d) {`
-- [spa/dcamp.js:2424](spa/dcamp.js#L2424) — `(bh && bh.mod ? Promise.resolve(bh.mod) : api("mod_counts")).then(function (mc) {`
-- [spa/dcamp.js:2443](spa/dcamp.js#L2443) — `(bh && bh.info ? Promise.resolve(bh.info) : api("home_summary_info")).then(function (r) {`
-- [spa/dcamp.js:2450](spa/dcamp.js#L2450) — `return api("home_summary", Object.assign({ peek: peek ? 1 : 0 }, win));`
-- [spa/dcamp.js:2758](spa/dcamp.js#L2758) — `? api("region_request", { name: name.value.trim(), scope: scope.value, country: country.value.trim() }, "POST")`
-- [spa/dcamp.js:2759](spa/dcamp.js#L2759) — `: api("roaster_request", { name: name.value.trim(), city: city.value.trim(), country: country.value.trim(), website: website.value.trim() }, "POST");`
-- [spa/dcamp.js:2786](spa/dcamp.js#L2786) — `api("location_get").then(function (l) {`
-- [spa/dcamp.js:2800](spa/dcamp.js#L2800) — `api("projects_discover", { kind: kind }).then(function (d) {`
-- [spa/dcamp.js:2816](spa/dcamp.js#L2816) — `api("project_join", { id: p.id }, "POST").then(function () {`
-- [spa/dcamp.js:2897](spa/dcamp.js#L2897) — `api("summary_stream_start", { sources: src.join(","), period: periodSel }, "POST").then(function (s) {`
-- [spa/dcamp.js:2902](spa/dcamp.js#L2902) — `api("summary_stream_poll", { token: s.token }).then(function (d) {`
-- [spa/dcamp.js:2939](spa/dcamp.js#L2939) — `api("summary_email_sample", { sources: src.join(","), period: periodSel }, "POST").then(function (r) {`
-- [spa/dcamp.js:2970](spa/dcamp.js#L2970) — `api("summary_prefs_save", { sources: selectedSources().join(","), period: periodSel, email_enabled: emailBox.checked ? 1 : 0 }, "POST").catch(function () {});`
-- [spa/dcamp.js:2974](spa/dcamp.js#L2974) — `api("summary_prefs_get").then(function (p) {`
-- [spa/dcamp.js:3032](spa/dcamp.js#L3032) — `Promise.all([api("messages", Object.assign({ project_id: pid, offset: 0, limit: PAGE, status: st.status }, forumFilterParams())), api("categories", { project_id: pid })]).then(function (res) {`
-- [spa/dcamp.js:3046](spa/dcamp.js#L3046) — `return api("forum_summary", Object.assign({ project_id: pid, peek: peek ? 1 : 0 }, win));`
-- [spa/dcamp.js:3143](spa/dcamp.js#L3143) — `api("messages", Object.assign({ project_id: pid, offset: st.offset, limit: PAGE, status: st.status }, forumFilterParams())).then(function (r) {`
-- [spa/dcamp.js:3154](spa/dcamp.js#L3154) — `api("messages", Object.assign({ project_id: pid, offset: 0, limit: PAGE, status: st.status }, forumFilterParams())).then(function (r) {`
-- [spa/dcamp.js:3217](spa/dcamp.js#L3217) — `api("message_move", { id: m.id, project_id: board.value }, "POST").then(function (r) {`
-- [spa/dcamp.js:3236](spa/dcamp.js#L3236) — `api("hoist_scan", { comment_id: c.id }).then(function (d) {`
-- [spa/dcamp.js:3288](spa/dcamp.js#L3288) — `api("hoist_apply", { comment_id: c.id, subject: title, project_id: board.value, ids: ids.join(",") }, "POST")`
-- [spa/dcamp.js:3397](spa/dcamp.js#L3397) — `api("message_update", payload, "POST").then(function () { go("/message/" + existing.id); })`
-- [spa/dcamp.js:3401](spa/dcamp.js#L3401) — `api("message_create", payload, "POST").then(function (r) {`
-- [spa/dcamp.js:3425](spa/dcamp.js#L3425) — `api("pre_answer", { subject: s, body: editor.getHTML() }, "POST").then(function (r) {`
-- [spa/dcamp.js:3474](spa/dcamp.js#L3474) — `api("subject_check", { subject: s, body: editor.getHTML() }, "POST").then(function (r) {`
-- [spa/dcamp.js:3604](spa/dcamp.js#L3604) — `api("tr_progress", { type: type, id: id }).then(function (s) {`
-- [spa/dcamp.js:3615](spa/dcamp.js#L3615) — `return api("tr_prepare", { type: type, id: id }, "POST").then(function (p) {`
-- [spa/dcamp.js:3627](spa/dcamp.js#L3627) — `return api("tr_prepare", { type: "ui", id: "all" }, "POST").then(function (p) {`
-- [spa/dcamp.js:3633](spa/dcamp.js#L3633) — `return api("ui_map").then(function (r) {`
-- [spa/dcamp.js:3648](spa/dcamp.js#L3648) — `api("message", commentId ? { id: id, c: commentId } : (showAll ? { id: id, all: 1 } : { id: id })).then(function (d) {`
-- [spa/dcamp.js:3652](spa/dcamp.js#L3652) — `if (CATS.length === 0) { api("categories", { project_id: m.project_id }).then(function (r) { CATS = r.categories; }); }`
-- [spa/dcamp.js:3666](spa/dcamp.js#L3666) — `var tsb = summarizeBar(d.last_visit, function (win, peek) { return api("thread_summary", Object.assign({ id: id, peek: peek ? 1 : 0 }, win)); },`
-- [spa/dcamp.js:3698](spa/dcamp.js#L3698) — `api("message_pin", { id: m.id, pinned: m.pinned == 1 ? 0 : 1 }, "POST").then(function () { viewMessage(id); }).catch(showError);`
-- [spa/dcamp.js:3705](spa/dcamp.js#L3705) — `if (CATS.length === 0) api("categories", { project_id: m.project_id }).then(function (r) { CATS = r.categories; composeMessage(m.project_id, m); });`
-- [spa/dcamp.js:3710](spa/dcamp.js#L3710) — `api("message_status", { id: m.id, status: "deleted" }, "POST").then(function () {`
-- [spa/dcamp.js:3750](spa/dcamp.js#L3750) — `api("comment_delete", { id: c.id }, "POST").then(function () { viewMessage(id); }).catch(showError);`
-- [spa/dcamp.js:3918](spa/dcamp.js#L3918) — `api("comment_create", { message_id: m.id, body: body }, "POST").then(function (r) {`
-- [spa/dcamp.js:3931](spa/dcamp.js#L3931) — `api("offtopic_suggest", { comment_id: cid }).then(function (r) {`
-- [spa/dcamp.js:3944](spa/dcamp.js#L3944) — `api("offtopic_move", { comment_id: cid, subject: r.subject || "" }, "POST").then(function (mv) {`
-- [spa/dcamp.js:3968](spa/dcamp.js#L3968) — `api("comment_one", { id: cid }).then(function (r) {`
-- [spa/dcamp.js:3998](spa/dcamp.js#L3998) — `return api("message", { id: id }).then(function (d2) {`
-- [spa/dcamp.js:4014](spa/dcamp.js#L4014) — `return api("message", { id: id }).then(function (d2) {`
-- [spa/dcamp.js:4048](spa/dcamp.js#L4048) — `return api("message_poll", { id: id }).then(function (s) {`
-- [spa/dcamp.js:4077](spa/dcamp.js#L4077) — `api("comment_update", { id: c.id, body: body }, "POST").then(function () { viewMessage(msgId); }).catch(showError);`
-- [spa/dcamp.js:4109](spa/dcamp.js#L4109) — `api("boost_toggle", { parent_type: ptype, parent_id: pid, content: emoji }, "POST").then(function (r) {`
-- [spa/dcamp.js:4134](spa/dcamp.js#L4134) — `api("thread_follow", { id: mid, follow: following ? 0 : 1 }, "POST").then(function (r) {`
-- [spa/dcamp.js:4363](spa/dcamp.js#L4363) — `api("member_shots", { id: personId }).then(function (d) {`
-- [spa/dcamp.js:4385](spa/dcamp.js#L4385) — `api("member_cocktails", { id: personId }).then(function (d) {`
-- [spa/dcamp.js:4438](spa/dcamp.js#L4438) — `ping.addEventListener("click", function () { closePopover(); api("dm_direct", { person: person.id }, "POST").then(function (r) { go("/pings/" + r.id); }).catch(showError); });`
-- [spa/dcamp.js:4516](spa/dcamp.js#L4516) — `api("person_card", { id: id }).then(function (d) {`
-- [spa/dcamp.js:4545](spa/dcamp.js#L4545) — `api("report_person", { id: person.id, reason: reason, url: pageUrl }, "POST").then(function () {`
-- [spa/dcamp.js:4558](spa/dcamp.js#L4558) — `api("person_activity", { id: person.id }).then(function (d) {`
-- [spa/dcamp.js:4652](spa/dcamp.js#L4652) — `api("bc_notice_auto_get").then(renderAuto).catch(function () {});`
-- [spa/dcamp.js:4654](spa/dcamp.js#L4654) — `api("bc_notice_auto_set", { on: ev.target.checked ? 1 : 0 }, "POST").then(function (r) { renderAuto(r); toast(t("Saved")); }).catch(showError);`
-- [spa/dcamp.js:4730](spa/dcamp.js#L4730) — `api("bc_annotate_target", { id: id, mode: curMode(), template: tmpl.getHTML() }).then(function (d) {`
-- [spa/dcamp.js:4740](spa/dcamp.js#L4740) — `api("bc_notice_get").then(function (r) {`
-- [spa/dcamp.js:4747](spa/dcamp.js#L4747) — `api("bc_notice_save", { template: tmpl.getHTML() }, "POST").then(function (r) { saveTmpl.disabled = false; toast(t("Saved")); })`
-- [spa/dcamp.js:4793](spa/dcamp.js#L4793) — `api("bc_annotate_one", { id: m.id, mode: curMode(), template: tmpl.getHTML(), close: curClose() }, "POST")`
-- [spa/dcamp.js:4815](spa/dcamp.js#L4815) — `api("bc_annotate", { days: days.value, mode: curMode(), apply: apply ? 1 : 0, max: maxSel.value, template: tmpl.getHTML(), close: curClose(), older: olderSel.value }).then(function (d) {`
-- [spa/dcamp.js:4829](spa/dcamp.js#L4829) — `api("bc_annotate", { days: days.value, mode: curMode(), apply: 0, max: maxSel.value, template: tmpl.getHTML(), close: curClose(), older: olderSel.value }).then(function (d) {`
-- [spa/dcamp.js:4844](spa/dcamp.js#L4844) — `api("bc_annotate_one", { id: m.id, mode: curMode(), template: tmpl.getHTML(), close: curClose() }, "POST")`
-- [spa/dcamp.js:4881](spa/dcamp.js#L4881) — `fetch: function (q) { return api("members", { q: q, limit: 25 }).then(function (d) { return (d.members || []).filter(function (m) { return !m.merged_into_id; }); }); },`
-- [spa/dcamp.js:4907](spa/dcamp.js#L4907) — `api("experts_list").then(function (d) {`
-- [spa/dcamp.js:4924](spa/dcamp.js#L4924) — `api("expert_add", { person_id: m.id }, "POST").then(function () {`
-- [spa/dcamp.js:4932](spa/dcamp.js#L4932) — `api("expert_remove", { person_id: p.id }, "POST").then(function () {`
-- [spa/dcamp.js:4963](spa/dcamp.js#L4963) — `api("admin_audit_list").then(function (d) {`
-- [spa/dcamp.js:5010](spa/dcamp.js#L5010) — `api("admin_unmark_decent", { person_id: p.id }, "POST").then(function () {`
-- [spa/dcamp.js:5026](spa/dcamp.js#L5026) — `fetch: function (q) { return api("acctmerge_search", { q: q }).then(function (d) { return (d.accounts || []).filter(function (m) { return m.id > 0 && m.id !== p.id; }); }); },`
-- [spa/dcamp.js:5043](spa/dcamp.js#L5043) — `api("acctmerge_commit", { master_id: target.id, merge_ids: String(stub.id), note: "audit: link admin stub" }, "POST").then(function () {`
-- [spa/dcamp.js:5071](spa/dcamp.js#L5071) — `fetch: function (q) { return api("admin_user_search", { q: q }).then(function (d) { return d.users || []; }); },`
-- [spa/dcamp.js:5121](spa/dcamp.js#L5121) — `api("admin_identity_set", { userid: u.userid }, "POST").then(function (r) {`
-- [spa/dcamp.js:5136](spa/dcamp.js#L5136) — `api("admin_identity_get").then(function (r) {`
-- [spa/dcamp.js:5156](spa/dcamp.js#L5156) — `api("adminland_counts").then(function (r) {`
-- [spa/dcamp.js:5174](spa/dcamp.js#L5174) — `api("members", { q: q || "", limit: 100 }).then(function (d) {`
-- [spa/dcamp.js:5224](spa/dcamp.js#L5224) — `api("member_update", { id: m.id, name: nameIn.value.trim(), about: aboutIn.value, email: emailIn.value.trim() }, "POST").then(function () {`
-- [spa/dcamp.js:5235](spa/dcamp.js#L5235) — `api("members_import", {}, "POST").then(function (r) {`
-- [spa/dcamp.js:5274](spa/dcamp.js#L5274) — `api("merge_list").then(function (d) {`
-- [spa/dcamp.js:5296](spa/dcamp.js#L5296) — `api("merge_approve", { id: p.id }, "POST").then(function () {`
-- [spa/dcamp.js:5303](spa/dcamp.js#L5303) — `api("merge_reject", { id: p.id }, "POST").then(function () {`
-- [spa/dcamp.js:5314](spa/dcamp.js#L5314) — `api("merge_scan", {}, "POST").then(function (r) {`
-- [spa/dcamp.js:5413](spa/dcamp.js#L5413) — `api("acctmerge_undo", { merged_id: a.id }, "POST").then(function () {`
-- [spa/dcamp.js:5443](spa/dcamp.js#L5443) — `api("acctmerge_search", { q: q }).then(function (d) {`
-- [spa/dcamp.js:5478](spa/dcamp.js#L5478) — `api("acctmerge_undo", { merged_id: m.merged_id }, "POST").then(function () {`
-- [spa/dcamp.js:5485](spa/dcamp.js#L5485) — `api("acctmerge_list").then(function (d) {`
-- [spa/dcamp.js:5510](spa/dcamp.js#L5510) — `api("acctmerge_bcdupes_merge", { bc_ids: String(g.bc_id) }, "POST").then(function () {`
-- [spa/dcamp.js:5517](spa/dcamp.js#L5517) — `api("acctmerge_bcdupes").then(function (d) {`
-- [spa/dcamp.js:5533](spa/dcamp.js#L5533) — `api("acctmerge_bcdupes_merge", { bc_ids: "all" }, "POST").then(function (r) {`
-- [spa/dcamp.js:5611](spa/dcamp.js#L5611) — `api("acctmerge_commit", { master_id: masterId, merge_ids: mergeIds.join(","), note: document.getElementById("am-note").value.trim() }, "POST").then(function (r) {`
-- [spa/dcamp.js:5624](spa/dcamp.js#L5624) — `api("acctmerge_swap", { master_email: m.email, other_email: o.email }, "POST").then(function (r) {`
-- [spa/dcamp.js:5713](spa/dcamp.js#L5713) — `return api("notif_poll").then(function (d) {`
-- [spa/dcamp.js:5718](spa/dcamp.js#L5718) — `api("notif_seen", { ids: items.map(function (n) { return n.id; }).join(",") }, "POST").catch(function () {});`
-- [spa/dcamp.js:5738](spa/dcamp.js#L5738) — `api("chat_delete", { id: l.id }, "POST").then(function () { node.remove(); }).catch(showError);`
-- [spa/dcamp.js:5770](spa/dcamp.js#L5770) — `api("chat_update", { id: l.id, body: body }, "POST").then(function () { l.body = body; restore(body); }).catch(showError);`
-- [spa/dcamp.js:5799](spa/dcamp.js#L5799) — `var sb = summarizeBar(0, function (win, peek) { return api("chat_summary", Object.assign({ peek: peek ? 1 : 0, room: room }, win)); },`
-- [spa/dcamp.js:5841](spa/dcamp.js#L5841) — `api("chat_line", { id: lid }).then(function (d) {`
-- [spa/dcamp.js:5871](spa/dcamp.js#L5871) — `api("chat_post", { room: room, body: body }, "POST").then(function (r) {`
-- [spa/dcamp.js:5884](spa/dcamp.js#L5884) — `api("chat", params).then(function (d) {`
-- [spa/dcamp.js:5901](spa/dcamp.js#L5901) — `return api("chat", { room: room, since: lastId }).then(function (d) {`
-- [spa/dcamp.js:6007](spa/dcamp.js#L6007) — `return api("dm_conversations", { q: convQ, offset: offset, limit: Math.min(100, want) }).then(function (d) {`
-- [spa/dcamp.js:6034](spa/dcamp.js#L6034) — `api("dm_archive", { convo: c.id }, "POST").then(function () {`
-- [spa/dcamp.js:6099](spa/dcamp.js#L6099) — `api("dm_thread", { id: id }).then(function (d) {`
-- [spa/dcamp.js:6110](spa/dcamp.js#L6110) — `api("dm_remove", { convo: id, person: mem.id }, "POST").then(function () { openThread(id); loadConversations(); }).catch(showError);`
-- [spa/dcamp.js:6135](spa/dcamp.js#L6135) — `return api("dm_thread", { id: id, bca: oldestCa, bid: oldestId, limit: 40 }).then(function (d2) {`
-- [spa/dcamp.js:6174](spa/dcamp.js#L6174) — `api("dm_thread", { id: id }).then(function (d2) {`
-- [spa/dcamp.js:6261](spa/dcamp.js#L6261) — `api("dm_send", { convo: id, body: body }, "POST").then(function (r) {`
-- [spa/dcamp.js:6270](spa/dcamp.js#L6270) — `api("dm_thread", { id: id }).then(function (d2) {`
-- [spa/dcamp.js:6284](spa/dcamp.js#L6284) — `return api("dm_poll", { id: id }).then(function (st) {`
-- [spa/dcamp.js:6286](spa/dcamp.js#L6286) — `return api("dm_thread", { id: id }).then(function (d2) {`
-- [spa/dcamp.js:6392](spa/dcamp.js#L6392) — `api("dm_resolve", { email: r.email || "", name: r.name || "" }, "POST")`
-- [spa/dcamp.js:6403](spa/dcamp.js#L6403) — `api("ping_recipients", { q: q }).then(function (d) {`
-- [spa/dcamp.js:6422](spa/dcamp.js#L6422) — `api("dm_invite", { convo: convoId, participants: ids, days: days }, "POST")`
-- [spa/dcamp.js:6425](spa/dcamp.js#L6425) — `api("dm_create", { participants: ids }, "POST")`
-- [spa/dcamp.js:6437](spa/dcamp.js#L6437) — `api("mark_read", { scope: scope }, "POST").then(function () {`
-- [spa/dcamp.js:6449](spa/dcamp.js#L6449) — `api("dm_unread").then(function (d) { PING_UNREAD = d.new != null ? d.new : (d.unread || 0); paint(PING_UNREAD); }).catch(function () {});`
-- [spa/dcamp.js:6470](spa/dcamp.js#L6470) — `api("usage_stats").then(function (r) { renderUsage(box, r); })`
-- [spa/dcamp.js:6567](spa/dcamp.js#L6567) — `api("adminland_counts").then(function (r) {`
-- [spa/dcamp.js:6584](spa/dcamp.js#L6584) — `api("ai_provider_get").then(function (r) {`
-- [spa/dcamp.js:6589](spa/dcamp.js#L6589) — `api("ai_health").then(function (h) {`
-- [spa/dcamp.js:6599](spa/dcamp.js#L6599) — `api("pending_forums").then(function (d) {`
-- [spa/dcamp.js:6605](spa/dcamp.js#L6605) — `api("viz_status").then(function (s) {`
-- [spa/dcamp.js:6610](spa/dcamp.js#L6610) — `api("schema_status").then(function (s) {`
-- [spa/dcamp.js:6615](spa/dcamp.js#L6615) — `api("app_settings_get").then(function (s) {`
-- [spa/dcamp.js:6627](spa/dcamp.js#L6627) — `api("mod_counts").then(function (s) {`
-- [spa/dcamp.js:6717](spa/dcamp.js#L6717) — `api("bc_token_status").then(function (r) {`
-- [spa/dcamp.js:6725](spa/dcamp.js#L6725) — `api("bc_admin_authorize", {}, "POST").then(function (r) { if (r.url) window.location.href = r.url; })`
-- [spa/dcamp.js:6730](spa/dcamp.js#L6730) — `api("bc_admin_refresh", {}, "POST").then(function (r) { refBtn.disabled = false; cout.textContent = r.message || ""; loadStatus(); })`
-- [spa/dcamp.js:6747](spa/dcamp.js#L6747) — `api("bc_service_status").then(function (r) {`
-- [spa/dcamp.js:6756](spa/dcamp.js#L6756) — `api("bc_service_start", {}, "POST").then(function (r) { if (r.url) window.location.href = r.url; })`
-- [spa/dcamp.js:6762](spa/dcamp.js#L6762) — `api("bc_service_unlink", {}, "POST").then(function () { svcDel.disabled = false; loadSvc(); })`
-- [spa/dcamp.js:6777](spa/dcamp.js#L6777) — `api("bc_sync_status").then(function (r) { syncChk.checked = (r.enabled == 1); }).catch(function () {});`
-- [spa/dcamp.js:6780](spa/dcamp.js#L6780) — `api("bc_sync_set", { enabled: syncChk.checked ? 1 : 0 }, "POST")`
-- [spa/dcamp.js:6808](spa/dcamp.js#L6808) — `api("yt_log").then(function (r) {`
-- [spa/dcamp.js:6829](spa/dcamp.js#L6829) — `api("yt_status").then(function (r) {`
-- [spa/dcamp.js:6893](spa/dcamp.js#L6893) — `api("chat_sync_log").then(function (r) {`
-- [spa/dcamp.js:7005](spa/dcamp.js#L7005) — `api("schema_status").then(function (s) { dbCard.querySelector(".meta").textContent = s.clean ? t("Up to date") : t("Drift detected"); }).catch(function () {});`
-- [spa/dcamp.js:7028](spa/dcamp.js#L7028) — `api("app_settings_get").then(function (s) {`
-- [spa/dcamp.js:7053](spa/dcamp.js#L7053) — `api("app_settings_save", { show_regions: rRegions._cb.checked ? 1 : 0, show_roasters: rRoasters._cb.checked ? 1 : 0,`
-- [spa/dcamp.js:7136](spa/dcamp.js#L7136) — `api("ai_health").then(function (h) {`
-- [spa/dcamp.js:7143](spa/dcamp.js#L7143) — `api("ai_provider_get").then(function (s) {`
-- [spa/dcamp.js:7166](spa/dcamp.js#L7166) — `api("ai_provider_set", { provider: chosen }, "POST").then(function (r) {`
-- [spa/dcamp.js:7217](spa/dcamp.js#L7217) — `api("mod_enable", { on: cb.checked ? 1 : 0 }, "POST")`
-- [spa/dcamp.js:7251](spa/dcamp.js#L7251) — `api("mod_approve", { id: it.id }, "POST")`
-- [spa/dcamp.js:7259](spa/dcamp.js#L7259) — `api("mod_delete", { id: it.id }, "POST")`
-- [spa/dcamp.js:7267](spa/dcamp.js#L7267) — `api("dm_direct", { person: who.id }, "POST")`
-- [spa/dcamp.js:7298](spa/dcamp.js#L7298) — `api("person_unmoderate", { id: p.id }, "POST").then(function () {`
-- [spa/dcamp.js:7309](spa/dcamp.js#L7309) — `api("mod_people").then(function (d) { renderPeople((d && d.people) || []); }).catch(showError);`
-- [spa/dcamp.js:7339](spa/dcamp.js#L7339) — `api("report_remove", { id: r.id }, "POST").then(function () {`
-- [spa/dcamp.js:7352](spa/dcamp.js#L7352) — `api("reports").then(function (d) { renderReports((d && d.reports) || []); }).catch(showError);`
-- [spa/dcamp.js:7355](spa/dcamp.js#L7355) — `api("mod_queue").then(render).catch(showError);`
-- [spa/dcamp.js:7416](spa/dcamp.js#L7416) — `api("viz_status").then(function (s) {`
-- [spa/dcamp.js:7493](spa/dcamp.js#L7493) — `api("schema_status").then(function (s) { if (onDb()) render(s); }).catch(showError);`
-- [spa/dcamp.js:7512](spa/dcamp.js#L7512) — `api("roaster_mine_archive", {}, "POST").then(function (r) { mineBtn.disabled = false; toast(t("Added") + ": " + (r.added || 0)); load(); })`
-- [spa/dcamp.js:7521](spa/dcamp.js#L7521) — `api("roaster_seed_city", { city: seedCity.value.trim(), country: seedCC.value.trim() }, "POST").then(function (r) {`
-- [spa/dcamp.js:7551](spa/dcamp.js#L7551) — `api("pending_forums").then(function (d) {`
-- [spa/dcamp.js:7598](spa/dcamp.js#L7598) — `api("region_save", { id: r.id, name: f.name.value, scope: f.scope.value, country_code: f.cc.value, lat: f.lat.value, lng: f.lng.value, radius_km: f.rad.value, member_countries: f.mc.value, parent_id: `
-- [spa/dcamp.js:7601](spa/dcamp.js#L7601) — `del.addEventListener("click", function () { if (!confirm(t("Delete this region?"))) return; api("region_delete", { id: r.id }, "POST").then(function () { toast(t("Deleted")); load(); }).catch(function`
-- [spa/dcamp.js:7615](spa/dcamp.js#L7615) — `function load() { api("regions_admin").then(function (d) { ALL = d.regions || []; render(); }).catch(showError); }`
-- [spa/dcamp.js:7640](spa/dcamp.js#L7640) — `api("roaster_import", {}, "POST").then(function (r) {`
-- [spa/dcamp.js:7664](spa/dcamp.js#L7664) — `save.addEventListener("click", function () { save.disabled = true; api("bean_save", { id: b.id, roaster_id: roasterId, name: f.name.value, origin: f.origin.value, process: f.process.value, roast_level`
-- [spa/dcamp.js:7665](spa/dcamp.js#L7665) — `del.addEventListener("click", function () { if (!confirm(t("Delete this coffee?"))) return; api("bean_delete", { id: b.id }, "POST").then(function () { toast(t("Deleted")); reload(); }).catch(function`
-- [spa/dcamp.js:7671](spa/dcamp.js#L7671) — `api("beans_list", { roaster_id: roasterId }).then(function (d) {`
-- [spa/dcamp.js:7708](spa/dcamp.js#L7708) — `save.addEventListener("click", function () { save.disabled = true; api("roaster_save", { id: r.id, name: f.name.value, home_city: f.city.value, home_country: f.cc.value, lat: f.lat.value, lng: f.lng.v`
-- [spa/dcamp.js:7710](spa/dcamp.js#L7710) — `del.addEventListener("click", function () { if (!confirm(t("Delete this roaster and its beans?"))) return; api("roaster_delete", { id: r.id }, "POST").then(function () { toast(t("Deleted")); load(); }`
-- [spa/dcamp.js:7726](spa/dcamp.js#L7726) — `api("roasters_admin").then(function (d) {`
-- [spa/dcamp.js:7797](spa/dcamp.js#L7797) — `return api("autotr_status").then(function (a) { if (alive()) renderAuto(a); }).catch(function () {});`
-- [spa/dcamp.js:7804](spa/dcamp.js#L7804) — `api("autotr_set", { enabled: autoCb.checked ? 1 : 0, years: currentYears() }, "POST")`
-- [spa/dcamp.js:7887](spa/dcamp.js#L7887) — `return api("ai_health").then(function (h) { if (alive()) renderMonitor(h); }).catch(function () {});`
-- [spa/dcamp.js:7923](spa/dcamp.js#L7923) — `return api("backfill_status", { years: currentYears() }).then(function (r) {`
-- [spa/dcamp.js:7928](spa/dcamp.js#L7928) — `return api("ui_backfill_status").then(function (r) {`
-- [spa/dcamp.js:8021](spa/dcamp.js#L8021) — `api("ui_tr_search", { q: q, lang: langSel.value }).then(function (d) {`
-- [spa/dcamp.js:8032](spa/dcamp.js#L8032) — `api("ui_tr_save", { hash: r.hash, lang: langSel.value, translation: ta.value }, "POST").then(function () {`
-- [spa/dcamp.js:8155](spa/dcamp.js#L8155) — `api("ui_tr_save", { hash: r.hash, lang: lang, translation: v }, "POST").then(function () {`
-- [spa/dcamp.js:8171](spa/dcamp.js#L8171) — `api("ui_tr_approve", { hash: r.hash, lang: lang, approved: want }, "POST").then(function (res) {`
-- [spa/dcamp.js:8186](spa/dcamp.js#L8186) — `api("ui_tr_list", { lang: lang, filter: filter }).then(function (d) {`
-- [spa/dcamp.js:8215](spa/dcamp.js#L8215) — `api("ui_explain", { hashes: JSON.stringify(batch) }, "POST").then(function (res) {`
-- [spa/dcamp.js:8411](spa/dcamp.js#L8411) — `api("derek_search_start", { q: q }, "POST").then(function (s) {`
-- [spa/dcamp.js:8416](spa/dcamp.js#L8416) — `api("derek_search_poll", { token: s.token }).then(function (d) {`
-- [spa/dcamp.js:8533](spa/dcamp.js#L8533) — `api("search", { q: q, types: types, years: sinceYears }).then(function (d) {`
-- [spa/dcamp.js:8600](spa/dcamp.js#L8600) — `api("ui_strings", { lang: LANG, strings: JSON.stringify(strings) }, "POST").then(function (r) {`
-- [spa/dcamp.js:8644](spa/dcamp.js#L8644) — `api("auth_logout", {}, "POST").then(showLoggedOut).catch(showLoggedOut);`
-- [spa/dcamp.js:8799](spa/dcamp.js#L8799) — `api("bc_unlink", {}, "POST").then(function () { BC_LINKED = false; paintBC(); }).catch(showError);`
-- [spa/dcamp.js:8821](spa/dcamp.js#L8821) — `api("bc_unlink", {}, "POST").then(function () { BC_LINKED = false; BC_EXPIRED = false; paintBC(); paintBcExpiredBanner(); }).catch(showError);`
-- [spa/dcamp.js:8850](spa/dcamp.js#L8850) — `api("summary_prefs_get").then(function (p) {`
-- [spa/dcamp.js:8905](spa/dcamp.js#L8905) — `api("notif_prefs_get").then(buildNotifMatrix).catch(function () {`
-- [spa/dcamp.js:8922](spa/dcamp.js#L8922) — `api("person_unmute", { id: p.id }, "POST").then(function () {`
-- [spa/dcamp.js:8932](spa/dcamp.js#L8932) — `api("person_mutes").then(function (d) { renderMuted((d && d.people) || []); }).catch(function () {`
-- [spa/dcamp.js:8936](spa/dcamp.js#L8936) — `api("location_get").then(function (l) {`
-- [spa/dcamp.js:8980](spa/dcamp.js#L8980) — `api("email_change", { email: v }, "POST").then(function (r) {`
-- [spa/dcamp.js:8988](spa/dcamp.js#L8988) — `api("account_close", {}, "POST").then(function () {`
-- [spa/dcamp.js:9005](spa/dcamp.js#L9005) — `var saves = [api("settings_save", setPayload, "POST")];`
-- [spa/dcamp.js:9006](spa/dcamp.js#L9006) — `if (cc) { saves.push(api("location_save", { country: cc, city: city }, "POST")); }`
-- [spa/dcamp.js:9017](spa/dcamp.js#L9017) — `saves.push(api("notif_prefs_save", { email: emailKinds.join(","), popup: popupKinds.join(","), newthread: newthread }, "POST"));`
-- [spa/dcamp.js:9227](spa/dcamp.js#L9227) — `return api("activity_feed", { limit: limit }).then(function (r) {`
-- [spa/dcamp.js:9234](spa/dcamp.js#L9234) — `api("activity_read", { ids: "" }, "POST").then(function () { loadActivityInto(out, onCount, limit); refreshBell(true); }).catch(function () { mb.disabled = false; });`
-- [spa/dcamp.js:9282](spa/dcamp.js#L9282) — `function refreshPip() { api("activity_unread").then(function (r) { setPip((r && r.unread) || 0); }).catch(function () { }); }`
-- [spa/dcamp.js:9385](spa/dcamp.js#L9385) — `var feed = api("activity_feed", { limit: 200 }).then(function (f) {`
-- [spa/dcamp.js:9390](spa/dcamp.js#L9390) — `var convos = api("dm_conversations", { offset: 0, limit: 50 }).then(function (c) {`
-- [spa/dcamp.js:9403](spa/dcamp.js#L9403) — `return api("new_for_you", { limit: limit }).then(function (p) {`
-- [spa/dcamp.js:9426](spa/dcamp.js#L9426) — `api("new_for_you", { limit: NFY_PAGE, before: NFY.cursor }).then(function (p) {`
-- [spa/dcamp.js:9444](spa/dcamp.js#L9444) — `return api("new_for_you", { limit: 1 }).then(function (p) {`
-- [spa/dcamp.js:9558](spa/dcamp.js#L9558) — `api("activity_read", { ids: ids.join(",") }, "POST").then(function () { refreshBell(true); }).catch(function () { });`
-- [spa/dcamp.js:9569](spa/dcamp.js#L9569) — `if (e.type === "topic") jobs.push(api("new_for_you_read", { items: it.mid + ":" + it.latest_at }, "POST").then(function () {`
-- [spa/dcamp.js:9573](spa/dcamp.js#L9573) — `if (ids.length) jobs.push(api("activity_read", { ids: ids.join(",") }, "POST").then(function () {`
-- [spa/dcamp.js:9576](spa/dcamp.js#L9576) — `if (e.type === "dm") jobs.push(api("dm_thread", { id: it.id, limit: 1 }).then(function () {   // a one-message read moves its read marker`
-- [spa/dcamp.js:9579](spa/dcamp.js#L9579) — `if (e.type === "reactions") jobs.push(api("activity_read", { ids: "", boosts: 1 }, "POST").then(function () { NFY.reactions = null; }));`
-- [spa/dcamp.js:9595](spa/dcamp.js#L9595) — `api("new_for_you_read", { all: 1, through: NFY.snapshot }, "POST").then(function () {`
-- [spa/dcamp.js:9597](spa/dcamp.js#L9597) — `return ids.length ? api("activity_read", { ids: ids.join(",") }, "POST").then(function () { NFY.mentions = []; }) : null;`
-- [spa/dcamp.js:9600](spa/dcamp.js#L9600) — `return api("dm_thread", { id: d.id, limit: 1 }).then(function () { NFY.dms = NFY.dms.filter(function (x) { return x.id !== d.id; }); });`
-- [spa/dcamp.js:9603](spa/dcamp.js#L9603) — `return boosts ? api("activity_read", { ids: "", boosts: 1 }, "POST").then(function () { NFY.reactions = null; }) : null;`
-- [spa/dcamp.js:9670](spa/dcamp.js#L9670) — `api("reactions_feed").then(function (d) {`
-- [spa/dcamp.js:9688](spa/dcamp.js#L9688) — `api("activity_read", { ids: "", boosts: 1 }, "POST").then(function () { refreshBell(true); }).catch(function () { });`
-- [spa/dcamp.js:9715](spa/dcamp.js#L9715) — `return api("activity_unread").then(function (r) {`
-- [spa/dcamp.js:9729](spa/dcamp.js#L9729) — `return api("activity_read", p, "POST").catch(function () { });`
-- [spa/dcamp.js:9735](spa/dcamp.js#L9735) — `api("activity_feed", { limit: 60 }).then(function (r) {`
-- [spa/dcamp.js:9753](spa/dcamp.js#L9753) — `api("activity_read", { ids: "" }, "POST").then(function () { setBellCount(0); fillBell(); sbRefreshActivity(); }).catch(function () { mb.disabled = false; });`
-- [spa/dcamp.js:9810](spa/dcamp.js#L9810) — `return api("bookmark_set", { id: mid, c: cid || 0, on: on ? 1 : 0 }, "POST").then(function () {`
-- [spa/dcamp.js:9835](spa/dcamp.js#L9835) — `api("thread_mute", { id: mid, mute: mute ? 1 : 0 }, "POST").then(function (r) {`
-- [spa/dcamp.js:9860](spa/dcamp.js#L9860) — `return api("bookmarks_list", limit ? { limit: limit } : {}).then(function (r) {`
-- [spa/dcamp.js:9974](spa/dcamp.js#L9974) — `api("commons_home").then(function (d) {`
-- [spa/dcamp.js:9982](spa/dcamp.js#L9982) — `return api("commons_summary", Object.assign({ peek: peek ? 1 : 0 }, win));`
-- [spa/dcamp.js:10018](spa/dcamp.js#L10018) — `api("commons_new").then(function (r) {`
-- [spa/dcamp.js:10031](spa/dcamp.js#L10031) — `api("commons_new_read", {}, "POST").then(function () { setCount(0); show(); })`
-- [spa/dcamp.js:10060](spa/dcamp.js#L10060) — `return api("commons_list", { kind: plural, q: st.q, tag: st.tag, works_with: st.ww, offset: st.offset }).then(function (d) {`
-- [spa/dcamp.js:10109](spa/dcamp.js#L10109) — `api("commons_item", { slug: slug }).then(function (d) {`
-- [spa/dcamp.js:10561](spa/dcamp.js#L10561) — `api("msg_link", { id: mm[1] }).then(function (r) {`
-- [spa/dcamp.js:10621](spa/dcamp.js#L10621) — `api("resolve_msg", { project_id: (pid || first), slug: mslug }).then(function (r) {`
-- [spa/dcamp.js:10630](spa/dcamp.js#L10630) — `api("resolve_msg", { project_id: (pid || first), slug: mslug3 }).then(function (r) {`
-- [spa/dcamp.js:10660](spa/dcamp.js#L10660) — `api("categories", { project_id: np }).then(function (r) { CATS = r.categories; composeMessage(np); }).catch(function () { composeMessage(np); });`
-- [spa/dcamp.js:10812](spa/dcamp.js#L10812) — `api("ui_strings", { lang: LANG, strings: JSON.stringify(LOGIN_STRINGS) }, "POST")`
-- [spa/dcamp.js:10854](spa/dcamp.js#L10854) — `api("auth_email", { email: email }).then(function (r) {`
-- [spa/dcamp.js:10872](spa/dcamp.js#L10872) — `api("auth_login", { email: LOGIN.email, pw: pw }, "POST").then(function () {`
-- [spa/dcamp.js:10892](spa/dcamp.js#L10892) — `api("auth_create", { email: LOGIN.email, pw: pw, name: name }, "POST").then(function () {`
-- [spa/dcamp.js:10925](spa/dcamp.js#L10925) — `api("auth_forgot", { email: LOGIN.email }, "POST").then(function () {`
-- [spa/dcamp.js:11039](spa/dcamp.js#L11039) — `Promise.race([api("bootstrap", bootHome ? { home: 1 } : null), bootDeadline]).then(function (d) {`
+- [spa/dcamp.js:1258](spa/dcamp.js#L1258) — `api("mention_search", { q: info.q }).then(function (d) {`
+- [spa/dcamp.js:2420](spa/dcamp.js#L2420) — `(bh ? Promise.resolve({ projects: PROJECTS }) : api("projects")).then(function (d) {`
+- [spa/dcamp.js:2435](spa/dcamp.js#L2435) — `(bh && bh.mod ? Promise.resolve(bh.mod) : api("mod_counts")).then(function (mc) {`
+- [spa/dcamp.js:2454](spa/dcamp.js#L2454) — `(bh && bh.info ? Promise.resolve(bh.info) : api("home_summary_info")).then(function (r) {`
+- [spa/dcamp.js:2461](spa/dcamp.js#L2461) — `return api("home_summary", Object.assign({ peek: peek ? 1 : 0 }, win));`
+- [spa/dcamp.js:2769](spa/dcamp.js#L2769) — `? api("region_request", { name: name.value.trim(), scope: scope.value, country: country.value.trim() }, "POST")`
+- [spa/dcamp.js:2770](spa/dcamp.js#L2770) — `: api("roaster_request", { name: name.value.trim(), city: city.value.trim(), country: country.value.trim(), website: website.value.trim() }, "POST");`
+- [spa/dcamp.js:2797](spa/dcamp.js#L2797) — `api("location_get").then(function (l) {`
+- [spa/dcamp.js:2811](spa/dcamp.js#L2811) — `api("projects_discover", { kind: kind }).then(function (d) {`
+- [spa/dcamp.js:2827](spa/dcamp.js#L2827) — `api("project_join", { id: p.id }, "POST").then(function () {`
+- [spa/dcamp.js:2908](spa/dcamp.js#L2908) — `api("summary_stream_start", { sources: src.join(","), period: periodSel }, "POST").then(function (s) {`
+- [spa/dcamp.js:2913](spa/dcamp.js#L2913) — `api("summary_stream_poll", { token: s.token }).then(function (d) {`
+- [spa/dcamp.js:2950](spa/dcamp.js#L2950) — `api("summary_email_sample", { sources: src.join(","), period: periodSel }, "POST").then(function (r) {`
+- [spa/dcamp.js:2981](spa/dcamp.js#L2981) — `api("summary_prefs_save", { sources: selectedSources().join(","), period: periodSel, email_enabled: emailBox.checked ? 1 : 0 }, "POST").catch(function () {});`
+- [spa/dcamp.js:2985](spa/dcamp.js#L2985) — `api("summary_prefs_get").then(function (p) {`
+- [spa/dcamp.js:3043](spa/dcamp.js#L3043) — `Promise.all([api("messages", Object.assign({ project_id: pid, offset: 0, limit: PAGE, status: st.status }, forumFilterParams())), api("categories", { project_id: pid })]).then(function (res) {`
+- [spa/dcamp.js:3057](spa/dcamp.js#L3057) — `return api("forum_summary", Object.assign({ project_id: pid, peek: peek ? 1 : 0 }, win));`
+- [spa/dcamp.js:3154](spa/dcamp.js#L3154) — `api("messages", Object.assign({ project_id: pid, offset: st.offset, limit: PAGE, status: st.status }, forumFilterParams())).then(function (r) {`
+- [spa/dcamp.js:3165](spa/dcamp.js#L3165) — `api("messages", Object.assign({ project_id: pid, offset: 0, limit: PAGE, status: st.status }, forumFilterParams())).then(function (r) {`
+- [spa/dcamp.js:3228](spa/dcamp.js#L3228) — `api("message_move", { id: m.id, project_id: board.value }, "POST").then(function (r) {`
+- [spa/dcamp.js:3247](spa/dcamp.js#L3247) — `api("hoist_scan", { comment_id: c.id }).then(function (d) {`
+- [spa/dcamp.js:3299](spa/dcamp.js#L3299) — `api("hoist_apply", { comment_id: c.id, subject: title, project_id: board.value, ids: ids.join(",") }, "POST")`
+- [spa/dcamp.js:3408](spa/dcamp.js#L3408) — `api("message_update", payload, "POST").then(function () { go("/message/" + existing.id); })`
+- [spa/dcamp.js:3412](spa/dcamp.js#L3412) — `api("message_create", payload, "POST").then(function (r) {`
+- [spa/dcamp.js:3436](spa/dcamp.js#L3436) — `api("pre_answer", { subject: s, body: editor.getHTML() }, "POST").then(function (r) {`
+- [spa/dcamp.js:3485](spa/dcamp.js#L3485) — `api("subject_check", { subject: s, body: editor.getHTML() }, "POST").then(function (r) {`
+- [spa/dcamp.js:3615](spa/dcamp.js#L3615) — `api("tr_progress", { type: type, id: id }).then(function (s) {`
+- [spa/dcamp.js:3626](spa/dcamp.js#L3626) — `return api("tr_prepare", { type: type, id: id }, "POST").then(function (p) {`
+- [spa/dcamp.js:3638](spa/dcamp.js#L3638) — `return api("tr_prepare", { type: "ui", id: "all" }, "POST").then(function (p) {`
+- [spa/dcamp.js:3644](spa/dcamp.js#L3644) — `return api("ui_map").then(function (r) {`
+- [spa/dcamp.js:3659](spa/dcamp.js#L3659) — `api("message", commentId ? { id: id, c: commentId } : (showAll ? { id: id, all: 1 } : { id: id })).then(function (d) {`
+- [spa/dcamp.js:3663](spa/dcamp.js#L3663) — `if (CATS.length === 0) { api("categories", { project_id: m.project_id }).then(function (r) { CATS = r.categories; }); }`
+- [spa/dcamp.js:3677](spa/dcamp.js#L3677) — `var tsb = summarizeBar(d.last_visit, function (win, peek) { return api("thread_summary", Object.assign({ id: id, peek: peek ? 1 : 0 }, win)); },`
+- [spa/dcamp.js:3709](spa/dcamp.js#L3709) — `api("message_pin", { id: m.id, pinned: m.pinned == 1 ? 0 : 1 }, "POST").then(function () { viewMessage(id); }).catch(showError);`
+- [spa/dcamp.js:3716](spa/dcamp.js#L3716) — `if (CATS.length === 0) api("categories", { project_id: m.project_id }).then(function (r) { CATS = r.categories; composeMessage(m.project_id, m); });`
+- [spa/dcamp.js:3721](spa/dcamp.js#L3721) — `api("message_status", { id: m.id, status: "deleted" }, "POST").then(function () {`
+- [spa/dcamp.js:3761](spa/dcamp.js#L3761) — `api("comment_delete", { id: c.id }, "POST").then(function () { viewMessage(id); }).catch(showError);`
+- [spa/dcamp.js:3929](spa/dcamp.js#L3929) — `api("comment_create", { message_id: m.id, body: body }, "POST").then(function (r) {`
+- [spa/dcamp.js:3942](spa/dcamp.js#L3942) — `api("offtopic_suggest", { comment_id: cid }).then(function (r) {`
+- [spa/dcamp.js:3955](spa/dcamp.js#L3955) — `api("offtopic_move", { comment_id: cid, subject: r.subject || "" }, "POST").then(function (mv) {`
+- [spa/dcamp.js:3979](spa/dcamp.js#L3979) — `api("comment_one", { id: cid }).then(function (r) {`
+- [spa/dcamp.js:4009](spa/dcamp.js#L4009) — `return api("message", { id: id }).then(function (d2) {`
+- [spa/dcamp.js:4009](spa/dcamp.js#L4009) — `return api("message", { id: id }).then(function (d2) {`
+- [spa/dcamp.js:4059](spa/dcamp.js#L4059) — `return api("message_poll", { id: id }).then(function (s) {`
+- [spa/dcamp.js:4088](spa/dcamp.js#L4088) — `api("comment_update", { id: c.id, body: body }, "POST").then(function () { viewMessage(msgId); }).catch(showError);`
+- [spa/dcamp.js:4120](spa/dcamp.js#L4120) — `api("boost_toggle", { parent_type: ptype, parent_id: pid, content: emoji }, "POST").then(function (r) {`
+- [spa/dcamp.js:4145](spa/dcamp.js#L4145) — `api("thread_follow", { id: mid, follow: following ? 0 : 1 }, "POST").then(function (r) {`
+- [spa/dcamp.js:4374](spa/dcamp.js#L4374) — `api("member_shots", { id: personId }).then(function (d) {`
+- [spa/dcamp.js:4396](spa/dcamp.js#L4396) — `api("member_cocktails", { id: personId }).then(function (d) {`
+- [spa/dcamp.js:4449](spa/dcamp.js#L4449) — `ping.addEventListener("click", function () { closePopover(); api("dm_direct", { person: person.id }, "POST").then(function (r) { go("/pings/" + r.id); }).catch(showError); });`
+- [spa/dcamp.js:4527](spa/dcamp.js#L4527) — `api("person_card", { id: id }).then(function (d) {`
+- [spa/dcamp.js:4556](spa/dcamp.js#L4556) — `api("report_person", { id: person.id, reason: reason, url: pageUrl }, "POST").then(function () {`
+- [spa/dcamp.js:4569](spa/dcamp.js#L4569) — `api("person_activity", { id: person.id }).then(function (d) {`
+- [spa/dcamp.js:4663](spa/dcamp.js#L4663) — `api("bc_notice_auto_get").then(renderAuto).catch(function () {});`
+- [spa/dcamp.js:4665](spa/dcamp.js#L4665) — `api("bc_notice_auto_set", { on: ev.target.checked ? 1 : 0 }, "POST").then(function (r) { renderAuto(r); toast(t("Saved")); }).catch(showError);`
+- [spa/dcamp.js:4741](spa/dcamp.js#L4741) — `api("bc_annotate_target", { id: id, mode: curMode(), template: tmpl.getHTML() }).then(function (d) {`
+- [spa/dcamp.js:4751](spa/dcamp.js#L4751) — `api("bc_notice_get").then(function (r) {`
+- [spa/dcamp.js:4758](spa/dcamp.js#L4758) — `api("bc_notice_save", { template: tmpl.getHTML() }, "POST").then(function (r) { saveTmpl.disabled = false; toast(t("Saved")); })`
+- [spa/dcamp.js:4804](spa/dcamp.js#L4804) — `api("bc_annotate_one", { id: m.id, mode: curMode(), template: tmpl.getHTML(), close: curClose() }, "POST")`
+- [spa/dcamp.js:4826](spa/dcamp.js#L4826) — `api("bc_annotate", { days: days.value, mode: curMode(), apply: apply ? 1 : 0, max: maxSel.value, template: tmpl.getHTML(), close: curClose(), older: olderSel.value }).then(function (d) {`
+- [spa/dcamp.js:4840](spa/dcamp.js#L4840) — `api("bc_annotate", { days: days.value, mode: curMode(), apply: 0, max: maxSel.value, template: tmpl.getHTML(), close: curClose(), older: olderSel.value }).then(function (d) {`
+- [spa/dcamp.js:4855](spa/dcamp.js#L4855) — `api("bc_annotate_one", { id: m.id, mode: curMode(), template: tmpl.getHTML(), close: curClose() }, "POST")`
+- [spa/dcamp.js:4892](spa/dcamp.js#L4892) — `fetch: function (q) { return api("members", { q: q, limit: 25 }).then(function (d) { return (d.members || []).filter(function (m) { return !m.merged_into_id; }); }); },`
+- [spa/dcamp.js:4918](spa/dcamp.js#L4918) — `api("experts_list").then(function (d) {`
+- [spa/dcamp.js:4935](spa/dcamp.js#L4935) — `api("expert_add", { person_id: m.id }, "POST").then(function () {`
+- [spa/dcamp.js:4943](spa/dcamp.js#L4943) — `api("expert_remove", { person_id: p.id }, "POST").then(function () {`
+- [spa/dcamp.js:4974](spa/dcamp.js#L4974) — `api("admin_audit_list").then(function (d) {`
+- [spa/dcamp.js:5021](spa/dcamp.js#L5021) — `api("admin_unmark_decent", { person_id: p.id }, "POST").then(function () {`
+- [spa/dcamp.js:5037](spa/dcamp.js#L5037) — `fetch: function (q) { return api("acctmerge_search", { q: q }).then(function (d) { return (d.accounts || []).filter(function (m) { return m.id > 0 && m.id !== p.id; }); }); },`
+- [spa/dcamp.js:5054](spa/dcamp.js#L5054) — `api("acctmerge_commit", { master_id: target.id, merge_ids: String(stub.id), note: "audit: link admin stub" }, "POST").then(function () {`
+- [spa/dcamp.js:5082](spa/dcamp.js#L5082) — `fetch: function (q) { return api("admin_user_search", { q: q }).then(function (d) { return d.users || []; }); },`
+- [spa/dcamp.js:5132](spa/dcamp.js#L5132) — `api("admin_identity_set", { userid: u.userid }, "POST").then(function (r) {`
+- [spa/dcamp.js:5147](spa/dcamp.js#L5147) — `api("admin_identity_get").then(function (r) {`
+- [spa/dcamp.js:5167](spa/dcamp.js#L5167) — `api("adminland_counts").then(function (r) {`
+- [spa/dcamp.js:5185](spa/dcamp.js#L5185) — `api("members", { q: q || "", limit: 100 }).then(function (d) {`
+- [spa/dcamp.js:5235](spa/dcamp.js#L5235) — `api("member_update", { id: m.id, name: nameIn.value.trim(), about: aboutIn.value, email: emailIn.value.trim() }, "POST").then(function () {`
+- [spa/dcamp.js:5246](spa/dcamp.js#L5246) — `api("members_import", {}, "POST").then(function (r) {`
+- [spa/dcamp.js:5285](spa/dcamp.js#L5285) — `api("merge_list").then(function (d) {`
+- [spa/dcamp.js:5307](spa/dcamp.js#L5307) — `api("merge_approve", { id: p.id }, "POST").then(function () {`
+- [spa/dcamp.js:5314](spa/dcamp.js#L5314) — `api("merge_reject", { id: p.id }, "POST").then(function () {`
+- [spa/dcamp.js:5325](spa/dcamp.js#L5325) — `api("merge_scan", {}, "POST").then(function (r) {`
+- [spa/dcamp.js:5424](spa/dcamp.js#L5424) — `api("acctmerge_undo", { merged_id: a.id }, "POST").then(function () {`
+- [spa/dcamp.js:5454](spa/dcamp.js#L5454) — `api("acctmerge_search", { q: q }).then(function (d) {`
+- [spa/dcamp.js:5489](spa/dcamp.js#L5489) — `api("acctmerge_undo", { merged_id: m.merged_id }, "POST").then(function () {`
+- [spa/dcamp.js:5496](spa/dcamp.js#L5496) — `api("acctmerge_list").then(function (d) {`
+- [spa/dcamp.js:5521](spa/dcamp.js#L5521) — `api("acctmerge_bcdupes_merge", { bc_ids: String(g.bc_id) }, "POST").then(function () {`
+- [spa/dcamp.js:5528](spa/dcamp.js#L5528) — `api("acctmerge_bcdupes").then(function (d) {`
+- [spa/dcamp.js:5544](spa/dcamp.js#L5544) — `api("acctmerge_bcdupes_merge", { bc_ids: "all" }, "POST").then(function (r) {`
+- [spa/dcamp.js:5622](spa/dcamp.js#L5622) — `api("acctmerge_commit", { master_id: masterId, merge_ids: mergeIds.join(","), note: document.getElementById("am-note").value.trim() }, "POST").then(function (r) {`
+- [spa/dcamp.js:5635](spa/dcamp.js#L5635) — `api("acctmerge_swap", { master_email: m.email, other_email: o.email }, "POST").then(function (r) {`
+- [spa/dcamp.js:5724](spa/dcamp.js#L5724) — `return api("notif_poll").then(function (d) {`
+- [spa/dcamp.js:5729](spa/dcamp.js#L5729) — `api("notif_seen", { ids: items.map(function (n) { return n.id; }).join(",") }, "POST").catch(function () {});`
+- [spa/dcamp.js:5749](spa/dcamp.js#L5749) — `api("chat_delete", { id: l.id }, "POST").then(function () { node.remove(); }).catch(showError);`
+- [spa/dcamp.js:5781](spa/dcamp.js#L5781) — `api("chat_update", { id: l.id, body: body }, "POST").then(function () { l.body = body; restore(body); }).catch(showError);`
+- [spa/dcamp.js:5810](spa/dcamp.js#L5810) — `var sb = summarizeBar(0, function (win, peek) { return api("chat_summary", Object.assign({ peek: peek ? 1 : 0, room: room }, win)); },`
+- [spa/dcamp.js:5852](spa/dcamp.js#L5852) — `api("chat_line", { id: lid }).then(function (d) {`
+- [spa/dcamp.js:5882](spa/dcamp.js#L5882) — `api("chat_post", { room: room, body: body }, "POST").then(function (r) {`
+- [spa/dcamp.js:5895](spa/dcamp.js#L5895) — `api("chat", params).then(function (d) {`
+- [spa/dcamp.js:5912](spa/dcamp.js#L5912) — `return api("chat", { room: room, since: lastId }).then(function (d) {`
+- [spa/dcamp.js:6018](spa/dcamp.js#L6018) — `return api("dm_conversations", { q: convQ, offset: offset, limit: Math.min(100, want) }).then(function (d) {`
+- [spa/dcamp.js:6045](spa/dcamp.js#L6045) — `api("dm_archive", { convo: c.id }, "POST").then(function () {`
+- [spa/dcamp.js:6110](spa/dcamp.js#L6110) — `api("dm_thread", { id: id }).then(function (d) {`
+- [spa/dcamp.js:6121](spa/dcamp.js#L6121) — `api("dm_remove", { convo: id, person: mem.id }, "POST").then(function () { openThread(id); loadConversations(); }).catch(showError);`
+- [spa/dcamp.js:6146](spa/dcamp.js#L6146) — `return api("dm_thread", { id: id, bca: oldestCa, bid: oldestId, limit: 40 }).then(function (d2) {`
+- [spa/dcamp.js:6185](spa/dcamp.js#L6185) — `api("dm_thread", { id: id }).then(function (d2) {`
+- [spa/dcamp.js:6272](spa/dcamp.js#L6272) — `api("dm_send", { convo: id, body: body }, "POST").then(function (r) {`
+- [spa/dcamp.js:6281](spa/dcamp.js#L6281) — `api("dm_thread", { id: id }).then(function (d2) {`
+- [spa/dcamp.js:6295](spa/dcamp.js#L6295) — `return api("dm_poll", { id: id }).then(function (st) {`
+- [spa/dcamp.js:6297](spa/dcamp.js#L6297) — `return api("dm_thread", { id: id }).then(function (d2) {`
+- [spa/dcamp.js:6403](spa/dcamp.js#L6403) — `api("dm_resolve", { email: r.email || "", name: r.name || "" }, "POST")`
+- [spa/dcamp.js:6414](spa/dcamp.js#L6414) — `api("ping_recipients", { q: q }).then(function (d) {`
+- [spa/dcamp.js:6433](spa/dcamp.js#L6433) — `api("dm_invite", { convo: convoId, participants: ids, days: days }, "POST")`
+- [spa/dcamp.js:6436](spa/dcamp.js#L6436) — `api("dm_create", { participants: ids }, "POST")`
+- [spa/dcamp.js:6448](spa/dcamp.js#L6448) — `api("mark_read", { scope: scope }, "POST").then(function () {`
+- [spa/dcamp.js:6460](spa/dcamp.js#L6460) — `api("dm_unread").then(function (d) { PING_UNREAD = d.new != null ? d.new : (d.unread || 0); paint(PING_UNREAD); }).catch(function () {});`
+- [spa/dcamp.js:6481](spa/dcamp.js#L6481) — `api("usage_stats").then(function (r) { renderUsage(box, r); })`
+- [spa/dcamp.js:6578](spa/dcamp.js#L6578) — `api("adminland_counts").then(function (r) {`
+- [spa/dcamp.js:6595](spa/dcamp.js#L6595) — `api("ai_provider_get").then(function (r) {`
+- [spa/dcamp.js:6600](spa/dcamp.js#L6600) — `api("ai_health").then(function (h) {`
+- [spa/dcamp.js:6610](spa/dcamp.js#L6610) — `api("pending_forums").then(function (d) {`
+- [spa/dcamp.js:6616](spa/dcamp.js#L6616) — `api("viz_status").then(function (s) {`
+- [spa/dcamp.js:6621](spa/dcamp.js#L6621) — `api("schema_status").then(function (s) {`
+- [spa/dcamp.js:6626](spa/dcamp.js#L6626) — `api("app_settings_get").then(function (s) {`
+- [spa/dcamp.js:6638](spa/dcamp.js#L6638) — `api("mod_counts").then(function (s) {`
+- [spa/dcamp.js:6728](spa/dcamp.js#L6728) — `api("bc_token_status").then(function (r) {`
+- [spa/dcamp.js:6736](spa/dcamp.js#L6736) — `api("bc_admin_authorize", {}, "POST").then(function (r) { if (r.url) window.location.href = r.url; })`
+- [spa/dcamp.js:6741](spa/dcamp.js#L6741) — `api("bc_admin_refresh", {}, "POST").then(function (r) { refBtn.disabled = false; cout.textContent = r.message || ""; loadStatus(); })`
+- [spa/dcamp.js:6758](spa/dcamp.js#L6758) — `api("bc_service_status").then(function (r) {`
+- [spa/dcamp.js:6767](spa/dcamp.js#L6767) — `api("bc_service_start", {}, "POST").then(function (r) { if (r.url) window.location.href = r.url; })`
+- [spa/dcamp.js:6773](spa/dcamp.js#L6773) — `api("bc_service_unlink", {}, "POST").then(function () { svcDel.disabled = false; loadSvc(); })`
+- [spa/dcamp.js:6788](spa/dcamp.js#L6788) — `api("bc_sync_status").then(function (r) { syncChk.checked = (r.enabled == 1); }).catch(function () {});`
+- [spa/dcamp.js:6791](spa/dcamp.js#L6791) — `api("bc_sync_set", { enabled: syncChk.checked ? 1 : 0 }, "POST")`
+- [spa/dcamp.js:6819](spa/dcamp.js#L6819) — `api("yt_log").then(function (r) {`
+- [spa/dcamp.js:6840](spa/dcamp.js#L6840) — `api("yt_status").then(function (r) {`
+- [spa/dcamp.js:6904](spa/dcamp.js#L6904) — `api("chat_sync_log").then(function (r) {`
+- [spa/dcamp.js:7016](spa/dcamp.js#L7016) — `api("schema_status").then(function (s) { dbCard.querySelector(".meta").textContent = s.clean ? t("Up to date") : t("Drift detected"); }).catch(function () {});`
+- [spa/dcamp.js:7039](spa/dcamp.js#L7039) — `api("app_settings_get").then(function (s) {`
+- [spa/dcamp.js:7064](spa/dcamp.js#L7064) — `api("app_settings_save", { show_regions: rRegions._cb.checked ? 1 : 0, show_roasters: rRoasters._cb.checked ? 1 : 0,`
+- [spa/dcamp.js:7147](spa/dcamp.js#L7147) — `api("ai_health").then(function (h) {`
+- [spa/dcamp.js:7154](spa/dcamp.js#L7154) — `api("ai_provider_get").then(function (s) {`
+- [spa/dcamp.js:7177](spa/dcamp.js#L7177) — `api("ai_provider_set", { provider: chosen }, "POST").then(function (r) {`
+- [spa/dcamp.js:7228](spa/dcamp.js#L7228) — `api("mod_enable", { on: cb.checked ? 1 : 0 }, "POST")`
+- [spa/dcamp.js:7262](spa/dcamp.js#L7262) — `api("mod_approve", { id: it.id }, "POST")`
+- [spa/dcamp.js:7270](spa/dcamp.js#L7270) — `api("mod_delete", { id: it.id }, "POST")`
+- [spa/dcamp.js:7278](spa/dcamp.js#L7278) — `api("dm_direct", { person: who.id }, "POST")`
+- [spa/dcamp.js:7309](spa/dcamp.js#L7309) — `api("person_unmoderate", { id: p.id }, "POST").then(function () {`
+- [spa/dcamp.js:7320](spa/dcamp.js#L7320) — `api("mod_people").then(function (d) { renderPeople((d && d.people) || []); }).catch(showError);`
+- [spa/dcamp.js:7350](spa/dcamp.js#L7350) — `api("report_remove", { id: r.id }, "POST").then(function () {`
+- [spa/dcamp.js:7363](spa/dcamp.js#L7363) — `api("reports").then(function (d) { renderReports((d && d.reports) || []); }).catch(showError);`
+- [spa/dcamp.js:7366](spa/dcamp.js#L7366) — `api("mod_queue").then(render).catch(showError);`
+- [spa/dcamp.js:7427](spa/dcamp.js#L7427) — `api("viz_status").then(function (s) {`
+- [spa/dcamp.js:7504](spa/dcamp.js#L7504) — `api("schema_status").then(function (s) { if (onDb()) render(s); }).catch(showError);`
+- [spa/dcamp.js:7523](spa/dcamp.js#L7523) — `api("roaster_mine_archive", {}, "POST").then(function (r) { mineBtn.disabled = false; toast(t("Added") + ": " + (r.added || 0)); load(); })`
+- [spa/dcamp.js:7532](spa/dcamp.js#L7532) — `api("roaster_seed_city", { city: seedCity.value.trim(), country: seedCC.value.trim() }, "POST").then(function (r) {`
+- [spa/dcamp.js:7562](spa/dcamp.js#L7562) — `api("pending_forums").then(function (d) {`
+- [spa/dcamp.js:7609](spa/dcamp.js#L7609) — `api("region_save", { id: r.id, name: f.name.value, scope: f.scope.value, country_code: f.cc.value, lat: f.lat.value, lng: f.lng.value, radius_km: f.rad.value, member_countries: f.mc.value, parent_id: f.parent.value, status: f.status.value }, "POST")`
+- [spa/dcamp.js:7612](spa/dcamp.js#L7612) — `del.addEventListener("click", function () { if (!confirm(t("Delete this region?"))) return; api("region_delete", { id: r.id }, "POST").then(function () { toast(t("Deleted")); load(); }).catch(function (e) { toast(e.message || t("Delete failed")); }); });`
+- [spa/dcamp.js:7626](spa/dcamp.js#L7626) — `function load() { api("regions_admin").then(function (d) { ALL = d.regions || []; render(); }).catch(showError); }`
+- [spa/dcamp.js:7651](spa/dcamp.js#L7651) — `api("roaster_import", {}, "POST").then(function (r) {`
+- [spa/dcamp.js:7675](spa/dcamp.js#L7675) — `save.addEventListener("click", function () { save.disabled = true; api("bean_save", { id: b.id, roaster_id: roasterId, name: f.name.value, origin: f.origin.value, process: f.process.value, roast_level: f.roast.value, tasting_notes: f.notes.value, description: f.desc.value, price: f.price.value, url: f.url.value, in_stock: f.stock.querySelector("input").checked ? 1 : 0 }, "POST").then(function () { toast(t("Saved")); reload(); }).catch(function (e) { save.disabled = false; toast(e.message || t("Save failed")); }); });`
+- [spa/dcamp.js:7676](spa/dcamp.js#L7676) — `del.addEventListener("click", function () { if (!confirm(t("Delete this coffee?"))) return; api("bean_delete", { id: b.id }, "POST").then(function () { toast(t("Deleted")); reload(); }).catch(function (e) { toast(e.message); }); });`
+- [spa/dcamp.js:7682](spa/dcamp.js#L7682) — `api("beans_list", { roaster_id: roasterId }).then(function (d) {`
+- [spa/dcamp.js:7719](spa/dcamp.js#L7719) — `save.addEventListener("click", function () { save.disabled = true; api("roaster_save", { id: r.id, name: f.name.value, home_city: f.city.value, home_country: f.cc.value, lat: f.lat.value, lng: f.lng.value, website: f.web.value, ships_countries: f.ships.value, ships_intl: f.intl.querySelector("input").checked ? 1 : 0, description: f.desc.value, status: f.status.value }, "POST").then(function () { toast(t("Saved")); load(); }).catch(function (e) { save.disabled = false; toast(e.message || t("Save failed")); }); });`
+- [spa/dcamp.js:7721](spa/dcamp.js#L7721) — `del.addEventListener("click", function () { if (!confirm(t("Delete this roaster and its beans?"))) return; api("roaster_delete", { id: r.id }, "POST").then(function () { toast(t("Deleted")); load(); }).catch(function (e) { toast(e.message || t("Delete failed")); }); });`
+- [spa/dcamp.js:7737](spa/dcamp.js#L7737) — `api("roasters_admin").then(function (d) {`
+- [spa/dcamp.js:7808](spa/dcamp.js#L7808) — `return api("autotr_status").then(function (a) { if (alive()) renderAuto(a); }).catch(function () {});`
+- [spa/dcamp.js:7815](spa/dcamp.js#L7815) — `api("autotr_set", { enabled: autoCb.checked ? 1 : 0, years: currentYears() }, "POST")`
+- [spa/dcamp.js:7898](spa/dcamp.js#L7898) — `return api("ai_health").then(function (h) { if (alive()) renderMonitor(h); }).catch(function () {});`
+- [spa/dcamp.js:7934](spa/dcamp.js#L7934) — `return api("backfill_status", { years: currentYears() }).then(function (r) {`
+- [spa/dcamp.js:7939](spa/dcamp.js#L7939) — `return api("ui_backfill_status").then(function (r) {`
+- [spa/dcamp.js:8032](spa/dcamp.js#L8032) — `api("ui_tr_search", { q: q, lang: langSel.value }).then(function (d) {`
+- [spa/dcamp.js:8043](spa/dcamp.js#L8043) — `api("ui_tr_save", { hash: r.hash, lang: langSel.value, translation: ta.value }, "POST").then(function () {`
+- [spa/dcamp.js:8166](spa/dcamp.js#L8166) — `api("ui_tr_save", { hash: r.hash, lang: lang, translation: v }, "POST").then(function () {`
+- [spa/dcamp.js:8182](spa/dcamp.js#L8182) — `api("ui_tr_approve", { hash: r.hash, lang: lang, approved: want }, "POST").then(function (res) {`
+- [spa/dcamp.js:8197](spa/dcamp.js#L8197) — `api("ui_tr_list", { lang: lang, filter: filter }).then(function (d) {`
+- [spa/dcamp.js:8226](spa/dcamp.js#L8226) — `api("ui_explain", { hashes: JSON.stringify(batch) }, "POST").then(function (res) {`
+- [spa/dcamp.js:8422](spa/dcamp.js#L8422) — `api("derek_search_start", { q: q }, "POST").then(function (s) {`
+- [spa/dcamp.js:8427](spa/dcamp.js#L8427) — `api("derek_search_poll", { token: s.token }).then(function (d) {`
+- [spa/dcamp.js:8544](spa/dcamp.js#L8544) — `api("search", { q: q, types: types, years: sinceYears }).then(function (d) {`
+- [spa/dcamp.js:8611](spa/dcamp.js#L8611) — `api("ui_strings", { lang: LANG, strings: JSON.stringify(strings) }, "POST").then(function (r) {`
+- [spa/dcamp.js:8655](spa/dcamp.js#L8655) — `api("auth_logout", {}, "POST").then(showLoggedOut).catch(showLoggedOut);`
+- [spa/dcamp.js:8810](spa/dcamp.js#L8810) — `api("bc_unlink", {}, "POST").then(function () { BC_LINKED = false; paintBC(); }).catch(showError);`
+- [spa/dcamp.js:8832](spa/dcamp.js#L8832) — `api("bc_unlink", {}, "POST").then(function () { BC_LINKED = false; BC_EXPIRED = false; paintBC(); paintBcExpiredBanner(); }).catch(showError);`
+- [spa/dcamp.js:8861](spa/dcamp.js#L8861) — `api("summary_prefs_get").then(function (p) {`
+- [spa/dcamp.js:8916](spa/dcamp.js#L8916) — `api("notif_prefs_get").then(buildNotifMatrix).catch(function () {`
+- [spa/dcamp.js:8933](spa/dcamp.js#L8933) — `api("person_unmute", { id: p.id }, "POST").then(function () {`
+- [spa/dcamp.js:8943](spa/dcamp.js#L8943) — `api("person_mutes").then(function (d) { renderMuted((d && d.people) || []); }).catch(function () {`
+- [spa/dcamp.js:8947](spa/dcamp.js#L8947) — `api("location_get").then(function (l) {`
+- [spa/dcamp.js:8991](spa/dcamp.js#L8991) — `api("email_change", { email: v }, "POST").then(function (r) {`
+- [spa/dcamp.js:8999](spa/dcamp.js#L8999) — `api("account_close", {}, "POST").then(function () {`
+- [spa/dcamp.js:9016](spa/dcamp.js#L9016) — `var saves = [api("settings_save", setPayload, "POST")];`
+- [spa/dcamp.js:9017](spa/dcamp.js#L9017) — `if (cc) { saves.push(api("location_save", { country: cc, city: city }, "POST")); }`
+- [spa/dcamp.js:9028](spa/dcamp.js#L9028) — `saves.push(api("notif_prefs_save", { email: emailKinds.join(","), popup: popupKinds.join(","), newthread: newthread }, "POST"));`
+- [spa/dcamp.js:9238](spa/dcamp.js#L9238) — `return api("activity_feed", { limit: limit }).then(function (r) {`
+- [spa/dcamp.js:9245](spa/dcamp.js#L9245) — `api("activity_read", { ids: "" }, "POST").then(function () { loadActivityInto(out, onCount, limit); refreshBell(true); }).catch(function () { mb.disabled = false; });`
+- [spa/dcamp.js:9293](spa/dcamp.js#L9293) — `function refreshPip() { api("activity_unread").then(function (r) { setPip((r && r.unread) || 0); }).catch(function () { }); }`
+- [spa/dcamp.js:9396](spa/dcamp.js#L9396) — `var feed = api("activity_feed", { limit: 200 }).then(function (f) {`
+- [spa/dcamp.js:9401](spa/dcamp.js#L9401) — `var convos = api("dm_conversations", { offset: 0, limit: 50 }).then(function (c) {`
+- [spa/dcamp.js:9414](spa/dcamp.js#L9414) — `return api("new_for_you", { limit: limit }).then(function (p) {`
+- [spa/dcamp.js:9437](spa/dcamp.js#L9437) — `api("new_for_you", { limit: NFY_PAGE, before: NFY.cursor }).then(function (p) {`
+- [spa/dcamp.js:9455](spa/dcamp.js#L9455) — `return api("new_for_you", { limit: 1 }).then(function (p) {`
+- [spa/dcamp.js:9569](spa/dcamp.js#L9569) — `api("activity_read", { ids: ids.join(",") }, "POST").then(function () { refreshBell(true); }).catch(function () { });`
+- [spa/dcamp.js:9580](spa/dcamp.js#L9580) — `if (e.type === "topic") jobs.push(api("new_for_you_read", { items: it.mid + ":" + it.latest_at }, "POST").then(function () {`
+- [spa/dcamp.js:9584](spa/dcamp.js#L9584) — `if (ids.length) jobs.push(api("activity_read", { ids: ids.join(",") }, "POST").then(function () {`
+- [spa/dcamp.js:9587](spa/dcamp.js#L9587) — `if (e.type === "dm") jobs.push(api("dm_thread", { id: it.id, limit: 1 }).then(function () {   // a one-message read moves its read marker`
+- [spa/dcamp.js:9590](spa/dcamp.js#L9590) — `if (e.type === "reactions") jobs.push(api("activity_read", { ids: "", boosts: 1 }, "POST").then(function () { NFY.reactions = null; }));`
+- [spa/dcamp.js:9606](spa/dcamp.js#L9606) — `api("new_for_you_read", { all: 1, through: NFY.snapshot }, "POST").then(function () {`
+- [spa/dcamp.js:9608](spa/dcamp.js#L9608) — `return ids.length ? api("activity_read", { ids: ids.join(",") }, "POST").then(function () { NFY.mentions = []; }) : null;`
+- [spa/dcamp.js:9611](spa/dcamp.js#L9611) — `return api("dm_thread", { id: d.id, limit: 1 }).then(function () { NFY.dms = NFY.dms.filter(function (x) { return x.id !== d.id; }); });`
+- [spa/dcamp.js:9614](spa/dcamp.js#L9614) — `return boosts ? api("activity_read", { ids: "", boosts: 1 }, "POST").then(function () { NFY.reactions = null; }) : null;`
+- [spa/dcamp.js:9681](spa/dcamp.js#L9681) — `api("reactions_feed").then(function (d) {`
+- [spa/dcamp.js:9699](spa/dcamp.js#L9699) — `api("activity_read", { ids: "", boosts: 1 }, "POST").then(function () { refreshBell(true); }).catch(function () { });`
+- [spa/dcamp.js:9726](spa/dcamp.js#L9726) — `return api("activity_unread").then(function (r) {`
+- [spa/dcamp.js:9740](spa/dcamp.js#L9740) — `return api("activity_read", p, "POST").catch(function () { });`
+- [spa/dcamp.js:9746](spa/dcamp.js#L9746) — `api("activity_feed", { limit: 60 }).then(function (r) {`
+- [spa/dcamp.js:9764](spa/dcamp.js#L9764) — `api("activity_read", { ids: "" }, "POST").then(function () { setBellCount(0); fillBell(); sbRefreshActivity(); }).catch(function () { mb.disabled = false; });`
+- [spa/dcamp.js:9821](spa/dcamp.js#L9821) — `return api("bookmark_set", { id: mid, c: cid || 0, on: on ? 1 : 0 }, "POST").then(function () {`
+- [spa/dcamp.js:9846](spa/dcamp.js#L9846) — `api("thread_mute", { id: mid, mute: mute ? 1 : 0 }, "POST").then(function (r) {`
+- [spa/dcamp.js:9871](spa/dcamp.js#L9871) — `return api("bookmarks_list", limit ? { limit: limit } : {}).then(function (r) {`
+- [spa/dcamp.js:10099](spa/dcamp.js#L10099) — `api("commons_home").then(function (d) {`
+- [spa/dcamp.js:10107](spa/dcamp.js#L10107) — `return api("commons_summary", Object.assign({ peek: peek ? 1 : 0 }, win));`
+- [spa/dcamp.js:10143](spa/dcamp.js#L10143) — `api("commons_new").then(function (r) {`
+- [spa/dcamp.js:10156](spa/dcamp.js#L10156) — `api("commons_new_read", {}, "POST").then(function () { setCount(0); show(); })`
+- [spa/dcamp.js:10185](spa/dcamp.js#L10185) — `return api("commons_list", { kind: plural, q: st.q, tag: st.tag, works_with: st.ww, offset: st.offset }).then(function (d) {`
+- [spa/dcamp.js:10234](spa/dcamp.js#L10234) — `api("commons_item", { slug: slug }).then(function (d) {`
+- [spa/dcamp.js:10707](spa/dcamp.js#L10707) — `api("msg_link", { id: mm[1] }).then(function (r) {`
+- [spa/dcamp.js:10767](spa/dcamp.js#L10767) — `api("resolve_msg", { project_id: (pid || first), slug: mslug }).then(function (r) {`
+- [spa/dcamp.js:10776](spa/dcamp.js#L10776) — `api("resolve_msg", { project_id: (pid || first), slug: mslug3 }).then(function (r) {`
+- [spa/dcamp.js:10806](spa/dcamp.js#L10806) — `api("categories", { project_id: np }).then(function (r) { CATS = r.categories; composeMessage(np); }).catch(function () { composeMessage(np); });`
+- [spa/dcamp.js:10958](spa/dcamp.js#L10958) — `api("ui_strings", { lang: LANG, strings: JSON.stringify(LOGIN_STRINGS) }, "POST")`
+- [spa/dcamp.js:11000](spa/dcamp.js#L11000) — `api("auth_email", { email: email }).then(function (r) {`
+- [spa/dcamp.js:11018](spa/dcamp.js#L11018) — `api("auth_login", { email: LOGIN.email, pw: pw }, "POST").then(function () {`
+- [spa/dcamp.js:11038](spa/dcamp.js#L11038) — `api("auth_create", { email: LOGIN.email, pw: pw, name: name }, "POST").then(function () {`
+- [spa/dcamp.js:11071](spa/dcamp.js#L11071) — `api("auth_forgot", { email: LOGIN.email }, "POST").then(function () {`
+- [spa/dcamp.js:11185](spa/dcamp.js#L11185) — `Promise.race([api("bootstrap", bootHome ? { home: 1 } : null), bootDeadline]).then(function (d) {`
 
 ## SPA agent tools
 
