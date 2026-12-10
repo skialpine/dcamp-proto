@@ -8,9 +8,16 @@ function createTextScaler(readScale) {
   let appliedScale = 1;
 
   function visibleReadingAnchor() {
-    if (!window.scrollY || document.activeElement?.closest("trix-editor, input, textarea")) return;
     const bar = document.getElementById("topbar");
     const inset = bar?.getBoundingClientRect().bottom ?? 0;
+    const active = document.activeElement;
+    const editor = active?.closest("#app trix-editor");
+    if (editor) {
+      const { top, bottom } = editor.getBoundingClientRect();
+      if (bottom > inset && top < innerHeight) return { element: editor, bar, offset: top - inset };
+      return;
+    }
+    if (!window.scrollY || active?.closest("input, textarea")) return;
     const line = inset + 24;
     for (const body of document.querySelectorAll("#app :is(.msg-detail, .comment[id]) .content")) {
       const rect = body.getBoundingClientRect();
@@ -51,6 +58,16 @@ function createTextScaler(readScale) {
         html[data-dcamp-large-text] .nfy-row .act-title { overflow-wrap: anywhere; }
         html[data-dcamp-large-text] .nfy-row .act-title { display: block; }
         html[data-dcamp-large-text] .dc-sb-title { flex-basis: 100%; }
+        @media (max-width: 640px) {
+          html[data-dcamp-large-text] .composer-head { flex-wrap: wrap; }
+          html[data-dcamp-large-text] .composer-head label { flex-basis: 100%; }
+          html[data-dcamp-large-text] .composer-head .btn {
+            min-width: 0;
+            max-width: 100%;
+            white-space: normal;
+            overflow-wrap: anywhere;
+          }
+        }
       `;
       document.head.appendChild(stylesheet);
 

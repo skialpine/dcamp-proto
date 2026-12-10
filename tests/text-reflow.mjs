@@ -30,6 +30,9 @@ try {
       body { margin: 0; font: 17px/1.5 sans-serif; overflow-anchor: none; }
       #topbar { position: sticky; top: 0; background: white; }
       .comment { margin: 24px; }
+      .composer-head { display:flex; gap:10px; }
+      .composer-head label { flex:1; }
+      .composer-head .btn { white-space:nowrap; font:inherit; }
     </style>
     <header id="topbar">dcamp</header>
     <main id="app">
@@ -38,6 +41,12 @@ try {
           <p>${"Fixture reply with a few words. ".repeat(10)}</p>
           ${i === 5 ? '<img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%2280%22/%3E" width="160" height="80" alt="Fixture image">' : ""}
         </div></div>`).join("")}
+      <div class="composer-head">
+        <label>Add a comment</label>
+        <button class="btn">Add comment with a longer translated label</button>
+      </div>
+      <trix-editor contenteditable="true" style="display:block">Unsent test reply</trix-editor>
+      <div style="height:500px"></div>
     </main>
     <script>
       (() => {
@@ -58,6 +67,25 @@ try {
     await expect.poll(async () => Math.abs(await relativeTop() - initial)).toBeLessThanOrEqual(2);
   }
   console.log("The same reply stayed under the sticky header when increasing and decreasing text size.");
+
+  const editor = page.locator("trix-editor");
+  await editor.focus();
+  await editor.evaluate(element => {
+    window.scrollBy(0, element.getBoundingClientRect().top - 100);
+    getSelection().setBaseAndExtent(element.firstChild, 7, element.firstChild, 11);
+  });
+  for (const scale of [2, 1]) {
+    await page.evaluate(value => window.setScale(value), scale);
+    await expect(editor).toHaveCSS("font-size", `${17 * scale}px`);
+    await expect(editor).toBeFocused();
+    await expect(editor).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => getSelection().toString())).toBe("test");
+    if (scale === 2) {
+      const button = await page.getByRole("button", { name: /Add comment/ }).boundingBox();
+      expect(button.x + button.width).toBeLessThanOrEqual(450);
+    }
+  }
+  console.log("The focused editor and its selected text survived live reflow.");
 
   const desktop = readFileSync("src-tauri/src/desktop-text-size.js", "utf8");
   await page.addInitScript(() => Object.defineProperty(navigator, "platform", { value: "Win32" }));

@@ -44,6 +44,8 @@ Changing the system text size while reading a long topic shifted the iPad simula
 
 The current prototype captures the visible paragraph relative to the sticky header before applying a new native text size. The fixture verifies both scaling directions with browser scroll anchoring disabled. Native verification remains separate.
 
+When the reply editor is focused, keep it visible through reflow while retaining its selection. At the largest iPhone text size, let the composer heading and Add comment button wrap within the panel. The native prototype verified both behaviors on the iPhone simulator.
+
 ## Start linked replies below the toolbar
 
 New opens a topic at its first unread reply. The hosted SPA centers direct replies, so the beginning of a long reply can be above the iPhone viewport. Align all direct replies just below the toolbar and allow enough page scroll for a short final reply to reach that position. Verify a long reply from New, a short reply from Bookmarks, and a late-loading image above the target. The prototype applies this behavior to direct reply links.
