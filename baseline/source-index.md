@@ -454,3 +454,19 @@ Routes are relative to `/dcamp`. The clean router also handles the legacy `/supp
 - `BookmarkUITests/ThreadLoadErrorUITests.swift`
 - `ReadingTests/ThreadReadingPositionTests.swift`
 - `ReadingUITests/ThreadReadingUITests.swift`
+
+## Android v0.5.5 surfaces
+
+The [shipped Android source](https://github.com/johnbuckman/dcamp-android/tree/e83e9590bbc67010d966dd7be8de9364f947aa89/app/src/main/java/com/decentespresso/dcamp) uses Compose. The same parity IDs apply to the prototype’s hosted view and native shell.
+
+| Android source | Parity matrix | Baseline behaviors |
+| --- | --- | --- |
+| `LoginView`, `OAuthManager`, `SessionStore`, `TokenStore` | AUTH-01 | Browser sign-in and restored account session |
+| `MainActivity`, `MainView`, `Router`, `DcampRoute`, `PullRefresh`, `OfflineView` | NAV-01, NAV-02, READ-06A, NATIVE-04, WEB-06 | System Back, direct links, compact navigation, refresh, link handoff and reconnect |
+| `ThreadListView`, `ThreadDetailView`, `FilterSheet`, `ForumFilterStore` | READ-01 through READ-05, READ-07, FIND-02 | Thread landing, filters, bookmarks, follow/mute, and opt-in forum discovery |
+| `NewForYouViews`, `NewForYouStore`, `NewForYou` | READ-06 and READ-06A | Unread list, pagination and scoped mark-read controls |
+| `SearchView` | FIND-01 | Facets, sort and your place in the result list, plus a completed Derek answer kept across Back |
+| `MessagingViews`, `NewDM`, `ComposeView`, `Composer`, `TrixContentView` | TALK-01 through TALK-03, WRITE-01 | Room and conversation routing, history, drafts, formatting and file selection |
+| `NotificationsView`, `Reactions`, `Summaries`, `NotifPollWorker`, `PhoneNotifications` | META-01, NATIVE-03 | Activity, reaction rendering, summary controls, and provider-backed background delivery and tap routing |
+| `SettingsView`, `PersonCardView`, `HelpView`, `Theme` | META-02, NATIVE-01, WEB-02, WEB-05, WEB-06 | Member settings, reporting, user-facing locale and text size, Help and account status |
+| `Updater`, `UpdateGate` | Release distribution | The sideloaded Android client can check for a newer signed APK and open the system installer. Prototype release packages are available through GitHub. In-app update remains a distribution parity gap. |
