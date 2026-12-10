@@ -203,6 +203,8 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 
 - READ-06A (shared docked New navigation): opening a second topic from docked New replaces the topic the dock last opened. A single Back returns to the prior screen with the dock still available, matching the SwiftUI client. The fixture opened two distinct first-unread reply links and returned Home.
 
+- WEB-05 (live signed-in Mac, build `11173ec`): choosing Français twice from the Language menu on an open topic closed the menu but left the same topic on the English host with the account still signed in. The live French handoff remains unresolved. The test did not establish which redirect or response failed.
+
 ## Evidence still needed
 
 - An authenticated member walkthrough of each reference client and applicable member feature-flagged walkthroughs of the SPA. Read-only source review cannot establish that every path is reachable under the deployed configuration.
