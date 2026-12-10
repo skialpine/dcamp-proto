@@ -151,3 +151,10 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 - Controlled test data for write flows, with fixture or approved test environment coverage for member-facing account changes.
 - Native device evidence and provider-backed push verification. Keep per-target results open until those checks run.
 - Windows and Linux installed-app walkthroughs against the signed-in SPA benchmark. At regular width, verify the saved New panel, dismissal without route changes, Search filters and return from a result, and the Bookmarks popover and full list. Also verify that narrowing the window keeps New and Bookmarks reachable.
+
+### Test cases to carry over from the original iOS client
+
+- Use the existing intercepted SPA data for signed-in desktop checks. Follow the original client's offline UI-test pattern: launch the actual app with a fresh test session, exercise user-visible controls, and keep fixture traffic isolated from production. Keep the release-package sign-in smoke check as a separate job.
+- Start Search from both Home and Bookmarks. Verify that the query field is focused and ready to type. The existing SPA fixture already covers the one-year default, widening to all time, content filters, and exact-result navigation.
+- Check reading position in the visible window for first visit, unread, fully read, and exact reply links. The original tests assert that the intended reply is on screen and also verify that a recoverable first-load failure still lands on the linked reply.
+- Exercise first-load failure, a failed refresh of a visible topic, and expired sign-in separately. The original tests check for a visible retry action, preservation of the already loaded conversation, and return to sign-in. Capture a screenshot and window accessibility tree on desktop UI-test failure.
