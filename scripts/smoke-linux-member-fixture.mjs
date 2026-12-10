@@ -35,6 +35,7 @@ const topic = {
 };
 const reply = { id: 21, author: peer, body: "<p>Fixture linked reply</p>", created_at, lang: "en" };
 const adjacent = { ...reply, id: 20, body: "<p>Fixture adjacent reply</p>" };
+let postedReply;
 const topicPath = `/dcamp/${forum.slug}/${topic.slug}`;
 const replyLink = `#/message/${topic.id}?c=${reply.id}`;
 const topicRoute = { id: topic.id, project_id: forum.id, slug: topic.slug, board_slug: forum.slug };
@@ -78,7 +79,7 @@ function apiFixture(params) {
     case "message":
       if (params.get("id") !== String(topic.id) ||
           ![null, String(reply.id)].includes(params.get("c"))) return;
-      return { message: topic, comments: [adjacent, reply], project_name: forum.name,
+      return { message: topic, comments: postedReply ? [adjacent, reply, postedReply] : [adjacent, reply], project_name: forum.name,
         bookmarks: { m: 0, c: [reply.id] } };
     case "msg_link":
       if (params.get("id") === String(topic.id)) return topicRoute;
@@ -98,13 +99,26 @@ function send(response, status, type, body) {
   response.end(body);
 }
 
+async function readFixtureBody(request) {
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of request) {
+    length += chunk.length;
+    if (length > 8192) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 const { DCAMP_LINUX_TLS_KEY, DCAMP_LINUX_TLS_CERT } = process.env;
 if (!DCAMP_LINUX_TLS_KEY || !DCAMP_LINUX_TLS_CERT) {
   throw new Error("Set DCAMP_LINUX_TLS_KEY and DCAMP_LINUX_TLS_CERT to the fixture TLS files");
 }
 const photoName = "dcamp-fixture.png";
 const previewPath = `/fixture/${photoName}`;
+const photoUrl = `https://${host}${previewPath}`;
 const photoPath = join(dirname(DCAMP_LINUX_TLS_CERT), "attachment-fixture", photoName);
+let photoUploaded = false;
 const server = createServer({
   key: readFileSync(DCAMP_LINUX_TLS_KEY),
   cert: readFileSync(DCAMP_LINUX_TLS_CERT),
@@ -115,28 +129,41 @@ const server = createServer({
       url.pathname === "/support/dcamp/api.adp" &&
       request.headers["content-type"]?.startsWith("multipart/form-data;")) {
     try {
-      const chunks = [];
-      let length = 0;
-      for await (const chunk of request) {
-        length += chunk.length;
-        if (length > 8192) return send(response, 413, "text/plain", "Fixture upload too large");
-        chunks.push(chunk);
-      }
-      const form = await new Response(Buffer.concat(chunks), {
+      const payload = await readFixtureBody(request);
+      if (!payload) return send(response, 413, "text/plain", "Fixture upload too large");
+      const form = await new Response(payload, {
         headers: { "content-type": request.headers["content-type"] },
       }).formData();
       const file = form.get("file");
       if (form.get("action") === "upload" && file?.name === photoName &&
           Buffer.from(await file.arrayBuffer()).equals(readFileSync(photoPath))) {
         console.log(`uploaded ${photoName}`);
+        photoUploaded = true;
         return send(response, 200, "application/json", JSON.stringify({
-          ok: true, url: `https://${host}${previewPath}`,
+          ok: true, url: photoUrl,
         }));
       }
     } catch (error) {
       console.error("Fixture upload could not be read:", error.message);
     }
     return send(response, 400, "text/plain", "Unexpected fixture upload");
+  }
+  if (requestHost === host && request.method === "POST" &&
+      url.pathname === "/support/dcamp/api.adp" && url.searchParams.get("action") === "comment_create" &&
+      request.headers["content-type"] === "application/x-www-form-urlencoded") {
+    const payload = await readFixtureBody(request).catch(() => null);
+    if (!payload) return send(response, 400, "text/plain", "Could not read fixture reply");
+    const fields = new URLSearchParams(payload.toString());
+    const body = fields.get("body");
+    if (!postedReply && photoUploaded && fields.size === 3 &&
+        fields.get("action") === "comment_create" && fields.get("message_id") === String(topic.id) &&
+        body?.includes(`src="${photoUrl}"`)) {
+      postedReply = { ...reply, id: 22, author: member,
+        body: `<p>Fixture photo reply posted</p><p><img src="${photoUrl}" alt="${photoName}"></p>` };
+      console.log("posted fixture photo reply");
+      return send(response, 200, "application/json", JSON.stringify({ ok: true, id: postedReply.id }));
+    }
+    return send(response, 400, "application/json", JSON.stringify({ ok: false, error: "Unexpected fixture reply" }));
   }
   if (request.method !== "GET") {
     return send(response, 405, "text/plain", "Read-only fixture");
@@ -145,6 +172,7 @@ const server = createServer({
     return send(response, 200, "text/plain", "ok");
   }
   if (requestHost === host && url.pathname === previewPath) {
+    console.log("loaded fixture photo preview");
     return send(response, 200, "image/png", readFileSync(photoPath));
   }
   if (requestHost === host && url.pathname === "/downloads") {
