@@ -194,8 +194,17 @@ test("reloading an expired reply link shows sign-in at the original destination"
   }, { failure: "expired" });
 });
 
-test("reloading after a failed native pull-to-refresh returns to the exact reply", async () => {
+test("native pull-to-refresh targets the linked reply with a docked feed visible", async () => {
   await withReply(async ({ page, target }) => {
+    await page.evaluate(() => {
+      const sidebar = document.getElementById("dc-sidebar");
+      const refresh = document.createElement("button");
+      refresh.className = "dc-sb-refresh";
+      refresh.textContent = "Refresh docked New";
+      sidebar.append(refresh);
+      sidebar.classList.remove("hidden");
+    });
+    await expect(page.getByRole("button", { name: "Refresh docked New" })).toBeVisible();
     await page.evaluate(pullToRefresh);
     await expect(page.locator(".toast-warn")).toContainText(temporaryError);
     await page.reload({ waitUntil: "domcontentloaded" });

@@ -5,7 +5,11 @@
   if (!app || app.getAttribute("aria-busy") === "true" ||
       document.querySelector("#modal-overlay:not(.hidden), #lightbox:not(.hidden), dialog[open]")) return;
 
-  const refresh = [...document.querySelectorAll("#dc-sidebar .dc-sb-refresh, .nfy-out .nfy-retry")]
+  // A docked feed keeps its own refresh button while the main pane shows a topic.
+  const selector = /^\/dcamp\/?$/.test(location.pathname)
+    ? "#dc-sidebar .dc-sb-refresh, #app .nfy-out .nfy-retry"
+    : "#app .nfy-out .nfy-retry";
+  const refresh = [...document.querySelectorAll(selector)]
     .find((button) => button.getClientRects().length);
   if (refresh) {
     refresh.click();
