@@ -1,5 +1,24 @@
 # dcamp Prototype changelog
 
+## [0.1.0-beta.3]
+
+### Major changes
+
+- Add **Check for update** to the account menu on all native platforms. Open a matching release or download its installer when available.
+- Swipe a New row on iPhone or iPad to reveal **Mark read**. Press and hold a New row on Android for the same action. Undo a staged topic read from the app, including with iOS system Undo.
+- Offer opt-in notification checks on iPhone, iPad and Android, and while dcamp is running on Mac. Background checks use system scheduling.
+- Use the original dcamp icon across the native apps and SPA export.
+- Bring native text sizing, sharing and forum controls to localized dcamp pages.
+
+### Bug fixes
+
+- Open the conversation list first on compact phones so members can choose a direct message.
+- Align linked and unread replies below the toolbar so long messages open at the beginning.
+- Keep external sites dismissible and return to the same place in dcamp.
+- Restore search position and focus after opening a result. Keep docked New topics on one Back history entry.
+- Keep the thread visible after failed refreshes and offer retry for failed linked threads or startup.
+- Preserve unsent replies and edits through text resizing, a session lapse or a delayed editor load.
+
 ## [0.1.0-beta.2]
 
 ### Major changes
