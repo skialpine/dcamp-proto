@@ -7,12 +7,19 @@
 
     new MutationObserver((records) => {
       const app = window.dcampApp;
-      if (!/^\/message\/\d+(?:\?|$)/.test(app?.state().token ?? "") ||
-          content.querySelector(".msg-detail, .dcamp-thread-retry")) return;
+      if (!/^\/message\/\d+(?:\?|$)/.test(app?.state().token ?? "")) return;
       const warned = records.some(record => Array.from(record.addedNodes).some(node =>
         node.nodeType === Node.ELEMENT_NODE && node.matches("body > .toast-warn")
       ));
       if (!warned) return;
+
+      // The SPA keeps the collapsed thread on failure but leaves its button disabled.
+      const loadAll = content.querySelector(".comments .load-all-msgs:disabled");
+      if (loadAll) {
+        loadAll.disabled = false;
+        return;
+      }
+      if (content.querySelector(".msg-detail, .dcamp-thread-retry")) return;
 
       const retry = document.createElement("button");
       retry.type = "button";

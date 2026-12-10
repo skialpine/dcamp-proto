@@ -195,7 +195,7 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 
 - WRITE-01 (installed Linux, isolated member fixture): selected a PNG through the system file chooser, verified the uploaded bytes and preview, submitted the reply with the attachment URL, and saw the new reply after the thread refreshed. Passed with the installed Debian 12 package and the Ubuntu CI package. [Ubuntu smoke job](https://github.com/skialpine/dcamp-proto/actions/runs/48633950650/job/149465095921)
 
-- READ-02A (native retry, intercepted): a failed first load from an exact reply permalink displayed a persistent Try again button. Activating it recovered the same reply and preserved the history length. The native overlay uses the pinned SPA. Failed Load all and refresh that retains existing thread content remain separate gaps.
+- READ-02A (native retry, intercepted): a failed first load from an exact reply permalink displayed a persistent Try again button. Activating it recovered the same reply and preserved the history length. The native overlay uses the pinned SPA. A failed Load all messages request kept the visible replies and re-enabled the native button. A second click revealed the previously hidden replies. Keeping thread content visible through a failed refresh remains open.
 
 ## Evidence still needed
 

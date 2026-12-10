@@ -88,7 +88,7 @@ In `viewMessage` → `landOnComment`, use `scrollIntoView({ behavior: "auto", bl
 
 In an offline fixture, a failed first request for a reply permalink showed a brief warning and left the page on “Loading the page…”. Reloading reached the intended reply. The original iOS client offers **Try again** and retains the linked reply after recovery. Replace the loading state with an error and a retry action that keeps the original reply destination. Verify that retry reaches the exact reply and that Back still returns to the previous screen.
 
-A failed **Load all messages** request leaves the collapsed thread visible and shows a warning. The SPA disables the button when the request begins and leaves it disabled on failure. Re-enable it after a rejected request. Verify that the same thread and replies remain visible, retry requests the full thread, and successful retry reveals the previously hidden replies.
+A failed **Load all messages** request leaves the collapsed thread visible and shows a warning. The SPA disables the button when the request begins and leaves it disabled on failure. Re-enable it after a rejected request. Verify that the same thread and replies remain visible, retry requests the full thread, and successful retry reveals the previously hidden replies. The native overlay now supports this recovery.
 
 The native pull-to-refresh handler reloads the document. If the thread request fails after that reload, the previous thread disappears. Provide a thread refresh action that keeps the visible thread and reading position until replacement data arrives. Verify a rejected refresh followed by a successful retry on the same reply.
 

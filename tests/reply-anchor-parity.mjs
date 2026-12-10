@@ -45,6 +45,7 @@ async function withReply(check, { long = false, collapsed = false, failure, nati
   const writes = [];
   const errors = [];
   let replyRequests = 0;
+  let loadAllRequests = 0;
   const expired = failure === "expired";
   const entryPath = collapsed ? topicPath : replyPath;
   const gates = new Map(images.map((path) => [path, Promise.withResolvers()]));
@@ -76,6 +77,11 @@ async function withReply(check, { long = false, collapsed = false, failure, nati
         if (collapsed && action === "message" && url.searchParams.get("id") === String(topic.id) &&
             !url.searchParams.has("c")) {
           if (url.searchParams.get("all") === "1") {
+            if (nativeRetry && ++loadAllRequests > 1) {
+              return route.fulfill({ json: {
+                ok: true, message: topic, comments, project_name: forum.name,
+              } });
+            }
             return route.fulfill({ json: { ok: false, error: "Fixture could not load all messages" } });
           }
           data = { message: topic, comments: [...comments.slice(0, 2), ...comments.slice(-2)],
@@ -198,7 +204,7 @@ test("reloading after a failed native pull-to-refresh returns to the exact reply
   }, { failure: "refresh" });
 });
 
-test("a failed Load all keeps the collapsed thread and its visible replies", async () => {
+test("native Load all preserves visible replies on failure and loads the full thread on retry", async () => {
   await withReply(async ({ page }) => {
     const subject = page.getByRole("heading", { name: topic.subject });
     const loadAll = page.getByRole("button", { name: "Load all messages (20)" });
@@ -211,8 +217,12 @@ test("a failed Load all keeps the collapsed thread and its visible replies", asy
     await expect(visibleReplies).toHaveCount(4);
     await expect(visibleReplies.first()).toContainText("Fixture reply 11");
     await expect(visibleReplies.last()).toContainText("Fixture reply 34");
-    await expect(loadAll).toBeVisible();
-  }, { collapsed: true });
+    await expect(loadAll).toBeEnabled();
+    await loadAll.click();
+    await expect(visibleReplies).toHaveCount(comments.length);
+    await expect(visibleReplies.nth(2)).toContainText("Fixture reply 13");
+    await expect(loadAll).toHaveCount(0);
+  }, { collapsed: true, nativeRetry: true });
 });
 
 test("reloading after a failed thread load keeps the original reply destination", async () => {
