@@ -205,6 +205,8 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 
 - WEB-05 (live signed-in Mac, build `11173ec`): choosing Français twice from the Language menu on an open topic closed the menu but left the same topic on the English host with the account still signed in. The diagnostic build found that the navigation policy blocked the French host’s /langaccept hop. After the fix, the installed-app build loaded French Home still signed in. Switching back to English from the French Problems forum kept the account and forum.
 
+- WEB-06 (live Mac, French): Instructions d’installation opened the French downloads page in Safari while dcamp stayed on French Help. The localized opener permission applies only to dcamp paths on the seven language hosts.
+
 ## Evidence still needed
 
 - An authenticated member walkthrough of each reference client and applicable member feature-flagged walkthroughs of the SPA. Read-only source review cannot establish that every path is reachable under the deployed configuration.

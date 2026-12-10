@@ -11,7 +11,7 @@ fn apply<R: Runtime>(webview: &Webview<R>) {
         let scale = size / 17.0;
         let _ = webview.eval(format!(
             "if ({}) window.dispatchEvent(new CustomEvent('dcamp-native-text-size', {{detail: {scale}}}));",
-            crate::dcamp_text_page_guard()
+            crate::dcamp_forum_page_guard()
         ));
     });
 }

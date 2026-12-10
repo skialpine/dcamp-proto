@@ -54,7 +54,7 @@ fn is_localized_dcamp_page(url: &Url) -> bool {
             || url.path().starts_with("/support/dcamp/"))
 }
 
-fn dcamp_text_page_guard() -> String {
+fn dcamp_forum_page_guard() -> String {
     format!(
         r"(location.origin === 'https://decentespresso.com' ||
            (location.protocol === 'https:' && !location.port &&
@@ -124,15 +124,16 @@ pub fn run() {
         include_str!("../../frontend/dcamp-login-autofill.js")
     );
     let script = format!(
-        "(() => {{ const dcampMobileBrowser = {};\n{}\n}})();\n{script}",
+        "(() => {{ const dcampMobileBrowser = {}; const dcampForumPage = {};\n{}\n}})();\n{script}",
         cfg!(mobile),
+        dcamp_forum_page_guard(),
         include_str!("popup-links.js")
     );
 
     #[cfg(target_os = "ios")]
     let script = format!(
         "{script}\n(() => {{ const dcampTextPage = {};\n{}\n{}\n}})();",
-        dcamp_text_page_guard(),
+        dcamp_forum_page_guard(),
         include_str!("text-scaler.js"),
         concat!(
             include_str!("ios-text-size.js"),
@@ -145,13 +146,13 @@ pub fn run() {
         "{script}\n(() => {{ const refreshDcamp = () => {{ {} }};\n{}\n}})();\n(() => {{ const dcampTextPage = {};\n{}\n}})();",
         include_str!("pull-to-refresh.js"),
         include_str!("android-gestures.js"),
-        dcamp_text_page_guard(),
+        dcamp_forum_page_guard(),
         include_str!("android-text-size.js")
     );
     #[cfg(desktop)]
     let script = format!(
         "{script}\n(() => {{ const dcampTextPage = {};\n{}\n{}\n}})();",
-        dcamp_text_page_guard(),
+        dcamp_forum_page_guard(),
         include_str!("text-scaler.js"),
         include_str!("desktop-text-size.js")
     );

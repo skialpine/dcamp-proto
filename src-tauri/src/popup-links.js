@@ -1,5 +1,6 @@
 (() => {
-  if (location.origin !== "https://decentespresso.com") return;
+  if (typeof dcampForumPage === "boolean" ? !dcampForumPage :
+      location.origin !== "https://decentespresso.com") return;
 
   function openLink(href, { popup, trusted, download = false, systemBrowser = false }) {
     let url;

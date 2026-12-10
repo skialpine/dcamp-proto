@@ -57,7 +57,7 @@ pub fn handle<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.eval(format!(
             "if ({}) window.dispatchEvent(new CustomEvent('dcamp-desktop-text-size', {{detail: '{action}'}}));",
-            crate::dcamp_text_page_guard()
+            crate::dcamp_forum_page_guard()
         ));
     }
 }

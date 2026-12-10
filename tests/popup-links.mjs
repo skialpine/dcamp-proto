@@ -5,6 +5,7 @@ import { chromium } from "playwright";
 const origin = "https://decentespresso.com";
 const summary = origin + "/dcamp/summary";
 const topic = origin + "/dcamp/general-forum/fixture-topic?view=all#comment-12";
+const localizedHelp = "https://fr.decentespresso.com/dcamp/help";
 const browser = await chromium.launch({
   executablePath: process.env.DCAMP_TEST_CHROMIUM,
 });
@@ -12,6 +13,12 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ serviceWorkers: "block" });
   await page.route("**/*", (route) => {
+    if (route.request().url() === localizedHelp) {
+      return route.fulfill({
+        contentType: "text/html; charset=utf-8",
+        body: '<a href="https://example.test/guide">Lire le guide</a>',
+      });
+    }
     if (route.request().url() === summary) {
       return route.fulfill({
         contentType: "text/html",
@@ -47,6 +54,8 @@ try {
   await page.addInitScript({
     content: `window.fixtureOpens = [];
       const dcampMobileBrowser = true;
+      const dcampForumPage = location.origin === ${JSON.stringify(origin)} ||
+        location.href === ${JSON.stringify(localizedHelp)};
       window.__TAURI_INTERNALS__ = {
         invoke: async (command, args) => window.fixtureOpens.push({ command, ...args })
       };
@@ -101,6 +110,12 @@ try {
     { url: origin + "/support/", with: "inAppBrowser" },
     { url: origin + "/", with: "inAppBrowser" },
   ].map(args => ({ command: "plugin:opener|open_url", ...args })));
+  await page.goto(localizedHelp);
+  await page.getByRole("link", { name: "Lire le guide" }).click();
+  assert.equal(page.url(), localizedHelp);
+  assert.deepEqual(await page.evaluate(() => window.fixtureOpens), [{
+    command: "plugin:opener|open_url", url: "https://example.test/guide", with: "inAppBrowser",
+  }]);
   console.log("Popup link fixtures passed");
 } finally {
   await browser.close();
