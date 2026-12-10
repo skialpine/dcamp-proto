@@ -19,11 +19,19 @@ try {
           <a href="${topic}" target="_blank">Topic link</a>
           <a href="#/message/12?c=34" target="_blank">Saved reply</a>
           <a href="https://example.test/article" target="_blank"><span>Outside article</span></a>
-          <a href="/admin/billing" target="_blank">Billing</a>`,
+          <a href="/admin/billing" target="_blank">Billing</a>
+          <a href="https://example.test/plain">Plain outside link</a>
+          <button onclick="window.open('mailto:fixture@example.test', '_blank')">Email</button>
+          <button onclick="setTimeout(() => { window.open('https://example.test/delayed', '_blank'); window.fixtureDelayed = true; }, 0)">Delayed popup</button>
+          <iframe src="https://www.youtube.com/embed/Video123"></iframe>
+          <script>window.open('https://www.youtube.com/watch?v=Video123', '_blank')</script>`,
       });
     }
     if (route.request().url() === topic.split("#")[0]) {
       return route.fulfill({ contentType: "text/html", body: "<h1>Fixture topic</h1>" });
+    }
+    if (route.request().url() === "https://www.youtube.com/embed/Video123") {
+      return route.fulfill({ contentType: "text/html", body: "<h1>Embedded video</h1>" });
     }
     return route.abort();
   });
@@ -36,6 +44,8 @@ try {
   });
 
   await page.goto(summary);
+  await page.frameLocator("iframe").getByRole("heading", { name: "Embedded video" }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.fixtureOpens), []);
   for (const label of ["Summary topic", "Topic link"]) {
     await Promise.all([page.waitForURL(topic), page.getByText(label, { exact: true }).click()]);
     await page.goBack();
@@ -51,11 +61,16 @@ try {
 
   await page.getByText("Outside article").click();
   await page.getByText("Billing").click();
-  await page.evaluate(() => window.open("mailto:fixture@example.test", "_blank"));
+  await page.getByText("Plain outside link").evaluate(link => link.click());
+  await page.getByText("Plain outside link").click();
+  await page.getByText("Email", { exact: true }).click();
+  await page.getByText("Delayed popup", { exact: true }).click();
+  await page.waitForFunction(() => window.fixtureDelayed);
   assert.equal(page.url(), summary);
   assert.deepEqual(await page.evaluate(() => window.fixtureOpens), [
     "https://example.test/article",
     origin + "/admin/billing",
+    "https://example.test/plain",
     "mailto:fixture@example.test",
   ].map((url) => ({ command: "plugin:opener|open_url", url })));
   console.log("Popup link fixtures passed");

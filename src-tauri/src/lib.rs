@@ -1,7 +1,6 @@
 #[cfg(any(target_os = "ios", target_os = "macos"))]
 use tauri::Manager;
 use tauri::Url;
-use tauri_plugin_opener::OpenerExt;
 
 #[cfg(target_os = "android")]
 mod android_text_size;
@@ -38,6 +37,16 @@ fn is_startup_page(url: &Url) -> bool {
         && url.port().is_none()
         && matches!(url.path(), "/" | "/index.html")
         && url.query().is_none()
+}
+
+fn is_youtube_player(url: &Url) -> bool {
+    url.scheme() == "https"
+        && url.port_or_known_default() == Some(443)
+        && matches!(
+            url.host_str(),
+            Some("www.youtube.com" | "www.youtube-nocookie.com")
+        )
+        && url.path().starts_with("/embed/")
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -104,16 +113,10 @@ pub fn run() {
     );
     let navigation = tauri::plugin::Builder::<_, ()>::new("dcamp-navigation")
         .js_init_script(script)
-        .on_navigation(|webview, url| {
-            if is_dcamp_origin(url) || is_startup_page(url) {
-                return true;
-            }
-            if matches!(url.scheme(), "https" | "http" | "mailto" | "tel") {
-                if let Err(error) = webview.opener().open_url(url.as_str(), None::<&str>) {
-                    eprintln!("Couldn't open external link: {error}");
-                }
-            }
-            false
+        .on_navigation(|_, url| {
+            // WebKit reports frame loads here too. Only the frontend's trusted
+            // link activation handler should ask the OS to open a browser.
+            is_dcamp_origin(url) || is_startup_page(url) || is_youtube_player(url)
         })
         .build();
 
@@ -161,4 +164,30 @@ pub fn run() {
         .plugin(navigation)
         .run(tauri::generate_context!())
         .expect("couldn't run dcamp prototype");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allows_youtube_player_navigation_without_allowing_other_pages() {
+        for (input, allowed) in [
+            ("https://www.youtube.com/embed/Video123", true),
+            (
+                "https://www.youtube-nocookie.com/embed/Video123?autoplay=1",
+                true,
+            ),
+            ("https://www.youtube.com/watch?v=Video123", false),
+            ("https://www.youtube.com.example.org/embed/Video123", false),
+            ("https://www.youtube.com:8443/embed/Video123", false),
+            ("http://www.youtube.com/embed/Video123", false),
+        ] {
+            assert_eq!(
+                is_youtube_player(&Url::parse(input).unwrap()),
+                allowed,
+                "{input}"
+            );
+        }
+    }
 }
