@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
+import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const searchPath = "/dcamp/search";
@@ -61,11 +62,12 @@ const messageRequests = [];
 const resolveRequests = [];
 
 const android = await connectAndroidFixture();
-const browser = android?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const native = android ?? await launchWindowsFixture();
+const browser = native?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 try {
-  const page = android?.page ?? await browser.newPage({ serviceWorkers: "block" });
+  const page = native?.page ?? await browser.newPage({ serviceWorkers: "block" });
   const frontend = ["dcamp-back-navigation.js", "dcamp-search-history.js"];
-  if (!android) await page.addInitScript({ content: frontend.map(name =>
+  if (!native) await page.addInitScript({ content: frontend.map(name =>
     readFileSync(new URL(`../frontend/${name}`, import.meta.url), "utf8")).join("\n") });
   page.setDefaultTimeout(5000);
   const pageErrors = [];
@@ -241,6 +243,6 @@ try {
   console.log("Stale topic and reply links both recovered through an all-time search.");
   console.log("Every browser request was fulfilled locally or blocked.");
 } finally {
-  if (android) await android.close();
+  if (native) await native.close();
   else await browser.close();
 }

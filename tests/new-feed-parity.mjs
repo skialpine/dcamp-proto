@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
+import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const homePath = "/dcamp/";
@@ -76,15 +77,16 @@ const apiFixtures = {
 };
 
 const android = await connectAndroidFixture();
-const browser = android?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const native = android ?? await launchWindowsFixture();
+const browser = native?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 try {
-  const page = android?.page ?? await browser.newPage({ serviceWorkers: "block" });
+  const page = native?.page ?? await browser.newPage({ serviceWorkers: "block" });
   page.setDefaultTimeout(5000);
   const pageErrors = [];
   const writeRequests = [];
   const markedRead = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  if (!android) {
+  if (!native) {
     await page.addInitScript({ path: "frontend/dcamp-new-undo.js" });
     await page.addInitScript({ path: "frontend/dcamp-back-navigation.js" });
   }
@@ -275,6 +277,6 @@ try {
   console.log("New opened the exact first unread reply, restored the neighboring row on Back, and passed pagination and Undo.");
 } finally {
   returnRefresh.resolve();
-  if (android) await android.close();
+  if (native) await native.close();
   else await browser.close();
 }

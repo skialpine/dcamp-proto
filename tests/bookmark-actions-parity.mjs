@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
+import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
 
 const origin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
@@ -49,11 +50,12 @@ const writes = [];
 const unexpectedWrites = [];
 const pageErrors = [];
 const android = await connectAndroidFixture();
-const browser = android?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const native = android ?? await launchWindowsFixture();
+const browser = native?.browser ?? await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 try {
-  const context = android?.page.context() ?? await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 260 } });
-  const routes = android?.page ?? context;
-  if (!android) await context.addInitScript({
+  const context = native?.page.context() ?? await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 260 } });
+  const routes = native?.page ?? context;
+  if (!native) await context.addInitScript({
     content: readFileSync(new URL("../frontend/dcamp-back-navigation.js", import.meta.url), "utf8"),
   });
   await routes.routeWebSocket("**/*", (socket) => socket.close());
@@ -115,7 +117,8 @@ try {
 
   context.setDefaultTimeout(5000);
   context.on("weberror", (error) => pageErrors.push(error.error().message));
-  let page = android?.page ?? await context.newPage();
+  const page = native?.page ?? await context.newPage();
+  if (native && !android) await page.setViewportSize({ width: 390, height: 260 });
   const check = expect.configure({ timeout: 5000 });
   const topicDetail = () => page.locator(".msg-detail");
   const replyDetail = () => page.locator(`#c-${reply.id}`);
@@ -181,7 +184,7 @@ try {
   await checkList(true, true);
   const replyTitle = `Comment on: ${topic.subject}`;
   async function openFullPageBookmark(title) {
-    if (android) {
+    if (native) {
       await bookmarkLink(title).click();
       return page;
     }
@@ -194,6 +197,9 @@ try {
   await check(replyPage.locator(".comment.flash")).toHaveAttribute("id", `c-${reply.id}`);
   if (android) {
     android.back();
+    await check(page).toHaveURL(origin + bookmarksPath);
+  } else if (native) {
+    await page.getByRole("button", { name: "Go back", exact: true }).press("Enter");
     await check(page).toHaveURL(origin + bookmarksPath);
   } else await replyPage.close();
   await checkList(true, true);
@@ -241,7 +247,7 @@ try {
     [0, 1], [reply.id, 1], [reply.id, 0], [reply.id, 1], [0, 0], [reply.id, 0],
   ], "exact topic and reply bookmark writes");
 } finally {
-  if (android) await android.close();
+  if (native) await native.close();
   else await browser.close();
   assert.deepEqual(unexpectedWrites, [], "unexpected write attempts");
   assert.deepEqual(pageErrors, [], "uncaught browser errors");
