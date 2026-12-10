@@ -1,5 +1,10 @@
+#import <TargetConditionals.h>
+#if TARGET_OS_OSX
+#import <AppKit/AppKit.h>
+#else
 #import <BackgroundTasks/BackgroundTasks.h>
 #import <UIKit/UIKit.h>
+#endif
 #import <UserNotifications/UserNotifications.h>
 #import <WebKit/WebKit.h>
 
@@ -9,9 +14,27 @@ static NSString *const deliveredKey = @"DcampNotificationPollDelivered";
 static NSString *const api = @"https://decentespresso.com/support/dcamp/api.adp";
 static NSString *const notificationPrefix = @"dcamp.poll.";
 static void (*openRoute)(const char *);
+#if TARGET_OS_OSX
+static NSBackgroundActivityScheduler *scheduler;
+#else
 static bool registered;
+#endif
+static const NSTimeInterval refreshInterval = 15 * 60;
 static NSUInteger configuration;
 static int status; // 0 off, 1 requesting permission, 2 scheduled, 3 denied, 4 unavailable
+
+static bool supportsNotifications(void) {
+#if TARGET_OS_OSX
+    if (@available(macOS 10.14, *)) return true;
+    return false;
+#else
+    return true;
+#endif
+}
+
+#if TARGET_OS_OSX
+#pragma clang attribute push(__attribute__((availability(macos, introduced=10.14))), apply_to = any(function, objc_interface))
+#endif
 
 static NSString *memberID(id value) {
     if ([value isKindOfClass:NSNumber.class]) value = [value stringValue];
@@ -35,15 +58,36 @@ static void clearNotifications(void) {
     }];
 }
 
+static bool isInBackground(void) {
+#if TARGET_OS_OSX
+    return !NSApp.isActive || !NSApp.keyWindow.isVisible || NSApp.keyWindow.isMiniaturized;
+#else
+    return UIApplication.sharedApplication.applicationState == UIApplicationStateBackground;
+#endif
+}
+
+static void refresh(void (^completed)(BOOL), void (^onExpire)(dispatch_block_t));
+
+static void cancelSchedule(void) {
+#if TARGET_OS_OSX
+    [scheduler invalidate];
+    scheduler = nil;
+#else
+    [BGTaskScheduler.sharedScheduler cancelTaskRequestWithIdentifier:taskID];
+#endif
+}
+
+#if !TARGET_OS_OSX
 static bool schedule(void) {
     if (!registered) return false;
     BGAppRefreshTaskRequest *request = [[BGAppRefreshTaskRequest alloc] initWithIdentifier:taskID];
-    request.earliestBeginDate = [NSDate dateWithTimeIntervalSinceNow:15 * 60];
+    request.earliestBeginDate = [NSDate dateWithTimeIntervalSinceNow:refreshInterval];
     NSError *error = nil;
     if ([BGTaskScheduler.sharedScheduler submitTaskRequest:request error:&error]) return true;
     NSLog(@"dcamp could not schedule notification refresh (%@ %ld)", error.domain, (long)error.code);
     return false;
 }
+#endif
 
 @interface DcampPollDelegate : NSObject <NSURLSessionTaskDelegate, UNUserNotificationCenterDelegate>
 @end
@@ -70,7 +114,7 @@ static bool schedule(void) {
 }
 @end
 
-static DcampPollDelegate *delegate;
+static id delegate;
 
 static void get(NSURLSession *session, NSDictionary *headers, NSString *action,
                 void (^completion)(NSDictionary *)) {
@@ -107,14 +151,13 @@ static NSDictionary *cookieHeaders(NSArray<NSHTTPCookie *> *cookies) {
     return [NSHTTPCookie requestHeaderFieldsWithCookies:matching];
 }
 
-static void refresh(BGAppRefreshTask *task) {
+static void refresh(void (^completed)(BOOL), void (^onExpire)(dispatch_block_t)) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSString *member = [defaults stringForKey:memberKey];
-    if (!member) {
-        [task setTaskCompletedWithSuccess:YES];
+    if (!member || !isInBackground()) {
+        completed(YES);
         return;
     }
-    schedule();
 
     NSURLSessionConfiguration *options = NSURLSessionConfiguration.ephemeralSessionConfiguration;
     options.HTTPShouldSetCookies = NO;
@@ -127,12 +170,11 @@ static void refresh(BGAppRefreshTask *task) {
         if (finished) return;
         finished = YES;
         [session invalidateAndCancel];
-        task.expirationHandler = nil;
-        [task setTaskCompletedWithSuccess:success];
+        completed(success);
     };
-    task.expirationHandler = ^{ dispatch_async(dispatch_get_main_queue(), ^{ finish(NO); }); };
+    onExpire(^{ dispatch_async(dispatch_get_main_queue(), ^{ finish(NO); }); });
     BOOL (^valid)(void) = ^{
-        return !finished && started == configuration && UIApplication.sharedApplication.applicationState == UIApplicationStateBackground;
+        return !finished && started == configuration && isInBackground();
     };
 
     UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
@@ -202,18 +244,33 @@ static void refresh(BGAppRefreshTask *task) {
     }];
 }
 
-extern "C" void dcamp_ios_prepare_poll(void (*route)(const char *)) {
+extern "C" void dcamp_apple_prepare_poll(void (*route)(const char *)) {
+    if (!supportsNotifications()) return;
     openRoute = route;
     delegate = [DcampPollDelegate new];
     UNUserNotificationCenter.currentNotificationCenter.delegate = delegate;
+#if !TARGET_OS_OSX
     registered = [BGTaskScheduler.sharedScheduler registerForTaskWithIdentifier:taskID usingQueue:dispatch_get_main_queue()
-        launchHandler:^(__kindof BGTask *task) { refresh((BGAppRefreshTask *)task); }];
+        launchHandler:^(__kindof BGTask *task) {
+            if ([NSUserDefaults.standardUserDefaults stringForKey:memberKey]) schedule();
+            refresh(^(BOOL success) {
+                task.expirationHandler = nil;
+                [task setTaskCompletedWithSuccess:success];
+            }, ^(dispatch_block_t expire) {
+                task.expirationHandler = expire;
+            });
+        }];
     if ([NSUserDefaults.standardUserDefaults stringForKey:memberKey]) status = registered ? 2 : 4;
+#endif
 }
 
-extern "C" int dcamp_ios_poll_status(void) { return status; }
+extern "C" int dcamp_apple_poll_status(void) { return status; }
 
-extern "C" void dcamp_ios_configure_poll(const char *identifier, bool ask) {
+extern "C" void dcamp_apple_configure_poll(const char *identifier, bool ask) {
+    if (!supportsNotifications()) {
+        status = identifier ? 4 : 0;
+        return;
+    }
     NSString *member = identifier ? memberID(@(identifier)) : nil;
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSString *previous = [defaults stringForKey:memberKey];
@@ -221,7 +278,7 @@ extern "C" void dcamp_ios_configure_poll(const char *identifier, bool ask) {
     if (!member || ![member isEqualToString:previous]) {
         [defaults removeObjectForKey:memberKey];
         [defaults removeObjectForKey:deliveredKey];
-        [BGTaskScheduler.sharedScheduler cancelTaskRequestWithIdentifier:taskID];
+        cancelSchedule();
         clearNotifications();
     }
     status = member ? 1 : 0;
@@ -231,10 +288,30 @@ extern "C" void dcamp_ios_configure_poll(const char *identifier, bool ask) {
             if (started != configuration) return;
             if (!allowed) {
                 status = 3;
-                [BGTaskScheduler.sharedScheduler cancelTaskRequestWithIdentifier:taskID];
+                cancelSchedule();
                 return;
             }
             [defaults setObject:member forKey:memberKey];
+#if TARGET_OS_OSX
+            if (!scheduler) {
+                scheduler = [[NSBackgroundActivityScheduler alloc] initWithIdentifier:taskID];
+                scheduler.interval = refreshInterval;
+                scheduler.tolerance = 60;
+                scheduler.repeats = YES;
+                [scheduler scheduleWithBlock:^(NSBackgroundActivityCompletionHandler completeActivity) {
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        refresh(^(BOOL success) {
+                            completeActivity(NSBackgroundActivityResultFinished);
+                        }, ^(dispatch_block_t expire) {
+                            // Bound WebKit cookie lookup as well as the two HTTP requests.
+                            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 25 * NSEC_PER_SEC),
+                                           dispatch_get_main_queue(), expire);
+                        });
+                    });
+                }];
+            }
+            status = 2;
+#else
             [BGTaskScheduler.sharedScheduler getPendingTaskRequestsWithCompletionHandler:^(NSArray<BGTaskRequest *> *pending) {
                 dispatch_async(dispatch_get_main_queue(), ^{
                     if (started != configuration) return;
@@ -251,6 +328,7 @@ extern "C" void dcamp_ios_configure_poll(const char *identifier, bool ask) {
                     status = schedule() ? 2 : 4;
                 });
             }];
+#endif
         });
     };
     UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
@@ -263,3 +341,7 @@ extern "C" void dcamp_ios_configure_poll(const char *identifier, bool ask) {
         }];
     }
 }
+
+#if TARGET_OS_OSX
+#pragma clang attribute pop
+#endif

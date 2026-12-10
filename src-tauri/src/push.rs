@@ -1,18 +1,24 @@
-#[cfg(target_os = "ios")]
+#[cfg(any(
+    target_os = "ios",
+    all(target_os = "macos", not(feature = "remote-notifications"))
+))]
 use std::ffi::{c_char, CStr};
 use std::sync::Mutex;
 use tauri::{plugin::TauriPlugin, Runtime, Webview};
 
 const USE_POLLING: bool = cfg!(all(
-    target_os = "ios",
+    any(target_os = "ios", target_os = "macos"),
     not(feature = "remote-notifications")
 ));
 
-#[cfg(all(target_os = "ios", not(feature = "remote-notifications")))]
+#[cfg(all(
+    any(target_os = "ios", target_os = "macos"),
+    not(feature = "remote-notifications")
+))]
 extern "C" {
-    fn dcamp_ios_prepare_poll(route: unsafe extern "C" fn(*const c_char));
-    fn dcamp_ios_configure_poll(member: *const c_char, ask: bool);
-    fn dcamp_ios_poll_status() -> i32;
+    fn dcamp_apple_prepare_poll(route: unsafe extern "C" fn(*const c_char));
+    fn dcamp_apple_configure_poll(member: *const c_char, ask: bool);
+    fn dcamp_apple_poll_status() -> i32;
 }
 
 #[cfg(feature = "remote-notifications")]
@@ -54,7 +60,10 @@ unsafe extern "C" fn dcamp_push_failure(denied: bool) {
     });
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(
+    target_os = "ios",
+    all(target_os = "macos", not(feature = "remote-notifications"))
+))]
 unsafe extern "C" fn dcamp_push_open(value: *const c_char) {
     if !value.is_null() {
         if let Ok(route) = unsafe { CStr::from_ptr(value) }.to_str() {
@@ -63,7 +72,10 @@ unsafe extern "C" fn dcamp_push_open(value: *const c_char) {
     }
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(
+    target_os = "ios",
+    all(target_os = "macos", not(feature = "remote-notifications"))
+))]
 pub fn prepare() {
     // Called from the mobile entry point on the main thread, before launch.
     #[cfg(feature = "remote-notifications")]
@@ -72,7 +84,7 @@ pub fn prepare() {
     };
     #[cfg(not(feature = "remote-notifications"))]
     unsafe {
-        dcamp_ios_prepare_poll(dcamp_push_open)
+        dcamp_apple_prepare_poll(dcamp_push_open)
     };
 }
 
@@ -207,7 +219,10 @@ fn take_route<R: Runtime>(webview: Webview<R>) -> Result<Option<String>, String>
     Ok(PENDING_ROUTE.lock().unwrap().take())
 }
 
-#[cfg(all(target_os = "ios", not(feature = "remote-notifications")))]
+#[cfg(all(
+    any(target_os = "ios", target_os = "macos"),
+    not(feature = "remote-notifications")
+))]
 #[tauri::command]
 fn configure_poll<R: Runtime>(
     webview: Webview<R>,
@@ -225,7 +240,7 @@ fn configure_poll<R: Runtime>(
         .transpose()?;
     webview
         .run_on_main_thread(move || unsafe {
-            dcamp_ios_configure_poll(
+            dcamp_apple_configure_poll(
                 member.as_ref().map_or(std::ptr::null(), |id| id.as_ptr()),
                 ask,
             );
@@ -233,14 +248,17 @@ fn configure_poll<R: Runtime>(
         .map_err(|error| error.to_string())
 }
 
-#[cfg(all(target_os = "ios", not(feature = "remote-notifications")))]
+#[cfg(all(
+    any(target_os = "ios", target_os = "macos"),
+    not(feature = "remote-notifications")
+))]
 #[tauri::command]
 async fn poll_status<R: Runtime>(webview: Webview<R>) -> Result<i32, String> {
     check_origin(&webview)?;
     let (sender, mut receiver) = tauri::async_runtime::channel(1);
     webview
         .run_on_main_thread(move || {
-            let _ = sender.try_send(unsafe { dcamp_ios_poll_status() });
+            let _ = sender.try_send(unsafe { dcamp_apple_poll_status() });
         })
         .map_err(|error| error.to_string())?;
     receiver
@@ -253,7 +271,11 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     let builder = tauri::plugin::Builder::new("dcamp-push").js_init_script(format!(
         "(() => {{ const dcampPushPlatform = '{}';\n{}\n}})();",
         if USE_POLLING {
-            "poll"
+            if cfg!(target_os = "macos") {
+                "mac-poll"
+            } else {
+                "poll"
+            }
         } else if cfg!(target_os = "android") {
             "fcm"
         } else {
@@ -261,7 +283,10 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         },
         include_str!("push.js")
     ));
-    #[cfg(all(target_os = "ios", not(feature = "remote-notifications")))]
+    #[cfg(all(
+        any(target_os = "ios", target_os = "macos"),
+        not(feature = "remote-notifications")
+    ))]
     let builder = builder.invoke_handler(tauri::generate_handler![
         configure_poll,
         poll_status,

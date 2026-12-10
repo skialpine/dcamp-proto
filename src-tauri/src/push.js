@@ -2,7 +2,8 @@
   if (location.origin !== "https://decentespresso.com" ||
       !/^\/dcamp(?:\/|$)/.test(location.pathname)) return;
 
-  const backgroundPolling = dcampPushPlatform === "poll";
+  const macPolling = dcampPushPlatform === "mac-poll";
+  const backgroundPolling = dcampPushPlatform === "poll" || macPolling;
   const api = new URL("/support/dcamp/api.adp", location.origin);
   const preferenceKey = "dcamp_prototype_push_member";
   const bindingKey = "dcamp_prototype_push_binding";
@@ -156,8 +157,14 @@
   window.fetch = async (input, options) => {
     const url = new URL(input instanceof Request ? input.url : input, location.href);
     const method = options?.method ?? (input instanceof Request ? input.method : "GET");
-    if (url.origin === api.origin && url.pathname === api.pathname &&
-        url.searchParams.get("action") === "auth_logout" && method.toUpperCase() === "POST") {
+    const isNotificationAPI = url.origin === api.origin && url.pathname === api.pathname;
+    const action = url.searchParams.get("action");
+    if (macPolling && isNotificationAPI && action === "notif_poll" && method.toUpperCase() === "GET" &&
+        registrationStatus === "enabled" && enabledFor(member()) && !document.hasFocus()) {
+      // An inactive Mac window can stay visible in WebKit. Leave its queue for the native check.
+      return Response.json({ ok: true, items: [] });
+    }
+    if (isNotificationAPI && action === "auth_logout" && method.toUpperCase() === "POST") {
       const id = member();
       loggingOut = true;
       await running;
@@ -202,9 +209,13 @@
       const state = enabledFor(id) ? (nativeMember === id ? registrationStatus : "pending") : "";
       const pollMessage = {
         pending: "Checking permission for background notifications…",
-        enabled: "Background notifications are enabled. iOS chooses when to check.",
+        enabled: macPolling
+          ? "Background notifications are enabled while dcamp is running."
+          : "Background notifications are enabled. iOS chooses when to check.",
         permission_denied: "Notification permission is off. Allow notifications in system settings, then retry.",
-        native_failed: "Couldn’t schedule background notifications. Check Background App Refresh in system settings, then retry.",
+        native_failed: macPolling
+          ? "Couldn’t schedule background notifications. Try again."
+          : "Couldn’t schedule background notifications. Check Background App Refresh in system settings, then retry.",
       }[state];
       const message = settingError || (backgroundPolling ? pollMessage : {
         pending: "Waiting for device notification registration…",

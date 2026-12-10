@@ -1,18 +1,26 @@
 fn main() {
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {
-        println!("cargo:rustc-link-lib=framework=BackgroundTasks");
-        let source = if std::env::var_os("CARGO_FEATURE_REMOTE_NOTIFICATIONS").is_some() {
+    let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let remote = std::env::var_os("CARGO_FEATURE_REMOTE_NOTIFICATIONS").is_some();
+    if os == "ios" || (os == "macos" && !remote) {
+        if os == "ios" {
+            println!("cargo:rustc-link-lib=framework=BackgroundTasks");
+            println!("cargo:rustc-link-lib=framework=UserNotifications");
+        } else {
+            println!("cargo:rustc-link-arg=-Wl,-weak_framework,UserNotifications");
+            println!("cargo:rustc-link-lib=framework=AppKit");
+            println!("cargo:rustc-link-lib=framework=WebKit");
+        }
+        let source = if remote {
             "src/ios_push.mm"
         } else {
-            "src/ios_notification_poll.mm"
+            "src/apple_notification_poll.mm"
         };
         println!("cargo:rerun-if-changed={source}");
-        println!("cargo:rustc-link-lib=framework=UserNotifications");
         cc::Build::new()
             .cpp(true)
             .flag("-fobjc-arc")
             .file(source)
-            .compile("dcamp_ios_push");
+            .compile("dcamp_apple_notifications");
     }
 
     tauri_build::try_build(

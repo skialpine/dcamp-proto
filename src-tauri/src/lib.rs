@@ -14,10 +14,8 @@ mod macos_push;
 mod pull_to_refresh;
 #[cfg(any(
     target_os = "ios",
-    all(
-        feature = "remote-notifications",
-        any(target_os = "macos", target_os = "android")
-    )
+    target_os = "macos",
+    all(feature = "remote-notifications", target_os = "android")
 ))]
 mod push;
 #[cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))]
@@ -90,7 +88,10 @@ fn is_youtube_player(url: &Url) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    #[cfg(target_os = "ios")]
+    #[cfg(any(
+        target_os = "ios",
+        all(target_os = "macos", not(feature = "remote-notifications"))
+    ))]
     push::prepare();
     #[cfg(all(feature = "remote-notifications", target_os = "macos"))]
     macos_push::prepare();
@@ -193,10 +194,8 @@ pub fn run() {
         .plugin(ios_share_inbox::init());
     #[cfg(any(
         target_os = "ios",
-        all(
-            feature = "remote-notifications",
-            any(target_os = "macos", target_os = "android")
-        )
+        target_os = "macos",
+        all(feature = "remote-notifications", target_os = "android")
     ))]
     let builder = builder.plugin(push::plugin());
     #[cfg(any(target_os = "ios", target_os = "macos"))]

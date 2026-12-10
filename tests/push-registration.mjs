@@ -28,6 +28,9 @@ async function fixture(run, platform = "apns") {
       if (request.method() === "GET" && url.href === "https://decentespresso.com/fixture.css") {
         return route.fulfill({ contentType: "text/css", body: css });
       }
+      if (request.method() === "GET" && url.searchParams.get("action") === "notif_poll") {
+        return route.fulfill({ json: { ok: true, items: [{ id: 3 }] } });
+      }
       if (request.method() === "POST" && url.pathname === "/support/dcamp/api.adp") {
         const action = url.searchParams.get("action");
         writes.push([action, Object.fromEntries(new URLSearchParams(request.postData() ?? ""))]);
@@ -191,3 +194,24 @@ test("iOS polling uses the same settings and tap routing without registering a p
   assert.deepEqual(await page.evaluate(() => window.pollConfiguration.at(-1)), { member: null, ask: false });
   assert.deepEqual(writes, [["auth_logout", {}]]);
 }, "poll"));
+
+test("an inactive Mac leaves its queue for the native check only while device notifications are enabled", () => fixture(async ({
+  page, enable, disable, status,
+}) => {
+  const checkQueue = (focused) => page.evaluate(async (focused) => {
+    document.hasFocus = () => focused;
+    const response = await fetch("/support/dcamp/api.adp?action=notif_poll");
+    return (await response.json()).items;
+  }, focused);
+  assert.deepEqual(await checkQueue(false), [{ id: 3 }]);
+  await enable.click();
+  await page.evaluate(() => {
+    window.nativePollStatus = 2;
+    window.pollPush();
+  });
+  await status("Background notifications are enabled while dcamp is running");
+  assert.deepEqual(await checkQueue(false), []);
+  assert.deepEqual(await checkQueue(true), [{ id: 3 }]);
+  await disable.click();
+  assert.deepEqual(await checkQueue(false), [{ id: 3 }]);
+}, "mac-poll"));
