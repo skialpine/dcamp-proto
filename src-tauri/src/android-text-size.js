@@ -1,10 +1,7 @@
 (() => {
   if (typeof dcampForumPage === "boolean" ? !dcampForumPage :
       location.origin !== "https://decentespresso.com") return;
-  const choices = [
-    ["system", "Follow Android"], ["small", "Small"], ["standard", "Standard"],
-    ["large", "Large"], ["extraLarge", "Extra large"], ["extraExtraLarge", "Extra extra large"],
-  ];
+  const choices = mobileTextSizeChoices("Follow Android");
   const invoke = (choice) =>
     window.__TAURI_INTERNALS__.invoke("plugin:dcamp-android-text-size|text_size", { choice });
 

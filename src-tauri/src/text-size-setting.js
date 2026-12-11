@@ -1,3 +1,14 @@
+function mobileTextSizeChoices(systemLabel) {
+  return [
+    ["system", systemLabel, null],
+    ["small", "Small", 15],
+    ["standard", "Standard", 17],
+    ["large", "Large", 19],
+    ["extraLarge", "Extra large", 23],
+    ["extraExtraLarge", "Extra extra large", 28],
+  ];
+}
+
 function mountTextSizeSetting(id, choices, { announce = false } = {}) {
   const settings = document.querySelector("#app .set-page");
   if (!settings || settings.querySelector(`#${id}`)) return;

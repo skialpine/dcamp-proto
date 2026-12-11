@@ -3,14 +3,7 @@
       location.origin !== "https://decentespresso.com") return;
 
   const preferenceKey = "dcamp_prototype_ios_text_size";
-  const choices = [
-    ["system", "Follow iOS", null],
-    ["small", "Small", 15],
-    ["standard", "Standard", 17],
-    ["large", "Large", 19],
-    ["extraLarge", "Extra large", 23],
-    ["extraExtraLarge", "Extra extra large", 28],
-  ];
+  const choices = mobileTextSizeChoices("Follow iOS");
   let preference = "system";
   try {
     const saved = localStorage.getItem(preferenceKey);

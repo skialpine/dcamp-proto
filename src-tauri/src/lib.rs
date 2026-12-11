@@ -39,27 +39,24 @@ const DCAMP_LANGUAGE_HOSTS: &[&str] = &[
     "zh-hant.decentespresso.com",
 ];
 
+fn is_dcamp_path(path: &str) -> bool {
+    matches!(path, "/dcamp" | "/support/dcamp")
+        || path.starts_with("/dcamp/")
+        || path.starts_with("/support/dcamp/")
+}
+
 fn is_localized_dcamp_page(url: &Url) -> bool {
     url.scheme() == "https"
         && url.port_or_known_default() == Some(443)
         && url
             .host_str()
             .is_some_and(|host| DCAMP_LANGUAGE_HOSTS.contains(&host))
-        && (matches!(
-            url.path(),
-            "/dcamp" | "/langswitch" | "/langaccept" | "/support/dcamp"
-        )
-            || url.path().starts_with("/dcamp/")
-            || url.path().starts_with("/support/dcamp/"))
+        && (is_dcamp_path(url.path()) || matches!(url.path(), "/langswitch" | "/langaccept"))
 }
 
 #[cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))]
 fn is_dcamp_command_page(url: &Url) -> bool {
-    let path = url.path();
-    (is_dcamp_origin(url) || is_localized_dcamp_page(url))
-        && (matches!(path, "/dcamp" | "/support/dcamp")
-            || path.starts_with("/dcamp/")
-            || path.starts_with("/support/dcamp/"))
+    (is_dcamp_origin(url) || is_localized_dcamp_page(url)) && is_dcamp_path(url.path())
 }
 
 fn dcamp_forum_page_guard() -> String {

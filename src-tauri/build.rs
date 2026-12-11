@@ -15,20 +15,10 @@ fn main() {
         } else {
             "src/apple_notification_poll.mm"
         };
-        println!("cargo:rerun-if-changed={source}");
-        cc::Build::new()
-            .cpp(true)
-            .flag("-fobjc-arc")
-            .file(source)
-            .compile("dcamp_apple_notifications");
+        compile_objcxx(source, "dcamp_apple_notifications");
     }
     if os == "ios" {
-        println!("cargo:rerun-if-changed=src/ios_new_undo.mm");
-        cc::Build::new()
-            .cpp(true)
-            .flag("-fobjc-arc")
-            .file("src/ios_new_undo.mm")
-            .compile("dcamp_ios_new_undo");
+        compile_objcxx("src/ios_new_undo.mm", "dcamp_ios_new_undo");
     }
 
     tauri_build::try_build(
@@ -63,4 +53,13 @@ fn main() {
             ),
     )
     .expect("couldn't configure dcamp native commands");
+}
+
+fn compile_objcxx(source: &str, archive: &str) {
+    println!("cargo:rerun-if-changed={source}");
+    cc::Build::new()
+        .cpp(true)
+        .flag("-fobjc-arc")
+        .file(source)
+        .compile(archive);
 }
