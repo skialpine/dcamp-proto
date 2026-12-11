@@ -2,6 +2,8 @@
 
 The proposed code changes describe work for the shared SPA. The backlog was reviewed against JavaScript v425, CSS v255 and the corresponding entry document. All nine assets were compared by content hash. This deployment adds per-message DM actions and fixes DM table striping. The remaining entries were reviewed against the changed source and their existing runtime checks still apply. See the [pinned SPA snapshot](baseline/README.md#spa-source-snapshot).
 
+A compatibility review compared the live v430 JavaScript and v257 CSS with the pinned v425/v255 snapshot. All nine assets were compared by content. The HTML and the two dcamp assets changed. The suite ran against the live assets in a temporary checkout with the current prototype code. The observations below refer to that live build. The pinned fixtures remain on v425/v255.
+
 ## Keep striped tables readable in sent direct messages
 
 A pasted table in a sent direct message inherits white text from the sender's blue bubble. The table stylesheet gives every second body row a light background while leaving that text white. The header and odd rows stay readable, and the even-row text is still present.
@@ -26,6 +28,8 @@ The iOS 27.3 WebKit trace showed that Bold and Italic received touch events with
 
 ## Share the live-message scroll rule between Chat and DMs
 
+Delivered in v430. Both views use `nearBottom` for incoming updates. The current Chat and DM fixtures passed against v430.
+
 In snapshot v425, `viewChat` uses its local `atBottom()` helper before appending incoming lines. `viewPings` repeats the same 80-pixel calculation in its stream timer and normal update handler. A change to the threshold would currently require three edits to keep readers anchored consistently.
 
 ### Proposed code change
@@ -42,6 +46,8 @@ In `setupTrix`, after native input and Trix-rendered edits such as Return, compa
 
 ## Keep the forum available when leaving through the account menu
 
+Delivered in v430. Both entries are real links, and the prototype’s general link handler accepts both destinations. Verify return to the same thread in an installed shell.
+
 The account menu's **Go back to /support** and **Decent Website** actions replace the current page through `location.href`. In a native shell this can remove the forum toolbar that a member needs to return. Use links for these destinations so browsers can offer their standard link controls and native shells can present a dismissible browser. Verify both actions and return to the same topic and scroll position. The native prototype hands off these two account menu destinations without navigating away from the forum.
 
 ### Proposed code change
@@ -49,6 +55,8 @@ The account menu's **Go back to /support** and **Decent Website** actions replac
 In `paintMeMenu`, let a menu item carry either a callback or a fixed `href`. Render the Support and Decent Website entries as `<a class="me-item" href="/support/">…</a>` and `<a class="me-item" href="/">…</a>`. Close the menu on activation and leave the anchor's default action intact so modifier clicks and native navigation handlers work. Keep commands such as Log out as buttons.
 
 ## Bind the rendered DM composer to the selected conversation
+
+v430 adds the per-open guard and stamps `.ping-thread[data-convo]`. The current share fixture passed. The prototype share picker still matches visible names and can adopt the new attribute.
 
 In `viewPings.openThread`, the SPA checks which conversation is opening before fetching `dm_thread`, then renders the response without rechecking. A late response can render an older conversation. The prototype share picker also matches the rendered names, which are not unique. The insertion is into a local draft and no message is sent automatically. This was identified in the pinned source and has not been reproduced on a device.
 
@@ -82,6 +90,8 @@ Add a dedicated `/dcamp/new` route and dispatch it directly to a view that mount
 
 ## Improve sign-in form semantics for password managers
 
+v430 implements the label and autocomplete changes. Actual password autofill in Safari and 1Password on the Mac prototype remains unverified.
+
 1Password Universal Autofill failed in the macOS prototype while the same setup worked in other apps. The hosted sign-in form exposes an unnamed email field in macOS accessibility and marks it as `autocomplete="email"`, although the value is the account username. Associate each visible label with its input and use `autocomplete="username"` for the email step. Preserve `autocomplete="current-password"` on the password step.
 
 Test both steps with 1Password Universal Autofill in the macOS shell and with browser autofill in Safari. This markup correction is worth verifying independently of the reported 1Password field-detection issue in another macOS WKWebView app.
@@ -95,6 +105,8 @@ The corrected fields still did not autofill in the Mac prototype. The Mac-specif
 In `renderLogin`, pair each form label with an input ID. On the email step use `<label for="login-email">…</label><input id="login-email" type="email" name="email" autocomplete="username" …>`. On the password step use an explicit password label and keep `autocomplete="current-password"`. Make sure the second step still submits the account identifier with the password and preserves the existing sign-in and recovery responses.
 
 ## Let the sidebar and counters follow text size
+
+v430 observes toolbar height, and v257 scales the Activity pill. Confirm dock placement and remaining unread counters with large text on iPad.
 
 At the largest iPad accessibility text size, unread counts can outgrow their fixed-height badges, and the taller header can overlap the top of a docked panel. Let badges grow with their text and update the sidebar offset whenever the header height changes. Verify at standard and accessibility sizes with New docked and unread counts visible.
 
@@ -124,6 +136,8 @@ Wrap SPA-controlled text-size changes in a capture-and-restore helper. Save a st
 
 ## Start linked replies below the toolbar
 
+v430 adds the direct Commons item route `/dcamp/commons/<kind>/<slug>?c=<id>`. The prototype reply anchor does not recognize it. An intercepted narrow-screen test reached the intended reply but missed the required top alignment by 181 pixels. Extending the prototype route matcher to include that path passed both the new direct-link probe and the existing Commons fixture in the temporary checkout.
+
 New opens a topic at its first unread reply. The hosted SPA centers direct replies, so the beginning of a long reply can be above the iPhone viewport. Align all direct replies just below the toolbar and allow enough page scroll for a short final reply to reach that position. Verify a long reply from New, a short reply from Bookmarks, and a late-loading image above the target. The prototype applies this behavior to direct reply links.
 
 ### Proposed code change
@@ -141,6 +155,8 @@ Have `dm_thread` and `chat` return the ID of the oldest unread message or line f
 Verify on the hosted SPA and in the native apps with a long first unread message, an outgoing DM between unread messages, unread history older than the initial page, and a short first unread message near the bottom. Check entry from New, the conversation list, and Chat, plus an explicit link to a different message and a reopen after the thread is read.
 
 ## Offer retry when a thread fails to load
+
+v430 adds Try again on the original topic and re-enables Load all after failure. The existing retry suite passed with the prototype overlay active. Pull-to-refresh with retained content and expired-session recovery remain separate work.
 
 In an offline fixture, a failed first request for a reply permalink showed a brief warning and left the page on “Loading the page…”. Reloading reached the intended reply. The original iOS client offers **Try again** and retains the linked reply after recovery. Replace the loading state with an error and a retry action that keeps the original reply destination. Verify that retry reaches the exact reply and that Back still returns to the previous screen.
 
@@ -224,6 +240,8 @@ In `viewProject`, show Leave forum only for a joined opt-in regional or roaster 
 
 ## Name settings fields and notification controls for assistive technology
 
+v430 uses label associations and `aria-labelledby`. The controls expose the expected event and channel, but the fixture still assumes punctuation from the prototype fallback. Accept either accessible name form and stub the new optional-features request when refreshing this fixture.
+
 In My settings, Display name and About me have visible labels that are separate from their inputs. The notification checkboxes also lack accessible names identifying the event and channel. Associate the profile labels with their controls and give each notification checkbox a name that includes its row and column.
 
 Verify that the profile fields can be located by their visible labels and that a screen reader announces both the event and channel while tabbing through the notification matrix. Check both posting and read-only member settings. The native prototype adds these names and verifies them in both settings roles. Repeat the check after switching languages so accessible names follow the visible translations.
@@ -242,6 +260,8 @@ If the approved admin test reproduces the issue, update `viewBcNotices` to apply
 
 ## Clear an unread mention when opened from See all activity
 
+v430 wires its own scoped read handler into the full feed. An intercepted test recorded two identical read writes with the prototype overlay active. Disable that fallback when using an upstream build with this handler, and verify that the selected mention clears once. The same upstream handler also clears reaction roundups before their destination loads. See the roundup entry below.
+
 Opening a mention from the bell marks that notification read. Opening the same unread row from the full Activity feed navigates to the destination without sending the row’s read IDs. The shipped iOS app marks the row read from either view. Reuse the bell’s read handler when activating a full-feed row. Verify that only that mention clears, unrelated rows stay unread, and Back restores the updated list. The native overlay now clears a mention when its feed entry can be uniquely identified. Verify the same behavior on a language subdomain after switching languages.
 
 ### Proposed code change
@@ -249,6 +269,8 @@ Opening a mention from the bell marks that notification read. Opening the same u
 In `loadActivityInto`, wire unread row activation to the same scoped read operation as the bell. Reuse the ID and reaction-roundup handling in `bellRead` and allow the shared read operation to reject so the caller can tell whether it succeeded. Refresh unread counts and update the affected row after the write succeeds. Keep the anchor's normal behavior for opening its destination and preserve unread state if the request fails.
 
 ## Announce reaction counts and selection
+
+v430 sets the count label and pressed state in `boostsHtml`. Verify the spoken label and reaction rerender in a localized screen-reader session.
 
 The shipped iOS app announces each reaction once with its total count and whether the member selected it. Add the equivalent accessible name and pressed state when the SPA renders reaction buttons. Verify a selected reaction, a repeated text note, and an emoji with an overflow count. The native prototype adds these attributes to the hosted page on the English and supported language sites. Repeat the selection and rerender check after switching languages.
 
@@ -263,3 +285,10 @@ The offline New fixture reliably reports `ResizeObserver loop completed with und
 ### Proposed code change
 
 Trace which observer in the pinned `dcamp.js` schedules another layout change during its callback. If it is the topic action cluster's `fit` callback, skip writes that leave its measured state unchanged and defer layout-changing writes to the next animation frame. Verify New → topic → Back in WebKit with both default and larger text, preserving action placement, reply alignment, and list restoration. The fixture should continue reporting unexpected page errors.
+
+
+## Keep new reaction markers when opening a roundup from Activity
+
+Against v430, the current Activity fixture lost the new reaction markers on the first visit. The read in `loadActivityInto` can reach the server before the new Reactions page requests `reactions_feed`.
+
+Leave the roundup read in `viewReactions` after it renders the fetched groups. Keep scoped mention reads in `loadActivityInto`. Verify that opening an unread roundup displays new markers on the first visit, clears the bell count, and removes the markers on reload.
