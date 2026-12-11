@@ -68,17 +68,6 @@
       if (!scroll || scroll === boundScroll) return;
       boundScroll = scroll;
 
-      const editor = scroll.parentElement.querySelector(".ping-compose trix-editor");
-      if (editor?.textContent.trim() || editor?.querySelector("figure")) {
-        // The hosted thread focuses its composer from a timer. With a restored
-        // draft, iOS can leave that editor focused without showing the keyboard.
-        const focus = editor.focus.bind(editor);
-        editor.focus = (...args) => {
-          if (args.length) return focus(...args);
-          delete editor.focus;
-        };
-      }
-
       // The SPA restores the scroll position from when its history request
       // started. Capture the position when the response actually prepends.
       const insertBefore = scroll.insertBefore.bind(scroll);

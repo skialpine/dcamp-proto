@@ -89,6 +89,9 @@ function createTextScaler(readScale) {
     if (scale !== 1) {
       for (const element of document.body.querySelectorAll("*")) {
         if (!(element instanceof HTMLElement) || element.matches("script, style, noscript")) continue;
+        // Trix reconciles its editable DOM and restores the selection when it
+        // finds changes. Scale the editor itself so its draft can inherit.
+        if (element.parentElement?.closest("trix-editor")) continue;
         const hasText = [...element.childNodes].some(node =>
           node.nodeType === Node.TEXT_NODE && node.textContent.trim()
         );

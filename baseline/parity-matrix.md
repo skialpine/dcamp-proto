@@ -239,6 +239,8 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 
 - Compact iPhone DM actions: after the user could open the three-dot menu but Edit did nothing, the prototype extended completed-touch handling to the message menu and inline editor buttons. An offline WebKit fixture opens the menu, opens the existing message in Edit, and cancels using touch events without a synthesized click or a write request. Physical verification remains open.
 
+- Compact iPhone DM jump after restart: the physical debugger traced repeated font-marker and style writes to formatted draft text, followed by Trix replacing that content and rebuilding its selection. The snap reproduced without a touch. A live experiment prevented scaling writes into Trix descendants while retaining the editor's font scale and the draft. Programmatic scrolling held its position, and the user confirmed touch scrolling worked. The shared scaler now lets draft descendants inherit the editor size. The installed fix still needs a cold-restart check on the physical iPhone.
+
 ### Test cases to carry over from the original iOS client
 
 - Use the existing intercepted SPA data for signed-in desktop checks. Follow the original client's offline UI-test pattern: launch the actual app with a fresh test session, exercise user-visible controls, and keep fixture traffic isolated from production. Keep the release-package sign-in smoke check as a separate job.

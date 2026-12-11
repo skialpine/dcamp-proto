@@ -320,7 +320,6 @@ try {
       if (simulateIphone) {
         const restored = thread.locator(".ping-compose trix-editor");
         await expect(restored).toHaveText("Fixture draft kept unsent");
-        await expect(restored).not.toBeFocused();
         await restored.click();
         await expect(restored).toBeFocused();
         const bold = thread.locator('.ping-compose [data-trix-attribute="bold"]');

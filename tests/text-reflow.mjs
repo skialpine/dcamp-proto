@@ -45,7 +45,7 @@ try {
         <label>Add a comment</label>
         <button class="btn">Add comment with a longer translated label</button>
       </div>
-      <trix-editor contenteditable="true" style="display:block">Unsent test reply</trix-editor>
+      <trix-editor contenteditable="true" style="display:block"><em>Unsent test reply</em></trix-editor>
       <div style="height:500px"></div>
     </main>
     <script>
@@ -69,14 +69,18 @@ try {
   console.log("The same reply stayed under the sticky header when increasing and decreasing text size.");
 
   const editor = page.locator("trix-editor");
+  const draftText = editor.locator("em");
   await editor.focus();
   await editor.evaluate(element => {
     window.scrollBy(0, element.getBoundingClientRect().top - 100);
-    getSelection().setBaseAndExtent(element.firstChild, 7, element.firstChild, 11);
+    const text = element.querySelector("em").firstChild;
+    getSelection().setBaseAndExtent(text, 7, text, 11);
   });
   for (const scale of [2, 1]) {
     await page.evaluate(value => window.setScale(value), scale);
     await expect(editor).toHaveCSS("font-size", `${17 * scale}px`);
+    await expect(draftText).toHaveCSS("font-size", `${17 * scale}px`);
+    await expect(editor.locator("[data-dcamp-native-font-size]")).toHaveCount(0);
     await expect(editor).toBeFocused();
     await expect(editor).toBeInViewport();
     await expect.poll(() => page.evaluate(() => getSelection().toString())).toBe("test");
