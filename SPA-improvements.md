@@ -96,6 +96,8 @@ Wrap SPA-controlled text-size changes in a capture-and-restore helper. Save a st
 
 The new Commons URL exposed a prototype compatibility gap after v425 and by v430. The older centering issue was already present in v425.
 
+A large thread opened from New was reported to land more than ten replies before **Since your last visit** in the prototype. The same live thread has yet to be compared in the browser. In an intercepted v430 fixture, `nfyHref` linked to reply 230 while `viewMessage` placed the divider before reply 241 using the returned `last_visit`. The stock SPA and the prototype both opened reply 230. The prototype only changed where that reply sat in the viewport. For New, compare the feed’s `first_unread_cid` with the thread’s first comment after `last_visit` and use the same read snapshot for both. Verify this on a long thread and keep exact reply links from Search and Bookmarks independent of the unread divider.
+
 v430 adds the direct Commons item route `/dcamp/commons/<kind>/<slug>?c=<id>`. The prototype reply anchor does not recognize it. An intercepted narrow-screen test reached the intended reply but missed the required top alignment by 181 pixels. The prototype now recognizes that path and the Commons fixture verifies top alignment on both route forms.
 
 New opens a topic at its first unread reply. The hosted SPA centers direct replies, so the beginning of a long reply can be above the iPhone viewport. Align all direct replies just below the toolbar and allow enough page scroll for a short final reply to reach that position. Verify a long reply from New, a short reply from Bookmarks, and a late-loading image above the target. The prototype applies this behavior to direct reply links.
