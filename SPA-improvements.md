@@ -130,6 +130,16 @@ New opens a topic at its first unread reply. The hosted SPA centers direct repli
 
 In `viewMessage` → `landOnComment`, use `scrollIntoView({ behavior: "auto", block: "start" })` with `scroll-margin-block-start` set from the toolbar height. Size a trailing spacer only when a final target cannot scroll up to that inset. During late layout shifts, compare the reply's top with the inset and correct the offset while the route still matches and the reader has not scrolled. Apply the path to both reply URL forms and Commons discussion links.
 
+## Start at the oldest unread message across threads
+
+The live `dcamp.js` v430 sends forum topics from New to `first_unread_cid` through `nfyHref`. On a normal topic open, `viewMessage` can also use the first reply after the last-visit divider. Ordinary opens in `viewPings.openThread` and `viewChat` scroll to the newest message. With several unread messages, the reader has to scroll back to find where to start.
+
+### Proposed code change
+
+Have `dm_thread` and `chat` return the ID of the oldest unread message or line for the selected conversation or room, captured before opening clears its unread state. Use `viewMessage`'s order of precedence for explicit links and unread targets. Reuse the existing anchor loading paths to fetch older history when needed, and share the final top-alignment logic between forum replies, DMs, and Chat. Align just below the toolbar in topics and at the top of the message pane in DMs and Chat. With no unread target, keep each screen's existing landing behavior.
+
+Verify on the hosted SPA and in the native apps with a long first unread message, an outgoing DM between unread messages, unread history older than the initial page, and a short first unread message near the bottom. Check entry from New, the conversation list, and Chat, plus an explicit link to a different message and a reopen after the thread is read.
+
 ## Offer retry when a thread fails to load
 
 In an offline fixture, a failed first request for a reply permalink showed a brief warning and left the page on “Loading the page…”. Reloading reached the intended reply. The original iOS client offers **Try again** and retains the linked reply after recovery. Replace the loading state with an error and a retry action that keeps the original reply destination. Verify that retry reaches the exact reply and that Back still returns to the previous screen.
