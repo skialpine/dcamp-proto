@@ -309,6 +309,24 @@ try {
         await expect(restored).not.toBeFocused();
         await restored.click();
         await expect(restored).toBeFocused();
+        const bold = thread.locator('.ping-compose [data-trix-attribute="bold"]');
+        const tapBold = distance => bold.evaluate((button, dx) => {
+          for (const type of ["touchstart", "touchend"]) {
+            const touch = { clientX: type === "touchend" ? dx : 0, clientY: 0 };
+            const event = new Event(type, { bubbles: true, cancelable: true });
+            Object.defineProperties(event, {
+              touches: { value: type === "touchend" ? [] : [touch] },
+              changedTouches: { value: [touch] },
+            });
+            button.dispatchEvent(event);
+          }
+        }, distance);
+        const boldActive = () => restored.evaluate(editor => Boolean(editor.editor.attributeIsActive("bold")));
+        await tapBold(40);
+        assert.equal(await boldActive(), false);
+        await tapBold(0);
+        assert.equal(await boldActive(), true);
+        await tapBold(0);
         await restored.blur();
       }
       assert.deepEqual(await rowIds(), ids(historyThread.messages));

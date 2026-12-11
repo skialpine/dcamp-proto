@@ -33,6 +33,30 @@
     `;
     document.head.append(style);
 
+    let toolbarTap;
+    const toolbarButton = event => event.target.closest?.(".ping-compose trix-toolbar button:not(:disabled)");
+    app.addEventListener("touchstart", event => {
+      toolbarTap = undefined;
+      if (!document.documentElement.hasAttribute("data-dcamp-compact-dm-thread") ||
+          event.touches.length !== 1) return;
+      const button = toolbarButton(event);
+      const touch = event.touches[0];
+      if (button) toolbarTap = { button, x: touch.clientX, y: touch.clientY };
+    }, { passive: true, capture: true });
+    app.addEventListener("touchcancel", () => { toolbarTap = undefined; }, { passive: true, capture: true });
+    app.addEventListener("touchend", event => {
+      const tap = toolbarTap;
+      toolbarTap = undefined;
+      if (!tap || !event.cancelable || event.touches.length || event.changedTouches.length !== 1 ||
+          tap.button !== toolbarButton(event)) return;
+      const touch = event.changedTouches[0];
+      if (Math.hypot(touch.clientX - tap.x, touch.clientY - tap.y) > 10) return;
+      // The physical iPhone delivered touchend without the mouse events Trix expects.
+      event.preventDefault();
+      tap.button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+      tap.button.click();
+    }, { passive: false, capture: true });
+
     let boundScroll;
     const threadChanges = new MutationObserver(() => {
       if (!document.documentElement.hasAttribute("data-dcamp-compact-dm-thread")) return;
