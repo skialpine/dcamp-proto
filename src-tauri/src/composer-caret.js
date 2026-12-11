@@ -15,8 +15,15 @@
         if (document.activeElement !== editor || editor.scrollHeight <= editor.clientHeight) return;
         const selection = document.getSelection();
         if (!selection?.isCollapsed || !editor.contains(selection.anchorNode)) return;
-        const caret = selection.getRangeAt(0).getBoundingClientRect();
-        if (!caret.height) return;
+        let caret = selection.getRangeAt(0).getBoundingClientRect();
+        if (!caret.height) {
+          // After Return, Trix can leave the caret before a placeholder
+          // break. WebKit reports an empty rectangle until the line has text.
+          const lineBreak = selection.anchorNode.childNodes[selection.anchorOffset];
+          if (lineBreak?.nodeName !== "BR") return;
+          caret = lineBreak.getBoundingClientRect();
+          if (!caret.height) return;
+        }
         const top = editor.getBoundingClientRect().top + editor.clientTop;
         const bottom = top + editor.clientHeight;
         if (caret.bottom > bottom) editor.scrollTop += Math.ceil(caret.bottom - bottom);

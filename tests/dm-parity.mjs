@@ -399,6 +399,29 @@ try {
           const top = element.getBoundingClientRect().top + element.clientTop;
           return caret.height > 0 && caret.top >= top - 1 && caret.bottom <= top + element.clientHeight + 1;
         }), { message: "Return in existing text keeps the active line visible" }).toBe(true);
+        await editor.evaluate(element => {
+          const lines = Array.from({ length: 12 }, (_, index) => `<div>Fixture message line ${index}</div>`);
+          element.editor.loadHTML(lines.join(""));
+          const end = element.editor.getDocument().getLength() - 1;
+          element.editor.setSelectedRange(end);
+        });
+        await page.keyboard.press("Enter");
+        const clippedAfterReturn = await editor.evaluate(element => {
+          const { anchorNode, anchorOffset } = getSelection();
+          const lineBreak = anchorNode?.childNodes[anchorOffset];
+          element.scrollTop = 0;
+          const bottom = element.getBoundingClientRect().top + element.clientTop + element.clientHeight;
+          element.dispatchEvent(new Event("trix-change", { bubbles: true }));
+          return lineBreak?.nodeName === "BR" && lineBreak.getBoundingClientRect().bottom > bottom;
+        });
+        assert.equal(clippedAfterReturn, true);
+        await expect.poll(() => editor.evaluate(element => {
+          const { anchorNode, anchorOffset } = getSelection();
+          const lineBreak = anchorNode?.childNodes[anchorOffset];
+          const top = element.getBoundingClientRect().top + element.clientTop;
+          return lineBreak?.nodeName === "BR" &&
+            lineBreak.getBoundingClientRect().bottom <= top + element.clientHeight + 1;
+        }), { message: "Return at the end reveals the blank line before any typing" }).toBe(true);
         await editor.evaluate((element, html) => element.editor.loadHTML(html), originalDraft);
         await editor.blur();
       }

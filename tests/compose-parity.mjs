@@ -301,6 +301,8 @@ try {
   const otherEditor = otherComment.locator(".comment-edit trix-editor");
   await check(otherEditor).toHaveText("Older edit from this tab");
   await otherEditor.fill("Newer edit from a second tab");
+  await check.poll(() => otherTab.evaluate(key => localStorage.getItem(key), editDraftKey))
+    .toContain("Newer edit from a second tab");
   await edit.getByRole("button", { name: "Cancel", exact: true }).click();
   await check(comment.locator(".content")).toHaveText("Final saved edit");
   await openEdit();
