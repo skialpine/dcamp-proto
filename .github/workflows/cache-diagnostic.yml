@@ -76,12 +76,13 @@ jobs:
           log = pathlib.Path(sys.argv[1])
           counts = collections.Counter()
           if log.exists():
-              for line in log.read_text(errors="replace").splitlines():
-                  codes = re.findall(
-                      r"(?i)\b(?:HTTP(?:/\d(?:\.\d)?)?\s+|status(?:[_ -]code)?[\s:=]+(?:Some\()?|response:\s*)([45]\d\d)\b",
-                      line,
-                  )
-                  counts.update(set(codes))
+              with log.open(errors="replace") as lines:
+                  for line in lines:
+                      codes = re.findall(
+                          r"(?i)\b(?:HTTP(?:/\d(?:\.\d)?)?\s+|status(?:[_ -]code)?[\s:=]+(?:Some\()?|response:\s*)([45]\d\d)\b",
+                          line,
+                      )
+                      counts.update(set(codes))
           print("Cache log HTTP error mentions:", dict(sorted(counts.items())) or "none found")
           PY
             } | tee -a "$GITHUB_STEP_SUMMARY"

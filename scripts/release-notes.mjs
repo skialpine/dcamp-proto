@@ -17,8 +17,9 @@ const entries = [...changelog.matchAll(/^## \[([^\]]+)\][^\n]*\n([\s\S]*?)(?=^##
 const entry = entries.find(([, entryVersion]) => entryVersion === version)?.[2]?.trim();
 if (!entry) throw new Error(`Add a CHANGELOG.md entry for ${version} before building the release`);
 
+const sections = entry.split(/(?=^### )/m);
 for (const heading of ["Major changes", "Bug fixes"]) {
-  const block = entry.split(/(?=^### )/m).find(section => section.startsWith(`### ${heading}\n`));
+  const block = sections.find(section => section.startsWith(`### ${heading}\n`));
   if (!block || !/^- \S/m.test(block)) {
     throw new Error(`Release ${version} needs a ${heading} list; use “- None.” if empty`);
   }

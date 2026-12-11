@@ -197,17 +197,26 @@ jobs:
           shopt -s nullglob globstar
           notes=artifacts/dcamp-release-notes/release-notes.md
           test -s "$notes"
+          require_package() {
+            local group="$1"
+            shift
+            if [[ "$#" -ne 1 || ! -f "$1" || ! -s "$1" ]]; then
+              echo "::error::Expected one nonempty package from $group. Found $# matching paths."
+              return 1
+            fi
+            packages+=("$1")
+          }
+
+          packages=()
+          require_package Android-AAB artifacts/dcamp-android-aab/**/*.aab
+          require_package Android-APK artifacts/dcamp-android-apk/**/*.apk
+          require_package iOS artifacts/dcamp-ios-unsigned/**/*.zip
+          require_package Linux artifacts/dcamp-linux-x64/**/*.deb
+          require_package macOS artifacts/dcamp-macos-universal/**/*.dmg
+          require_package Windows artifacts/dcamp-windows-x64/**/*.exe
+          test -s artifacts/dcamp-spa/index.html
           (cd artifacts/dcamp-spa && zip -qr ../../dcamp-spa.zip .)
-          packages=(
-            dcamp-spa.zip
-            artifacts/dcamp-android-aab/**/*.aab
-            artifacts/dcamp-android-apk/**/*.apk
-            artifacts/dcamp-ios-unsigned/**/*.zip
-            artifacts/dcamp-linux-x64/**/*.deb
-            artifacts/dcamp-macos-universal/**/*.dmg
-            artifacts/dcamp-windows-x64/**/*.exe
-          )
-          test "${#packages[@]}" -eq 7
+          packages+=(dcamp-spa.zip)
 
           if draft="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"; then
             if [ "$draft" != true ]; then

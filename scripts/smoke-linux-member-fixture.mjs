@@ -1,16 +1,13 @@
 // The Linux smoke wrapper maps both hosts to loopback and trusts its test certificate.
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:https";
 import { dirname, join } from "node:path";
+import { png } from "../tests/helpers/fixture-png.mjs";
+import { assets, html } from "../tests/helpers/pinned-spa.mjs";
 
 const host = "decentespresso.com";
 const staticHost = "fast.decentespresso.com";
-const readAsset = (name) => readFileSync(new URL(`../baseline/spa/${name}`, import.meta.url));
-const entry = readAsset("index.html").toString();
-const signedOut = "window.DCAMP_AUTHED = 0;";
-if (!entry.includes(signedOut)) throw new Error("Pinned SPA sign-in marker changed");
-const html = entry.replace(signedOut, "window.DCAMP_AUTHED = 1;");
-const assets = new Map([
+const routes = new Map([
   [`${staticHost}/support/dcamp/vendor/trix.css`, "trix.css"],
   [`${staticHost}/css/all.min.css`, "all.min.css"],
   [`${staticHost}/support/dcamp/dcamp.css`, "dcamp.css"],
@@ -19,10 +16,7 @@ const assets = new Map([
   [`${staticHost}/js/data/countries.js`, "countries.js"],
   [`${staticHost}/support/dcamp/dcamp.js`, "dcamp.js"],
   [`${host}/support/dcamp/agent_tools.js`, "agent_tools.js"],
-].map(([path, name]) => [path, {
-  body: readAsset(name),
-  type: name.endsWith(".css") ? "text/css" : "application/javascript",
-}]));
+]);
 
 const member = { id: 1, name: "Fixture Member" };
 const peer = { id: 2, name: "Fixture Peer" };
@@ -118,6 +112,8 @@ const photoName = "dcamp-fixture.png";
 const previewPath = `/fixture/${photoName}`;
 const photoUrl = `https://${host}${previewPath}`;
 const photoPath = join(dirname(DCAMP_LINUX_TLS_CERT), "attachment-fixture", photoName);
+mkdirSync(dirname(photoPath), { recursive: true });
+writeFileSync(photoPath, png);
 let photoUploaded = false;
 const server = createServer({
   key: readFileSync(DCAMP_LINUX_TLS_KEY),
@@ -136,7 +132,7 @@ const server = createServer({
       }).formData();
       const file = form.get("file");
       if (form.get("action") === "upload" && file?.name === photoName &&
-          Buffer.from(await file.arrayBuffer()).equals(readFileSync(photoPath))) {
+          Buffer.from(await file.arrayBuffer()).equals(png)) {
         console.log(`uploaded ${photoName}`);
         photoUploaded = true;
         return send(response, 200, "application/json", JSON.stringify({
@@ -173,7 +169,7 @@ const server = createServer({
   }
   if (requestHost === host && url.pathname === previewPath) {
     console.log("loaded fixture photo preview");
-    return send(response, 200, "image/png", readFileSync(photoPath));
+    return send(response, 200, "image/png", png);
   }
   if (requestHost === host && url.pathname === "/downloads") {
     if (request.headers["user-agent"] === "dcamp-fixture-handler") {
@@ -201,8 +197,11 @@ const server = createServer({
     console.log("page", url.pathname);
     return send(response, 200, "text/html; charset=utf-8", html);
   }
-  const asset = assets.get(requestHost + url.pathname);
-  if (asset) return send(response, 200, asset.type, asset.body);
+  const asset = routes.get(requestHost + url.pathname);
+  if (asset) {
+    const type = asset.endsWith(".css") ? "text/css" : "application/javascript";
+    return send(response, 200, type, assets.get(asset));
+  }
   send(response, 404, "text/plain", "Unknown fixture path");
 });
 server.listen(Number(process.env.DCAMP_LINUX_TLS_PORT ?? 443), "127.0.0.1");

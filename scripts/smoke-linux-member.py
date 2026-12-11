@@ -1,6 +1,5 @@
 """Exercise member navigation through the installed Linux app's accessibility tree."""
 
-import base64
 import os
 import subprocess
 import time
@@ -43,19 +42,20 @@ class Dcamp:
             if role is not None and node.getRole() != role:
                 if not actionable or not node.getState().contains(pyatspi.STATE_FOCUSABLE):
                     return False
-            if name in (node.name or ""):
+            if name and name in (node.name or ""):
                 return True
-            if role is None:
+            if name and role is None:
                 try:
                     return name in node.queryText().getText(0, -1)
                 except NotImplementedError:
                     pass
             return False
 
+        label = name or alternate_name
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if self.app.poll() is not None:
-                raise RuntimeError(f"dcamp exited with {self.app.returncode} waiting for {name}")
+                raise RuntimeError(f"dcamp exited with {self.app.returncode} waiting for {label}")
             match = find(pyatspi.Registry.getDesktop(0), matches)
             if match is not None:
                 return match
@@ -63,7 +63,7 @@ class Dcamp:
         names = []
         find(pyatspi.Registry.getDesktop(0), lambda node:
              names.append((node.getRoleName(), node.name)) if node.name else None)
-        raise RuntimeError(f"Timed out waiting for {name}; visible elements: {names[:35]}")
+        raise RuntimeError(f"Timed out waiting for {label}; visible elements: {names[:35]}")
 
     def click(self, name, role, *, use_pointer=False):
         item = self.wait(name, role, actionable=True)
@@ -93,10 +93,6 @@ def main():
     ):
         raise RuntimeError("Run the member checks with the isolated fixture profile")
     photo = profile / "attachment-fixture" / "dcamp-fixture.png"
-    photo.parent.mkdir()
-    photo.write_bytes(base64.b64decode(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0XQAAAAASUVORK5CYII="
-    ))
     applications = profile / "data" / "applications"
     applications.mkdir(parents=True, exist_ok=True)
     handler = applications / "dcamp-fixture-browser.desktop"
