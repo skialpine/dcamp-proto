@@ -33,27 +33,31 @@
     `;
     document.head.append(style);
 
-    let toolbarTap;
-    const toolbarButton = event => event.target.closest?.(".ping-compose trix-toolbar button:not(:disabled)");
+    let actionTap;
+    const actionButton = event => event.target.closest?.(
+      ".ping-compose trix-toolbar button:not(:disabled), .dm-row .action-menu button:not(:disabled), .dm-edit button:not(:disabled)",
+    );
     app.addEventListener("touchstart", event => {
-      toolbarTap = undefined;
+      actionTap = undefined;
       if (!document.documentElement.hasAttribute("data-dcamp-compact-dm-thread") ||
           event.touches.length !== 1) return;
-      const button = toolbarButton(event);
+      const button = actionButton(event);
       const touch = event.touches[0];
-      if (button) toolbarTap = { button, x: touch.clientX, y: touch.clientY };
+      if (button) actionTap = { button, x: touch.clientX, y: touch.clientY };
     }, { passive: true, capture: true });
-    app.addEventListener("touchcancel", () => { toolbarTap = undefined; }, { passive: true, capture: true });
+    app.addEventListener("touchcancel", () => { actionTap = undefined; }, { passive: true, capture: true });
     app.addEventListener("touchend", event => {
-      const tap = toolbarTap;
-      toolbarTap = undefined;
+      const tap = actionTap;
+      actionTap = undefined;
       if (!tap || !event.cancelable || event.touches.length || event.changedTouches.length !== 1 ||
-          tap.button !== toolbarButton(event)) return;
+          tap.button !== actionButton(event)) return;
       const touch = event.changedTouches[0];
       if (Math.hypot(touch.clientX - tap.x, touch.clientY - tap.y) > 10) return;
-      // The physical iPhone delivered touchend without the mouse events Trix expects.
+      // The physical iPhone can deliver touchend without the matching click.
       event.preventDefault();
-      tap.button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+      if (tap.button.closest("trix-toolbar")) {
+        tap.button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+      }
       tap.button.click();
     }, { passive: false, capture: true });
 

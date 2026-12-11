@@ -5,6 +5,20 @@ import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
 
+function touchButton(locator, distance = 0) {
+  return locator.evaluate((button, dx) => {
+    for (const type of ["touchstart", "touchend"]) {
+      const touch = { clientX: type === "touchend" ? dx : 0, clientY: 0 };
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(event, {
+        touches: { value: type === "touchend" ? [] : [touch] },
+        changedTouches: { value: [touch] },
+      });
+      button.dispatchEvent(event);
+    }
+  }, distance);
+}
+
 const origin = "https://decentespresso.com";
 const dmPath = "/dcamp/dm";
 const apiPath = "/support/dcamp/api.adp";
@@ -310,23 +324,12 @@ try {
         await restored.click();
         await expect(restored).toBeFocused();
         const bold = thread.locator('.ping-compose [data-trix-attribute="bold"]');
-        const tapBold = distance => bold.evaluate((button, dx) => {
-          for (const type of ["touchstart", "touchend"]) {
-            const touch = { clientX: type === "touchend" ? dx : 0, clientY: 0 };
-            const event = new Event(type, { bubbles: true, cancelable: true });
-            Object.defineProperties(event, {
-              touches: { value: type === "touchend" ? [] : [touch] },
-              changedTouches: { value: [touch] },
-            });
-            button.dispatchEvent(event);
-          }
-        }, distance);
         const boldActive = () => restored.evaluate(editor => Boolean(editor.editor.attributeIsActive("bold")));
-        await tapBold(40);
+        await touchButton(bold, 40);
         assert.equal(await boldActive(), false);
-        await tapBold(0);
+        await touchButton(bold);
         assert.equal(await boldActive(), true);
-        await tapBold(0);
+        await touchButton(bold);
         await restored.blur();
       }
       assert.deepEqual(await rowIds(), ids(historyThread.messages));
@@ -373,13 +376,14 @@ try {
         await editor.blur();
         const actions = row(reading).getByRole("button", { name: "Actions" });
         await expect(actions).toHaveCSS("opacity", "1");
-        await actions.click();
+        await touchButton(actions);
         const menuBox = await row(reading).locator(".am-list").boundingBox();
         const paneBox = await scroll.boundingBox();
         assert.ok(menuBox.x >= paneBox.x && menuBox.x + menuBox.width <= paneBox.x + paneBox.width);
-        await row(reading).getByRole("button", { name: "Edit", exact: true }).click();
+        await touchButton(row(reading).getByRole("button", { name: "Edit", exact: true }));
         await expect(row(reading).locator("trix-editor")).toHaveText(reading.body);
-        await row(reading).getByRole("button", { name: "Cancel", exact: true }).click();
+        await touchButton(row(reading).getByRole("button", { name: "Cancel", exact: true }));
+        await expect(row(reading).locator("trix-editor")).toHaveCount(0);
       }
       await row(reading).evaluate((element) => element.scrollIntoView({ block: "center" }));
       const previous = await position(reading);
