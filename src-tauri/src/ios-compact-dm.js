@@ -8,7 +8,17 @@
     const style = document.createElement("style");
     style.textContent = `
       [data-dcamp-compact-dm-thread] #app > .page-head:has(+ .pings-layout) { display: none; }
-      [data-dcamp-compact-dm-thread] .ping-scroll { max-height: 45vh; }
+      [data-dcamp-compact-dm-thread] #app { padding-bottom: 12px; }
+      [data-dcamp-compact-dm-thread] .ping-thread {
+        min-height: calc(100vh - var(--topbar-h, 56px) - 24px);
+        min-height: calc(100dvh - var(--topbar-h, 56px) - 24px);
+      }
+      [data-dcamp-compact-dm-thread] .ping-scroll {
+        flex: 1 0 auto;
+        contain: size;
+        min-height: 8rem;
+        max-height: none;
+      }
       [data-dcamp-compact-dm-thread] .dm-row .am-btn {
         opacity: 1;
         width: 36px;

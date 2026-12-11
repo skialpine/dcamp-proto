@@ -16,7 +16,7 @@ In `viewPings` → `loadOlder`, the SPA saves the scroll position before request
 
 ### Proposed code change
 
-Capture a message offset immediately before prepending the response in `loadOlder` and restore that offset after insertion. For compact threads, keep the conversation header, history and composer in normal document flow with a capped history pane. Test the toolbar position, scrolling across both ends of the history, and the composer tap and keyboard on iPhone. The fixed-height prototype layout and its focus interception were removed after the physical test still showed a jump at the end and an absent keyboard.
+Capture a message offset immediately before prepending the response in `loadOlder` and restore that offset after insertion. For compact threads, keep the conversation header, history and composer in normal document flow. Give the thread a viewport-derived minimum height, and let the history pane flex without expanding to its full content height. Test the toolbar position, scrolling across both ends of the history, and the composer tap and keyboard on iPhone. The fixed-height prototype layout and its focus interception were removed after the physical test still showed a jump at the end and an absent keyboard.
 
 For a wide pasted table, give cells a readable minimum width and let the table scroll sideways. Anchor the sender's `.dm-row .am-list` toward the center of the history pane. Verify that Link, Edit and Delete fit on compact screens, including at the bottom of a conversation. A compact WebKit fixture verified the horizontal menu bounds, Edit and Cancel, and composer focus. Physical keyboard and bottom-of-history behavior remain open.
 

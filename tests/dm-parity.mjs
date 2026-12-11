@@ -333,6 +333,13 @@ try {
       if (simulateIphone) {
         const editor = thread.locator(".ping-compose trix-editor");
         await expect(page.locator("#topbar")).toHaveCSS("position", "sticky");
+        const layout = await thread.evaluate(element => ({
+          bottom: element.getBoundingClientRect().bottom + window.scrollY,
+          height: window.innerHeight,
+          history: element.querySelector(".ping-scroll").clientHeight,
+        }));
+        assert.ok(Math.abs(layout.height - layout.bottom) <= 14);
+        assert.ok(layout.history > layout.height * 0.45);
         const table = row(tableMessage).locator("table");
         assert.ok(await table.evaluate(element => element.scrollWidth > element.clientWidth));
         await editor.click();

@@ -231,6 +231,8 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 
 - Compact iPhone DM follow-up: the physical test reported a jump at the bottom, an absent keyboard, and clipped message actions with the fixed-height layout. The prototype restored normal page flow and hosted editor focus, retained its history-prepend correction, and moved the sender menu inward. WebKit verified the menu bounds and composer focus. On the updated physical iPhone, removing a restored unsent draft stopped the jump and restored the keyboard. The issue with the original draft present remains unreproduced in a fixture.
 
+- Compact iPhone DM height: after the user reported blank space below the composer, the thread gained a viewport-derived minimum height with a flexible message history. WebKit verified that the thread fills the available height and that tapping the composer focuses it. Physical iPhone layout and keyboard verification remain open.
+
 ### Test cases to carry over from the original iOS client
 
 - Use the existing intercepted SPA data for signed-in desktop checks. Follow the original client's offline UI-test pattern: launch the actual app with a fresh test session, exercise user-visible controls, and keep fixture traffic isolated from production. Keep the release-package sign-in smoke check as a separate job.
