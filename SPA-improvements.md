@@ -1,18 +1,10 @@
 # dcamp SPA improvements
 
-The proposed code changes describe work for the shared SPA. The backlog was reviewed against JavaScript v430, CSS v257 and the corresponding entry document. All nine published assets were compared by content. The HTML and the two dcamp assets changed. Source-confirmed fixes are called out below, and existing verification steps still apply to the remaining entries. See the [pinned SPA snapshot](baseline/README.md#spa-source-snapshot).
+The proposed code changes describe work for the shared SPA. The backlog was reviewed against JavaScript v430, CSS v257 and the corresponding entry document. All nine published assets were compared by content. The HTML and the two dcamp assets changed. This backlog tracks open SPA work. Completed changes are recorded in Git history. See the [pinned SPA snapshot](baseline/README.md#spa-source-snapshot).
 
 The version notes distinguish the first confirmed bad snapshot from the introduction version. Where earlier snapshots were skipped, the notes give the known range. Items with no verified introduction version omit it.
 
 ## SPA bugs
-
-### Keep striped tables readable in sent direct messages
-
-A pasted table in a sent direct message inherits white text from the sender's blue bubble. The table stylesheet gives every second body row a light background while leaving that text white. The header and odd rows stay readable, and the even-row text is still present.
-
-#### Proposed code change
-
-Fixed in CSS v255. The new `.dm-row.me .dm-bub` and `.dm-row.them .dm-bub` table rules tint headers and stripes over the bubble color and inherit its text color. A signed-in visual check of sent and received tables in both themes remains open.
 
 ### Keep the reading position and toolbar steady in compact DMs
 
@@ -36,26 +28,6 @@ On iPhone, after entering enough lines to reach the height cap, the active line 
 
 In `setupTrix`, after native input and Trix-rendered edits such as Return, compare the focused editor’s collapsed selection rectangle with the inner viewport of the scrolling editor. When the collapsed range has zero height and the selection sits immediately before a placeholder line break, measure the break. Scroll the editor itself just enough to reveal the active line. Apply this to capped editors such as `.ping-compose .dc-trix` and `.chat-compose .dc-trix`. Verify Return at the end of a full draft before entering another character, Return within existing text, and keyboard dismissal. Check that neither the page nor message history jumps.
 
-### Keep the forum available when leaving through the account menu
-
-Delivered in v430. Both entries are real links, and the prototype’s general link handler accepts both destinations. Verify return to the same thread in an installed shell.
-
-The account menu's **Go back to /support** and **Decent Website** actions replace the current page through `location.href`. In a native shell this can remove the forum toolbar that a member needs to return. Use links for these destinations so browsers can offer their standard link controls and native shells can present a dismissible browser. Verify both actions and return to the same topic and scroll position. The native prototype hands off these two account menu destinations without navigating away from the forum.
-
-#### Proposed code change
-
-In `paintMeMenu`, let a menu item carry either a callback or a fixed `href`. Render the Support and Decent Website entries as `<a class="me-item" href="/support/">…</a>` and `<a class="me-item" href="/">…</a>`. Close the menu on activation and leave the anchor's default action intact so modifier clicks and native navigation handlers work. Keep commands such as Log out as buttons.
-
-### Bind the rendered DM composer to the selected conversation
-
-v430 adds the per-open guard and stamps `.ping-thread[data-convo]`. The current share fixture passed. The prototype share picker still matches visible names and can adopt the new attribute.
-
-In `viewPings.openThread`, the SPA checks which conversation is opening before fetching `dm_thread`, then renders the response without rechecking. A late response can render an older conversation. The prototype share picker also matches the rendered names, which are not unique. The insertion is into a local draft and no message is sent automatically. This was identified in the pinned source and has not been reproduced on a device.
-
-#### Proposed code change
-
-Use a per-open token to discard superseded `dm_thread` responses before they replace the thread. Stamp the successfully rendered conversation with its ID so share-to-DM can wait for the selected ID before inserting into its composer. Verify with two intercepted conversations that display the same participant names, holding the first response until after the second selection. Check that the visible thread and drafted link both belong to the second conversation.
-
 ### Open New directly when returning from a topic
 
 When a member opens a topic from New and taps Back, the current SPA renders Home, loads its summary controls, and then restores the inline New list. This delays the destination and can briefly show Home.
@@ -70,15 +42,9 @@ The prototype waits for the inline list before revealing it and restores keyboar
 
 Add a dedicated `/dcamp/new` route and dispatch it directly to a view that mounts `nfyAttach(out, "inline")`. Point Home's New control at this route. Before opening a row, store its topic link and offset relative to the viewport in the New history entry. After the list renders on Back, restore that row and offset, falling back to a nearby row if the topic is now read. After a refresh, restore focus to the equivalent row with `focus({ preventScroll: true })` when the replaced row held focus.
 
-### Let the sidebar and counters follow text size
+### Check remaining unread counters at large text sizes
 
-v430 observes toolbar height, and v257 scales the Activity pill. Confirm dock placement and remaining unread counters with large text on iPad.
-
-At the largest iPad accessibility text size, unread counts can outgrow their fixed-height badges, and the taller header can overlap the top of a docked panel. Let badges grow with their text and update the sidebar offset whenever the header height changes. Verify at standard and accessibility sizes with New docked and unread counts visible.
-
-#### Proposed code change
-
-In `dcamp.css`, give `.ra-pip` an `em`-based minimum block size, scalable padding and line height, and remove its fixed block height. Observe the sticky header with `ResizeObserver` and call the existing `measureTopbar` when it changes. Keep the sidebar offset tied to `--topbar-h`.
+CSS v257 made the Activity pill scale and JavaScript v430 added toolbar height observation. Check the remaining unread counters and dock placement at the largest iPad accessibility text size. If another counter clips, give it a font-relative minimum height and padding like `.ra-pip`. Verify with New docked and counts visible.
 
 ### Preserve reading position during text reflow
 
@@ -98,8 +64,6 @@ The new Commons URL exposed a prototype compatibility gap after v425 and by v430
 
 A large thread opened from New was reported to land more than ten replies before **Since your last visit** in the prototype. The same live thread has yet to be compared in the browser. In an intercepted v430 fixture, `nfyHref` linked to reply 230 while `viewMessage` placed the divider before reply 241 using the returned `last_visit`. The stock SPA and the prototype both opened reply 230. The prototype only changed where that reply sat in the viewport. For New, compare the feed’s `first_unread_cid` with the thread’s first comment after `last_visit` and use the same read snapshot for both. Verify this on a long thread and keep exact reply links from Search and Bookmarks independent of the unread divider.
 
-v430 adds the direct Commons item route `/dcamp/commons/<kind>/<slug>?c=<id>`. The prototype reply anchor does not recognize it. An intercepted narrow-screen test reached the intended reply but missed the required top alignment by 181 pixels. The prototype now recognizes that path and the Commons fixture verifies top alignment on both route forms.
-
 New opens a topic at its first unread reply. The hosted SPA centers direct replies, so the beginning of a long reply can be above the iPhone viewport. Align all direct replies just below the toolbar and allow enough page scroll for a short final reply to reach that position. Verify a long reply from New, a short reply from Bookmarks, and a late-loading image above the target. The prototype applies this behavior to direct reply links.
 
 A follow-up WebKit comparison used the same exact reply in the stock v430 SPA and the prototype. Both omitted the divider when the thread response had no prior-visit timestamp or no comment newer than that timestamp. Both rendered it when the response described unread comments. This can happen even when New has an exact reply ID. For entry from New, preserve the unread snapshot through the thread request and render the divider from that boundary. Verify the first open, a reopen after marking read, and a thread whose unread boundary would otherwise be outside a collapsed window.
@@ -110,21 +74,13 @@ The same WebKit fixture released images above the target both during and after t
 
 In `viewMessage` → `landOnComment`, use `scrollIntoView({ behavior: "auto", block: "start" })` with `scroll-margin-block-start` set from the toolbar height. Size a trailing spacer only when a final target cannot scroll up to that inset. During late layout shifts, compare the reply's top with the inset and correct the offset while the route still matches and the reader has not scrolled. Apply the path to both reply URL forms and Commons discussion links.
 
-### Offer retry when a thread fails to load
+### Recover thread refresh and session expiry in place
 
-v430 adds Try again on the original topic and re-enables Load all after failure. The existing retry suite passed with the prototype overlay active. Pull-to-refresh with retained content and expired-session recovery remain separate work.
-
-In an offline fixture, a failed first request for a reply permalink showed a brief warning and left the page on “Loading the page…”. Reloading reached the intended reply. The original iOS client offers **Try again** and retains the linked reply after recovery. Replace the loading state with an error and a retry action that keeps the original reply destination. Verify that retry reaches the exact reply and that Back still returns to the previous screen.
-
-A failed **Load all messages** request leaves the collapsed thread visible and shows a warning. The SPA disables the button when the request begins and leaves it disabled on failure. Re-enable it after a rejected request. Verify that the same thread and replies remain visible, retry requests the full thread, and successful retry reveals the previously hidden replies. The native overlay now supports this recovery.
-
-The native pull-to-refresh handler reloads the document. If the thread request fails after that reload, the previous thread disappears. Provide a thread refresh action that keeps the visible thread and reading position until replacement data arrives. Verify a rejected refresh followed by a successful retry on the same reply. The native overlay now keeps the thread visible and retries in place for the canonical thread route.
-
-If a reply request returns an expired-session response, the SPA displays the warning and reaches sign-in after a document reload. Verify that the shared page can enter sign-in when it receives the expiry response, keep the reply URL as the return destination, and avoid continuing member requests under the expired session.
+A failed refresh can replace the current thread with an error screen and lose the reader’s position. An expired-session reply request can leave the reader on a warning until they reload. The native overlay provides in-place retry and preserves the reply URL on sign-in.
 
 #### Proposed code change
 
-Handle failures in `viewMessage` with its original `id`, `commentId`, and `showAll` options. For the initial load, replace the loading state with a retry button that invokes the same request without pushing a route. For Load all messages, keep the existing thread and restore the button's enabled state in the rejection path. Add a same-thread refresh path that retains the current DOM while fetching and restores the visible reply anchor after success. Route a confirmed session-expiry response through the sign-in handler using the current same-origin reply URL as the return destination, and stop member polling while signed out.
+In `viewMessage`, retain the current thread until a refresh succeeds, then restore the visible reply anchor. Route a confirmed session-expiry response through the sign-in handler using the exact same-origin reply URL as the return destination, and stop member polling while signed out. Verify a failed refresh followed by a successful retry, and sign-in from an expired reply link.
 
 ### Restore search filters when returning from a result
 
@@ -182,18 +138,6 @@ Restoring a reply via Back retained the mention and quote attribution links, but
 
 Trace mention and quote attribution HTML through `draftWire`, the `richEditor` draft load, and `getHTML()` on submit. Add a round-trip test that compares link text, target and bold state at each point. If Trix changes weight during import, preserve the link's original inline emphasis in the draft representation and restore that emphasis after editor initialization. Keep intentional bold mentions and normal quote links distinct.
 
-### Name settings fields and notification controls for assistive technology
-
-v430 uses label associations and `aria-labelledby`. The controls expose the expected event and channel, but the fixture still assumes punctuation from the prototype fallback. The fixture now accepts either punctuation form and intercepts the optional-features request.
-
-In My settings, Display name and About me have visible labels that are separate from their inputs. The notification checkboxes also lack accessible names identifying the event and channel. Associate the profile labels with their controls and give each notification checkbox a name that includes its row and column.
-
-Verify that the profile fields can be located by their visible labels and that a screen reader announces both the event and channel while tabbing through the notification matrix. Check both posting and read-only member settings. The native prototype adds these names and verifies them in both settings roles. Repeat the check after switching languages so accessible names follow the visible translations.
-
-#### Proposed code change
-
-In `viewSettings`, use `for="set-name"` and `for="set-about"` on the existing profile labels. Assign IDs to each notification event heading and channel heading, then set each checkbox's `aria-labelledby` to the matching pair. Keep the visible labels and use their translated text for the accessible name.
-
 ### Verify saved Basecamp notice templates reopen in the editor
 
 In the offline Basecamp notices fixture, a saved template returned by the mocked `bc_notice_get` sometimes left the Trix editor blank. The fixture enters text directly to verify preview and apply. Reproduce against an approved admin test environment after prototype evaluation. If confirmed, load the saved template after the active editor initializes and surface any load failure. Verify both menu entry and direct-link entry, then check that preview uses the saved text on the first attempt.
@@ -201,26 +145,6 @@ In the offline Basecamp notices fixture, a saved template returned by the mocked
 #### Proposed code change
 
 If the approved admin test reproduces the issue, update `viewBcNotices` to apply `bc_notice_get` to the connected editor after both the request and Trix initialization complete. Guard against an old view's callback writing into a replacement editor. Let failures reach the existing error UI instead of swallowing them. Keep Preview and Save disabled until the saved template has loaded, then read the current editor value through `tmpl.getHTML()`.
-
-### Clear an unread mention when opened from See all activity
-
-v430 wires its own scoped read handler into the full feed. An intercepted test recorded two identical read writes with the prototype overlay active. The prototype now relies on the SPA handler. All supported language sites served the same script, and the localized Activity fixture verifies one scoped write. The same upstream handler also clears reaction roundups before their destination loads. See the roundup entry below.
-
-Opening a mention from the bell marks that notification read. Opening the same unread row from the full Activity feed navigates to the destination without sending the row’s read IDs. The shipped iOS app marks the row read from either view. Reuse the bell’s read handler when activating a full-feed row. Verify that only that mention clears, unrelated rows stay unread, and Back restores the updated list. The native overlay now clears a mention when its feed entry can be uniquely identified. Verify the same behavior on a language subdomain after switching languages.
-
-#### Proposed code change
-
-In `loadActivityInto`, wire unread row activation to the same scoped read operation as the bell. Reuse the ID and reaction-roundup handling in `bellRead` and allow the shared read operation to reject so the caller can tell whether it succeeded. Refresh unread counts and update the affected row after the write succeeds. Keep the anchor's normal behavior for opening its destination and preserve unread state if the request fails.
-
-### Announce reaction counts and selection
-
-v430 sets the count label and pressed state in `boostsHtml`. Verify the spoken label and reaction rerender in a localized screen-reader session.
-
-The shipped iOS app announces each reaction once with its total count and whether the member selected it. Add the equivalent accessible name and pressed state when the SPA renders reaction buttons. Verify a selected reaction, a repeated text note, and an emoji with an overflow count. The native prototype adds these attributes to the hosted page on the English and supported language sites. Repeat the selection and rerender check after switching languages.
-
-#### Proposed code change
-
-Add the attributes in `boostsHtml`, where it renders grouped reaction buttons, so a rerender after `sendBoost` updates them too. Use the translated emoji or note label and the exact total for `aria-label`. Set `aria-pressed` from the current member's reaction, and keep visible counts and overflow presentation independent of the accessible total.
 
 ### Trace the ResizeObserver warning when opening a topic from New
 
@@ -246,16 +170,6 @@ Store the visible bookmark and offset in the Bookmarks history entry. In `viewBo
 
 ## SPA issues
 
-### Share the live-message scroll rule between Chat and DMs
-
-Delivered in v430. Both views use `nearBottom` for incoming updates. The current Chat and DM fixtures passed against v430.
-
-In snapshot v425, `viewChat` uses its local `atBottom()` helper before appending incoming lines. `viewPings` repeats the same 80-pixel calculation in its stream timer and normal update handler. A change to the threshold would currently require three edits to keep readers anchored consistently.
-
-#### Proposed code change
-
-Move the existing distance-to-bottom calculation from `viewChat.atBottom` into a helper that takes the scroll element. Call it before appending incoming Chat lines or DMs. Preserve the DM stream handler's current render order, older-history prepend anchoring, and the behavior for a post the member sends. Verify that incoming messages stay in view when reading at the bottom and preserve the current position after scrolling up, in both Chat and a DM.
-
 ### Make the conversation list easy to reach on phones
 
 Opening Direct Messages on a phone can restore the last conversation. The compact picker then shows the selected person's name, which gives little indication that it switches conversations. The original iPhone app opens the searchable list first.
@@ -265,22 +179,6 @@ Show the list on entry at phone widths and let the existing Back control return 
 #### Proposed code change
 
 In `viewPings`, decide whether to restore the last conversation using the same compact breakpoint as the layout. At phone widths, an entry without `convoId` renders the existing searchable conversation list. An explicit conversation or message permalink still opens its thread. Give compact threads a Back to conversations action and preserve the filter and list scroll position in the conversation list's history entry.
-
-### Improve sign-in form semantics for password managers
-
-v430 implements the label and autocomplete changes. Actual password autofill in Safari and 1Password on the Mac prototype remains unverified.
-
-1Password Universal Autofill failed in the macOS prototype while the same setup worked in other apps. The hosted sign-in form exposes an unnamed email field in macOS accessibility and marks it as `autocomplete="email"`, although the value is the account username. Associate each visible label with its input and use `autocomplete="username"` for the email step. Preserve `autocomplete="current-password"` on the password step.
-
-Test both steps with 1Password Universal Autofill in the macOS shell and with browser autofill in Safari. This markup correction is worth verifying independently of the reported 1Password field-detection issue in another macOS WKWebView app.
-
-The label and autocomplete changes are implemented in the prototype shell and the local SPA build. Both steps passed the pinned-SPA fixture check. Actual 1Password filling and production deployment remain open.
-
-The corrected fields still did not autofill in the Mac prototype. The Mac-specific 1Password investigation is tracked in the OpenSpec post-evaluation follow-ups.
-
-#### Proposed code change
-
-In `renderLogin`, pair each form label with an input ID. On the email step use `<label for="login-email">…</label><input id="login-email" type="email" name="email" autocomplete="username" …>`. On the password step use an explicit password label and keep `autocomplete="current-password"`. Make sure the second step still submits the account identifier with the password and preserves the existing sign-in and recovery responses.
 
 ### Show the exact three-digit count in New
 
