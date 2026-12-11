@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 import { html, assets } from "./helpers/pinned-spa.mjs";
+import { finishFixture } from "./helpers/fixture-cleanup.mjs";
 
 const englishOrigin = "https://decentespresso.com";
 const frenchOrigin = "https://fr.decentespresso.com";
@@ -44,6 +45,7 @@ async function withReply(check, {
   const expired = failure === "expired";
   const entryPath = collapsed ? topicPath : replyPath;
   const gates = new Map(images.map((path) => [path, Promise.withResolvers()]));
+  let primaryError;
   try {
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 },
@@ -114,10 +116,7 @@ async function withReply(check, {
       const file = url.pathname.split("/").at(-1);
       if ([origin, "https://fast.decentespresso.com"].includes(url.origin) && assets.has(file) &&
           ["script", "stylesheet"].includes(request.resourceType())) {
-        return route.fulfill({
-          body: assets.get(file),
-          contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
-        });
+        return route.fulfill(assets.get(file));
       }
       return route.abort();
     });
@@ -178,11 +177,15 @@ async function withReply(check, {
       ), { timeout: 5000 }).toBeGreaterThan(300);
     };
     await check({ page, target, initial, position, release });
+  } catch (error) {
+    primaryError = error;
+    throw error;
   } finally {
     for (const gate of gates.values()) gate.resolve();
-    await browser.close();
-    assert.deepEqual(writes, [], "unexpected write attempts (blocked)");
-    assert.deepEqual(errors, [], "uncaught browser errors");
+    await finishFixture(() => browser.close(), [
+      () => assert.deepEqual(writes, [], "unexpected write attempts (blocked)"),
+      () => assert.deepEqual(errors, [], "uncaught browser errors"),
+    ], primaryError);
   }
 }
 

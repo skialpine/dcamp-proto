@@ -16,6 +16,9 @@ export async function launchWindowsFixture() {
     env: {
       ...process.env,
       WEBVIEW2_USER_DATA_FOLDER: profile,
+      // The native probe uses its own HTTP client, outside WebView2 interception.
+      HTTPS_PROXY: "http://127.0.0.1:1",
+      NO_PROXY: "localhost,127.0.0.1",
       // Requests that escape interception must fail, including the startup navigation.
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
         "--remote-debugging-port=9227 --proxy-server=http://127.0.0.1:1",
@@ -54,7 +57,7 @@ export async function launchWindowsFixture() {
           location.origin === "https://decentespresso.com" ||
           location.protocol === "chrome-error:" ||
           (location.hostname === "tauri.localhost" &&
-            !navigator.onLine && document.querySelector("#retry:not([hidden])")),
+            document.querySelector("#retry:not([hidden])")),
         undefined, { timeout: 10000 });
         return { browser, page, close };
       }

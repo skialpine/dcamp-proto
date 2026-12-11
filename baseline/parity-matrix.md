@@ -275,3 +275,5 @@ Reviewed against prototype commit `708f503de5104e694f2a4702f0cec0944848526b` and
 
 
 - Offline startup HTTP status: a native GET probe now keeps the retry screen in place for an unsuccessful response. The offline fixture exercised Retry after a failed probe and reconnect after offline startup. A loopback Rust test checked 200, 503, and redirect responses. The installed Mac app reached the hosted interface after the native probe. A signed iPhone build was produced, but CoreDevice reported the phone unavailable. Physical network transition verification remains pending.
+
+- Startup audit follow-up: the rebuilt Mac app reached the hosted page using the system certificate store. Rust covered the slashless Tauri startup URL and the other bundled URL forms. The signed iPhone build is available, but CoreDevice reported the phone unavailable. Installed Linux and Windows smoke verification remains open.

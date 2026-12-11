@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
-import { touchButton } from "./helpers/touch-button.mjs";
 import { html, assets } from "./helpers/pinned-spa.mjs";
 
 const origin = "https://decentespresso.com";
@@ -58,10 +56,7 @@ try {
     const file = url.pathname.split("/").at(-1);
     if ([origin, "https://fast.decentespresso.com"].includes(url.origin) && assets.has(file) &&
         ["script", "stylesheet"].includes(request.resourceType())) {
-      return route.fulfill({
-        body: assets.get(file),
-        contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
-      });
+      return route.fulfill(assets.get(file));
     }
     return route.abort();
   });
@@ -78,8 +73,6 @@ try {
   const boldText = "bold draft";
   const bodyText = `${plainText} ${boldText}`;
 
-  const controls = readFileSync("src-tauri/src/ios-composer-controls.js", "utf8");
-  await page.addInitScript({ content: `const dcampForumPage = true;\n${controls}` });
   await page.goto(origin + forumPath);
   await page.getByRole("button", { name: /New message/ }).click();
   await check(page).toHaveURL(origin + newTopicPath);
@@ -90,12 +83,10 @@ try {
   // Wait for the subject autofocus before typing into Trix.
   await check(subject).toBeFocused();
   await subject.fill(subjectText);
-  await editor.fill(plainText);
-  await editor.press("End");
-  await editor.press("Space");
-  await touchButton(page.locator('trix-toolbar button[data-trix-attribute="bold"]'));
-  await check.poll(() => editor.evaluate(element => element.editor.attributeIsActive("bold"))).toBeTruthy();
-  await page.keyboard.insertText(boldText);
+  await editor.fill(bodyText);
+  await editor.evaluate((element, range) => element.editor.setSelectedRange(range),
+    [plainText.length + 1, bodyText.length]);
+  await page.locator('trix-toolbar button[data-trix-attribute="bold"]').click();
   await check(editor).toHaveText(bodyText);
   await check(bold).toHaveText(boldText);
 

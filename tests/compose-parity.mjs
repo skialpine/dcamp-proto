@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 import { touchButton } from "./helpers/touch-button.mjs";
@@ -106,10 +107,7 @@ try {
       const file = url.pathname.split("/").at(-1);
       if ([origin, "https://fast.decentespresso.com"].includes(url.origin) && assets.has(file) &&
           ["script", "stylesheet"].includes(request.resourceType())) {
-        return route.fulfill({
-          body: assets.get(file),
-          contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
-        });
+        return route.fulfill(assets.get(file));
       }
     }
     if (isApi || request.method() !== "GET") unexpected.push(`${request.method()} ${action ?? url.pathname}`);
@@ -118,7 +116,7 @@ try {
 
   const page = await context.newPage();
   for (const file of ["dcamp-back-navigation.js", "dcamp-comment-edit-drafts.js"]) {
-    await page.addInitScript({ path: new URL(`../frontend/${file}`, import.meta.url).pathname });
+    await page.addInitScript({ path: fileURLToPath(new URL(`../frontend/${file}`, import.meta.url)) });
   }
   const iosTextScripts = ["text-scaler.js", "text-size-setting.js", "ios-text-size.js", "ios-composer-controls.js"].map(file =>
     readFileSync(new URL(`../src-tauri/src/${file}`, import.meta.url), "utf8"));
@@ -294,7 +292,7 @@ try {
     // Older Android WebViews have getRandomValues but lack randomUUID.
     Object.defineProperty(window.crypto, "randomUUID", { value: undefined });
   });
-  await otherTab.addInitScript({ path: new URL("../frontend/dcamp-comment-edit-drafts.js", import.meta.url).pathname });
+  await otherTab.addInitScript({ path: fileURLToPath(new URL("../frontend/dcamp-comment-edit-drafts.js", import.meta.url)) });
   otherTab.on("pageerror", error => errors.push(error.message));
   await otherTab.goto(origin + topicPath);
   const otherComment = otherTab.locator("#c-11");

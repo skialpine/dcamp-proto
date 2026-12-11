@@ -4,20 +4,34 @@ use tauri::{plugin::TauriPlugin, Runtime, Webview};
 const DCAMP_HOME: &str = "https://decentespresso.com/dcamp/";
 
 #[tauri::command]
-async fn reachable<R: Runtime>(webview: Webview<R>) -> bool {
+async fn reachable<R: Runtime>(webview: Webview<R>) -> Option<&'static str> {
     if webview.label() != "main" || !webview.url().is_ok_and(|url| crate::is_startup_page(&url)) {
-        return false;
+        return None;
     }
 
-    response_ok(DCAMP_HOME).await
+    response_ok(DCAMP_HOME).await.then_some(DCAMP_HOME)
 }
 
 async fn response_ok(url: &str) -> bool {
-    let roots = rustls::RootCertStore {
-        roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+    let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+    let Ok(builder) = rustls::ClientConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()
+    else {
+        return false;
     };
-    let tls = rustls::ClientConfig::builder()
-        .with_root_certificates(roots)
+    #[cfg(not(target_os = "android"))]
+    let tls = match rustls_platform_verifier::Verifier::new(provider) {
+        Ok(verifier) => builder
+            .dangerous()
+            .with_custom_certificate_verifier(std::sync::Arc::new(verifier))
+            .with_no_client_auth(),
+        Err(_) => return false,
+    };
+    #[cfg(target_os = "android")]
+    let tls = builder
+        .with_root_certificates(rustls::RootCertStore {
+            roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+        })
         .with_no_client_auth();
     let Ok(client) = reqwest::Client::builder()
         .tls_backend_preconfigured(tls)

@@ -4,6 +4,7 @@ import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
 import { html, assets } from "./helpers/pinned-spa.mjs";
+import { finishFixture } from "./helpers/fixture-cleanup.mjs";
 
 const origin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
@@ -43,6 +44,7 @@ const pageErrors = [];
 const android = await connectAndroidFixture();
 const native = android ?? await launchWindowsFixture();
 const browser = native?.browser ?? await launchOfflineBrowser();
+let primaryError;
 try {
   const context = native?.page.context() ?? await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 260 } });
   const routes = native?.page ?? context;
@@ -99,10 +101,7 @@ try {
     const file = url.pathname.split("/").at(-1);
     if ([origin, "https://fast.decentespresso.com"].includes(url.origin) && assets.has(file) &&
         ["script", "stylesheet"].includes(request.resourceType())) {
-      return route.fulfill({
-        body: assets.get(file),
-        contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
-      });
+      return route.fulfill(assets.get(file));
     }
     return route.abort();
   });
@@ -246,11 +245,14 @@ try {
   assert.deepEqual(writes, [
     [0, 1], [reply.id, 1], [reply.id, 0], [reply.id, 1], [0, 0], [reply.id, 0],
   ], "exact topic and reply bookmark writes");
+} catch (error) {
+  primaryError = error;
+  throw error;
 } finally {
-  if (native) await native.close();
-  else await browser.close();
-  assert.deepEqual(unexpectedWrites, [], "unexpected write attempts");
-  assert.deepEqual(pageErrors, [], "uncaught browser errors");
+  await finishFixture(() => native ? native.close() : browser.close(), [
+    () => assert.deepEqual(unexpectedWrites, [], "unexpected write attempts"),
+    () => assert.deepEqual(pageErrors, [], "uncaught browser errors"),
+  ], primaryError);
 }
 
 console.log("Offline pinned SPA bookmark actions passed for exact topic and reply links, independent saves and removals, and Back to the saved list.");

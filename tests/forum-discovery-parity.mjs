@@ -101,10 +101,7 @@ try {
     }
     const file = pathname.split("/").at(-1);
     if ([origin, "https://fast.decentespresso.com"].includes(requestOrigin) && assets.has(file)) {
-      return route.fulfill({
-        body: assets.get(file),
-        contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
-      });
+      return route.fulfill(assets.get(file));
     }
     return route.abort();
   });

@@ -105,13 +105,15 @@ async function fixture(run, platform = "apns", previousOptIn = null) {
 test("unreadable prior push binding blocks registration without breaking settings", () => fixture(async ({
   page, writes, enable, status,
 }) => {
-  await page.evaluate(key => {
-    localStorage.setItem(key, "{");
-    window.pushToken = "replacement";
-  }, bindingKey);
-  await enable.click();
-  await status("Couldn’t read this device’s notification registration");
-  assert.equal(await page.evaluate(key => localStorage.getItem(key), bindingKey), "{");
+  for (const value of ["{", "", JSON.stringify({ member: "17", token: "existing", confirmed: "false" })]) {
+    await page.evaluate(({ key, value }) => {
+      localStorage.setItem(key, value);
+      window.pushToken = "replacement";
+    }, { key: bindingKey, value });
+    await enable.click();
+    await status("Couldn’t read this device’s notification registration");
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), bindingKey), value);
+  }
   assert.equal(await page.evaluate(() => window.pushStarts), 0);
   assert.deepEqual(writes, []);
 }));

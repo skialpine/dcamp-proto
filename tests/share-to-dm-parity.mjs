@@ -119,10 +119,7 @@ try {
         const file = target.pathname.split("/").at(-1);
         if ([origin, "https://fast.decentespresso.com"].includes(target.origin) &&
             assets.has(file) && ["script", "stylesheet"].includes(request.resourceType())) {
-          return route.fulfill({
-            body: assets.get(file),
-            contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
-          });
+          return route.fulfill(assets.get(file));
         }
         return route.abort();
       });

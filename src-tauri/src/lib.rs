@@ -77,7 +77,8 @@ fn is_startup_page(url: &Url) -> bool {
     );
     bundled_origin
         && url.port().is_none()
-        && matches!(url.path(), "/" | "/index.html")
+        && (matches!(url.path(), "/" | "/index.html")
+            || (url.scheme() == "tauri" && url.path().is_empty()))
         && url.query().is_none()
 }
 
@@ -280,6 +281,22 @@ mod tests {
             "https://fr.decentespresso.com:8443/dcamp/",
         ] {
             assert!(!is_localized_dcamp_page(&Url::parse(unrelated).unwrap()));
+        }
+    }
+
+    #[test]
+    fn accepts_only_bundled_startup_urls() {
+        for (input, allowed) in [
+            ("tauri://localhost", true),
+            ("tauri://localhost/", true),
+            ("tauri://localhost/index.html", true),
+            ("http://tauri.localhost/", true),
+            ("tauri://localhost/other", false),
+            ("tauri://localhost/?q=1", false),
+            ("tauri://localhost:5000/", false),
+            ("http://localhost/", false),
+        ] {
+            assert_eq!(is_startup_page(&Url::parse(input).unwrap()), allowed, "{input}");
         }
     }
 

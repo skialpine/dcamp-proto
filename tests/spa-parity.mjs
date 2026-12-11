@@ -212,12 +212,7 @@ try {
     if (url.origin === origin && file === "fixture-photo.png")
       return route.fulfill({ body: pixel, contentType: "image/png" });
     if (assets.has(file)) {
-      return route.fulfill({
-        body: assets.get(file),
-        contentType: file.endsWith("css")
-          ? "text/css"
-          : "application/javascript",
-      });
+      return route.fulfill(assets.get(file));
     }
     if (
       url.origin === origin &&
@@ -449,7 +444,7 @@ try {
   let startupStatus = 200;
   await startup.exposeFunction("fixtureStartupReachable", command => {
     assert.equal(command, "plugin:dcamp-startup|reachable");
-    return startupStatus === 200;
+    return startupStatus === 200 ? origin + "/dcamp/" : null;
   });
   await startup.addInitScript(() => {
     window.__TAURI_INTERNALS__ = { invoke: window.fixtureStartupReachable };

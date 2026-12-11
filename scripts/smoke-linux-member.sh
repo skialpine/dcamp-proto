@@ -7,15 +7,22 @@ trusted_ca="/usr/local/share/ca-certificates/$namespace.crt"
 namespace_hosts="/etc/netns/$namespace/hosts"
 
 cleanup() {
-  if [[ -e "/run/netns/$namespace" ]]; then sudo ip netns delete "$namespace"; fi
+  local status=$? cleanup_failed=0
+  if [[ -e "/run/netns/$namespace" ]]; then
+    sudo ip netns delete "$namespace" || cleanup_failed=1
+  fi
   if [[ -e "$namespace_hosts" ]]; then
-    sudo unlink "$namespace_hosts"
-    sudo rmdir "/etc/netns/$namespace"
+    sudo unlink "$namespace_hosts" || cleanup_failed=1
+    sudo rmdir "/etc/netns/$namespace" || cleanup_failed=1
   fi
   if [[ -e "$trusted_ca" ]]; then
-    sudo unlink "$trusted_ca"
-    sudo update-ca-certificates >/dev/null
+    sudo unlink "$trusted_ca" || cleanup_failed=1
+    sudo update-ca-certificates >/dev/null || cleanup_failed=1
   fi
+  # The inner trap prints fixture.log before the namespace command returns.
+  rm -rf -- "${fixture_dir:?}" || cleanup_failed=1
+  if (( status != 0 )); then return "$status"; fi
+  return "$cleanup_failed"
 }
 trap cleanup EXIT
 

@@ -6,8 +6,8 @@ The deployed endpoint also returned 404 for a signed-out HEAD and 200 for GET,
 with no Access-Control-Allow-Origin header on either response.
 
 The bundled startup screen now asks the main native WebView to check the fixed
-dcamp URL with GET and an eight-second deadline. The probe uses public TLS roots,
-omits cookies, and rejects redirects. The command accepts no destination argument
+dcamp URL with GET and an eight-second deadline. The probe uses system certificate trust on Apple and desktop platforms and
+public TLS roots on Android. It omits cookies and rejects redirects. The command accepts no destination argument
 and is available only on the bundled startup page. The WebView opens dcamp through
 its existing navigation after a successful status.
 

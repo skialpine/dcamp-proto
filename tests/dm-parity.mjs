@@ -191,10 +191,7 @@ try {
         }
         if (assets.has(file) && ["script", "stylesheet"].includes(request.resourceType()) &&
             [origin, "https://fast.decentespresso.com"].includes(url.origin)) {
-          return route.fulfill({
-            body: assets.get(file),
-            contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
-          });
+          return route.fulfill(assets.get(file));
         }
         return route.abort();
       });
@@ -242,10 +239,9 @@ try {
         conversation.last, { exact: true },
       );
 
-      if (width > 960) {
+      async function checkWideConversations() {
         const firstLink = list.getByRole("link", { name: /Fixture Ada/ });
         const secondLink = list.getByRole("link", { name: /Fixture Lin/ });
-        await firstLink.locator(".pip").getByText(String(first.unread), { exact: true }).waitFor();
         for (const [link, conversation] of [[firstLink, first], [secondLink, second]]) {
           await link.click();
           await message(conversation).waitFor();
@@ -258,7 +254,13 @@ try {
             "The conversation list must remain beside the open thread");
           assert.equal(await picker.isVisible(), false);
         }
-        console.log(`Wide (${width}px): both conversations stayed visible beside each selected thread.`);
+        console.log("Wide view: both conversations stayed visible beside each selected thread.");
+      }
+
+      if (width > 960) {
+        const firstLink = list.getByRole("link", { name: /Fixture Ada/ });
+        await firstLink.locator(".pip").getByText(String(first.unread), { exact: true }).waitFor();
+        await checkWideConversations();
       } else if (!native || width > 640) {
         await picker.waitFor();
         await picker.locator(`option[value="${first.id}"]`).getByText(`(${first.unread})`).waitFor({ state: "attached" });
@@ -513,8 +515,7 @@ try {
           await page.setViewportSize({ width: 1280, height: 844 });
           await page.goto(origin + dmPath);
           await expect(page).toHaveURL(`${origin}${dmPath}/${me.id}/${first.id}`);
-          await expect(list).toBeVisible();
-          await expect(thread).toBeVisible();
+          await checkWideConversations();
         }
         console.log("Compact native view: Home opened the list, and Back retained the filter, loaded pages, scroll position, and thread drafts.");
       }

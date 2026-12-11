@@ -1,7 +1,6 @@
 (() => {
   const status = document.getElementById("connection");
   const retry = document.getElementById("retry");
-  const destination = "https://decentespresso.com/dcamp/";
   let reconnectTimer;
   let navigating = false;
 
@@ -23,7 +22,8 @@
     retry.hidden = true;
     try {
       // Link status alone can't tell whether the app server is reachable.
-      if (!await window.__TAURI_INTERNALS__.invoke("plugin:dcamp-startup|reachable")) {
+      const destination = await window.__TAURI_INTERNALS__.invoke("plugin:dcamp-startup|reachable");
+      if (!destination) {
         throw new Error("dcamp is unavailable");
       }
       location.replace(destination);

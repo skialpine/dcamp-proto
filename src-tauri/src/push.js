@@ -18,8 +18,12 @@
   }
   function binding() {
     try {
-      const saved = JSON.parse(localStorage.getItem(bindingKey) || "null");
-      if (saved === null || (typeof saved?.member === "string" && typeof saved?.token === "string")) {
+      const raw = localStorage.getItem(bindingKey);
+      if (raw === null) return null;
+      const saved = JSON.parse(raw);
+      if (typeof saved?.member === "string" && saved.member.trim() &&
+          typeof saved.token === "string" && saved.token.trim() &&
+          (saved.confirmed === undefined || typeof saved.confirmed === "boolean")) {
         return saved;
       }
     } catch {
@@ -273,7 +277,7 @@
           : "Couldn’t schedule background notifications. Check Background App Refresh in system settings, then retry.",
       }[state];
       const unreadable = !backgroundPolling && binding() === undefined;
-      const message = (unreadable && "Couldn’t read this device’s notification registration. Try again.") ||
+      const message = (unreadable && "Couldn’t read this device’s notification registration.") ||
         settingError || (backgroundPolling ? pollMessage : {
         pending: "Waiting for device notification registration…",
         enabled: "Device notifications are enabled.",

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 import { html, assets } from "./helpers/pinned-spa.mjs";
+import { finishFixture } from "./helpers/fixture-cleanup.mjs";
 
 const origin = "https://fr.decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
@@ -56,6 +57,7 @@ const writes = [];
 const unexpectedWrites = [];
 const pageErrors = [];
 const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+let primaryError;
 try {
   const context = await browser.newContext({ serviceWorkers: "block" });
   await context.routeWebSocket("**/*", (socket) => socket.close());
@@ -108,10 +110,7 @@ try {
     const file = url.pathname.split("/").at(-1);
     if ([origin, "https://fast.decentespresso.com"].includes(url.origin) &&
         assets.has(file) && ["script", "stylesheet"].includes(request.resourceType())) {
-      return route.fulfill({
-        body: assets.get(file),
-        contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
-      });
+      return route.fulfill(assets.get(file));
     }
     return route.abort();
   });
@@ -220,10 +219,14 @@ try {
   await check(rows.filter({ hasText: "Fixture followed reply" })).toHaveClass(/unread/);
   assert.deepEqual(writes.slice(4), [{ ids: "31,32", boosts: null }]);
   await destination.close();
+} catch (error) {
+  primaryError = error;
+  throw error;
 } finally {
-  await browser.close();
-  assert.deepEqual(unexpectedWrites, [], "unexpected write attempts");
-  assert.deepEqual(pageErrors, [], "uncaught browser errors");
+  await finishFixture(() => browser.close(), [
+    () => assert.deepEqual(unexpectedWrites, [], "unexpected write attempts"),
+    () => assert.deepEqual(pageErrors, [], "uncaught browser errors"),
+  ], primaryError);
 }
 
 console.log("Pinned SPA activity and reactions passed for notification navigation, scoped reads, reaction groups, reload, and mark all read.");

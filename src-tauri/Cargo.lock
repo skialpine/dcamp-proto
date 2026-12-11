@@ -668,6 +668,7 @@ dependencies = [
  "objc2-user-notifications",
  "reqwest",
  "rustls",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
  "tauri",

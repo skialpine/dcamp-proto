@@ -197,11 +197,8 @@ const server = createServer({
     console.log("page", url.pathname);
     return send(response, 200, "text/html; charset=utf-8", html);
   }
-  const asset = routes.get(requestHost + url.pathname);
-  if (asset) {
-    const type = asset.endsWith(".css") ? "text/css" : "application/javascript";
-    return send(response, 200, type, assets.get(asset));
-  }
+  const asset = assets.get(routes.get(requestHost + url.pathname));
+  if (asset) return send(response, 200, asset.contentType, asset.body);
   send(response, 404, "text/plain", "Unknown fixture path");
 });
 server.listen(Number(process.env.DCAMP_LINUX_TLS_PORT ?? 443), "127.0.0.1");

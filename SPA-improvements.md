@@ -245,3 +245,11 @@ The shipped iOS app announces each reaction once with its total count and whethe
 ### Proposed code change
 
 Add the attributes in `boostsHtml`, where it renders grouped reaction buttons, so a rerender after `sendBoost` updates them too. Use the translated emoji or note label and the exact total for `aria-label`. Set `aria-pressed` from the current member's reaction, and keep visible counts and overflow presentation independent of the accessible total.
+
+## Trace the ResizeObserver warning when opening a topic from New
+
+The offline New fixture reliably reports `ResizeObserver loop completed with undelivered notifications` in desktop WebKit at both ends of the native simplification audit. The workflow completes, and no visible failure was confirmed.
+
+### Proposed code change
+
+Trace which observer in the pinned `dcamp.js` schedules another layout change during its callback. If it is the topic action cluster's `fit` callback, skip writes that leave its measured state unchanged and defer layout-changing writes to the next animation frame. Verify New → topic → Back in WebKit with both default and larger text, preserving action placement, reply alignment, and list restoration. The fixture should continue reporting unexpected page errors.
