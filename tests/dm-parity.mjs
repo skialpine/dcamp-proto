@@ -5,19 +5,7 @@ import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
 
-function touchButton(locator, distance = 0) {
-  return locator.evaluate((button, dx) => {
-    for (const type of ["touchstart", "touchend"]) {
-      const touch = { clientX: type === "touchend" ? dx : 0, clientY: 0 };
-      const event = new Event(type, { bubbles: true, cancelable: true });
-      Object.defineProperties(event, {
-        touches: { value: type === "touchend" ? [] : [touch] },
-        changedTouches: { value: [touch] },
-      });
-      button.dispatchEvent(event);
-    }
-  }, distance);
-}
+import { touchButton } from "./helpers/touch-button.mjs";
 
 const origin = "https://decentespresso.com";
 const dmPath = "/dcamp/dm";
@@ -303,12 +291,14 @@ try {
       }
 
       const simulateIphone = !native && width <= 640;
-      if (simulateIphone) {
+      if (!native) {
         await context.addInitScript({
-          content: "const dcampTextPage = true;\n" + [
+          content: "const dcampTextPage = true; const dcampForumPage = true;\n" + [
             "../src-tauri/src/compact-conversations.js",
             "../frontend/dcamp-back-navigation.js",
             "../src-tauri/src/ios-compact-dm.js",
+            "../src-tauri/src/ios-composer-controls.js",
+            "../src-tauri/src/dm-history.js",
           ].map(path => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n"),
         });
       }
@@ -334,7 +324,7 @@ try {
       assert.deepEqual(await rowIds(), ids(historyThread.messages));
       for (const [index, messages] of olderPages.entries()) {
         const previousFirst = index === 0 ? historyThread.messages[0] : olderPages[index - 1][0];
-        const moveWhileLoading = simulateIphone && index === 0;
+        const moveWhileLoading = !native && width > 960 && index === 0;
         holdOlder = moveWhileLoading;
         let previous = await row(previousFirst).evaluate((element) => {
           const viewport = element.closest(".ping-scroll");

@@ -99,6 +99,8 @@ pub fn run() {
         "\n",
         include_str!("compact-conversations.js"),
         "\n",
+        include_str!("dm-history.js"),
+        "\n",
         include_str!("offline-status.js"),
         "\n",
         include_str!("reaction-accessibility.js"),
@@ -155,9 +157,13 @@ pub fn run() {
         dcamp_forum_page_guard(),
         include_str!("text-scaler.js"),
         concat!(
+            include_str!("text-size-setting.js"),
+            "\n",
             include_str!("ios-text-size.js"),
             "\n",
             include_str!("ios-compact-dm.js"),
+            "\n",
+            include_str!("ios-composer-controls.js"),
             "\n",
             include_str!("share-inbox.js")
         )
@@ -169,14 +175,18 @@ pub fn run() {
         include_str!("pull-to-refresh.js"),
         include_str!("android-gestures.js"),
         dcamp_forum_page_guard(),
-        include_str!("android-text-size.js")
+        concat!(include_str!("text-size-setting.js"), "\n", include_str!("android-text-size.js"))
     );
     #[cfg(desktop)]
     let script = format!(
         "{script}\n(() => {{ const dcampTextPage = {};\n{}\n{}\n}})();",
         dcamp_forum_page_guard(),
         include_str!("text-scaler.js"),
-        include_str!("desktop-text-size.js")
+        concat!(
+            include_str!("text-size-setting.js"),
+            "\n",
+            include_str!("desktop-text-size.js")
+        )
     );
 
     let script = format!(

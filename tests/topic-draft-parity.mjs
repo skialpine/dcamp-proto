@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
+import { touchButton } from "./helpers/touch-button.mjs";
 
 const origin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
@@ -33,7 +34,9 @@ const reads = {
 
 const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
 try {
-  const context = await browser.newContext({ serviceWorkers: "block" });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block",
+  });
   const unexpectedRequests = [];
   const pageErrors = [];
   let composerLoads = 0;
@@ -83,6 +86,8 @@ try {
   const boldText = "bold draft";
   const bodyText = `${plainText} ${boldText}`;
 
+  const controls = readFileSync("src-tauri/src/ios-composer-controls.js", "utf8");
+  await page.addInitScript({ content: `const dcampTextPage = true;\n${controls}` });
   await page.goto(origin + forumPath);
   await page.getByRole("button", { name: /New message/ }).click();
   await check(page).toHaveURL(origin + newTopicPath);
@@ -96,7 +101,8 @@ try {
   await editor.fill(plainText);
   await editor.press("End");
   await editor.press("Space");
-  await page.locator('trix-toolbar button[data-trix-attribute="bold"]').click();
+  await touchButton(page.locator('trix-toolbar button[data-trix-attribute="bold"]'));
+  await check.poll(() => editor.evaluate(element => element.editor.attributeIsActive("bold"))).toBeTruthy();
   await page.keyboard.insertText(boldText);
   await check(editor).toHaveText(bodyText);
   await check(bold).toHaveText(boldText);

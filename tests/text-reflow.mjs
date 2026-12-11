@@ -91,7 +91,8 @@ try {
   }
   console.log("The focused editor and its selected text survived live reflow.");
 
-  const desktop = readFileSync("src-tauri/src/desktop-text-size.js", "utf8");
+  const desktop = ["text-size-setting.js", "desktop-text-size.js"]
+    .map(file => readFileSync(`src-tauri/src/${file}`, "utf8")).join("\n");
   await page.addInitScript(() => Object.defineProperty(navigator, "platform", { value: "Win32" }));
   await page.route("**/*", (route) => {
     if (route.request().url() !== "https://decentespresso.com/dcamp/") return route.abort();

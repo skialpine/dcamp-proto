@@ -4,6 +4,7 @@ import { launchOfflineBrowser } from "./helpers/offline-browser.mjs";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
 import { expect } from "playwright/test";
+import { touchButton } from "./helpers/touch-button.mjs";
 
 const origin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
@@ -156,6 +157,10 @@ try {
           errors.push(error.message);
         }
       });
+      if (!native && width <= 640) {
+        const controls = readFileSync("src-tauri/src/ios-composer-controls.js", "utf8");
+        await page.addInitScript({ content: `const dcampTextPage = true;\n${controls}` });
+      }
       await page.goto(origin + homePath);
       const rows = page.locator(".chat-scroll .chat-line");
       const row = (message) => page.locator(`.chat-scroll .chat-line[data-id="${message.id}"]`);
@@ -195,6 +200,14 @@ try {
       await check(editor.locator("blockquote")).toHaveText(quoted);
       await check(editor.getByRole("link", { name: `@${peer.name}` })).toBeVisible();
       await check(editor).toBeFocused();
+      if (!native && width <= 640) {
+        const bold = composer.locator('trix-toolbar button[data-trix-attribute="bold"]');
+        const boldActive = () => editor.evaluate(element => Boolean(element.editor.attributeIsActive("bold")));
+        const before = await boldActive();
+        await touchButton(bold);
+        assert.equal(await boldActive(), !before);
+        await touchButton(bold);
+      }
       await page.waitForFunction(({ key, quote }) => {
         const draft = JSON.parse(localStorage.getItem(key));
         return draft?.body.includes(quote);

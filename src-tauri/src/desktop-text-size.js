@@ -36,28 +36,12 @@
   }
 
   function mountPreference() {
-    const settings = document.querySelector("#app .set-page");
-    if (!settings || settings.querySelector(`#${preferenceId}`)) return;
-
-    const translate = text => window.dcampApp?.t(text) ?? text;
-    const field = document.createElement("div");
-    field.className = "field";
-    const label = document.createElement("label");
-    label.htmlFor = preferenceId;
-    label.textContent = translate("Text size");
-    const select = document.createElement("select");
-    select.id = preferenceId;
-    select.className = "input";
-    for (const step of steps) {
-      const text = step === 1 ? translate("Default") : `${Math.round(step * 100)}%`;
-      select.add(new Option(text, String(step)));
-    }
+    const choices = steps.map(step => [String(step), step === 1 ? "Default" : `${Math.round(step * 100)}%`]);
+    const setting = mountTextSizeSetting(preferenceId, choices);
+    if (!setting) return;
+    const { select } = setting;
     select.value = String(scale);
     select.addEventListener("change", () => applyScale(Number(select.value)));
-    const preview = document.createElement("p");
-    preview.textContent = translate("This is how messages will look.");
-    field.append(label, select, preview);
-    settings.prepend(field);
   }
 
   window.addEventListener("dcamp-desktop-text-size", ({ detail }) => changeSize(detail));

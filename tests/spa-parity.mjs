@@ -73,6 +73,7 @@ try {
   await page.addInitScript({
     content: `(() => {
       ${readFileSync("src-tauri/src/text-scaler.js", "utf8")}
+      ${readFileSync("src-tauri/src/text-size-setting.js", "utf8")}
       ${readFileSync("src-tauri/src/desktop-text-size.js", "utf8")}
     })();`,
   });

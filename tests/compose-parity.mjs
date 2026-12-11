@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
+import { touchButton } from "./helpers/touch-button.mjs";
 
 const origin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
@@ -129,9 +130,9 @@ try {
   for (const file of ["dcamp-back-navigation.js", "dcamp-comment-edit-drafts.js"]) {
     await page.addInitScript({ path: new URL(`../frontend/${file}`, import.meta.url).pathname });
   }
-  const iosTextScripts = ["text-scaler.js", "ios-text-size.js"].map(file =>
+  const iosTextScripts = ["text-scaler.js", "text-size-setting.js", "ios-text-size.js", "ios-composer-controls.js"].map(file =>
     readFileSync(new URL(`../src-tauri/src/${file}`, import.meta.url), "utf8"));
-  await page.addInitScript({ content: `(() => {\n${iosTextScripts.join("\n")}\n})();` });
+  await page.addInitScript({ content: `(() => { const dcampTextPage = true;\n${iosTextScripts.join("\n")}\n})();` });
   page.setDefaultTimeout(5000);
   page.on("pageerror", (error) => errors.push(error.message));
   const check = expect.configure({ timeout: 5000 });
@@ -243,8 +244,8 @@ try {
   const editor = edit.locator("trix-editor");
   const save = edit.getByRole("button", { name: "Save", exact: true });
   async function openEdit(target = comment) {
-    await target.getByRole("button", { name: "Actions" }).click();
-    await target.getByRole("button", { name: "Edit", exact: true }).click();
+    await touchButton(target.getByRole("button", { name: "Actions" }));
+    await touchButton(target.getByRole("button", { name: "Edit", exact: true }));
     await check(target.locator("trix-editor")).toBeFocused();
   }
 
@@ -269,7 +270,8 @@ try {
 
   await openEdit(page.locator("#c-12"));
   await check(page.locator("#c-12 trix-editor")).toContainText("Thanks for the details.");
-  await page.locator("#c-12 .comment-edit").getByRole("button", { name: "Cancel" }).click();
+  await touchButton(page.locator("#c-12 .comment-edit").getByRole("button", { name: "Cancel" }));
+  await check(page.locator("#c-12 .content")).toBeVisible();
   await openEdit();
   await check(editor).toHaveText("Newer edit while saving");
 

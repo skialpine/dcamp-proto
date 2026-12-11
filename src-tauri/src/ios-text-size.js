@@ -26,24 +26,9 @@
   const schedule = createTextScaler(currentScale);
 
   function mountPreference() {
-    const settings = document.querySelector("#app .set-page");
-    if (!settings || settings.querySelector("#dcamp-ios-text-size")) return;
-
-    const translate = text => window.dcampApp?.t(text) ?? text;
-    const field = document.createElement("div");
-    field.className = "field";
-    const label = document.createElement("label");
-    label.htmlFor = "dcamp-ios-text-size";
-    label.textContent = translate("Text size");
-    const select = document.createElement("select");
-    select.id = label.htmlFor;
-    select.className = "input";
-    for (const [value, text] of choices) {
-      const option = document.createElement("option");
-      option.value = value;
-      option.textContent = translate(text);
-      select.append(option);
-    }
+    const setting = mountTextSizeSetting("dcamp-ios-text-size", choices);
+    if (!setting) return;
+    const { select } = setting;
     select.value = preference;
     select.addEventListener("change", () => {
       preference = select.value;
@@ -54,10 +39,6 @@
       }
       schedule();
     });
-    const preview = document.createElement("p");
-    preview.textContent = translate("This is how messages will look.");
-    field.append(label, select, preview);
-    settings.prepend(field);
   }
 
   window.addEventListener("dcamp-native-text-size", event => {

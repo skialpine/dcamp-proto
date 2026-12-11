@@ -241,9 +241,20 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 
 - Compact iPhone DM jump after restart: the physical debugger traced repeated font-marker and style writes to formatted draft text, followed by Trix replacing that content and rebuilding its selection. The snap reproduced without a touch. A live experiment prevented scaling writes into Trix descendants while retaining the editor's font scale and the draft. Programmatic scrolling held its position, and the user confirmed touch scrolling worked. The shared scaler now lets draft descendants inherit the editor size. The user confirmed after restarting the updated physical iPhone app that the saved draft no longer causes the jump and the keyboard opens. The same scaler guard applies to Trix composers for new topics, replies, edits, Chat and DMs on iOS and desktop. Those other screens were checked in source.
 
+- Shared composer and history review: all iOS rich-text toolbars and message action menus use one touch handler in the native shell. The same text scaler leaves Trix draft HTML alone in new topics, replies, edits, Chat and DMs. Forum threads use reply anchors, Chat appends incoming lines with a bottom check, and DMs prepend pages of older history. The DM prepend correction is shared by all native shells and runs only in DM history. Offline fixtures exercise toolbar taps in a new topic and Chat, reply and DM Edit and Cancel, and a delayed DM history response while the reader moves on a wide screen.
+
 ### Test cases to carry over from the original iOS client
 
 - Use the existing intercepted SPA data for signed-in desktop checks. Follow the original client's offline UI-test pattern: launch the actual app with a fresh test session, exercise user-visible controls, and keep fixture traffic isolated from production. Keep the release-package sign-in smoke check as a separate job.
 - Check that opening Search from Home and Bookmarks brings up the software keyboard where expected on phones. The offline fixture verifies focus from both entry points.
 - Check reading position in the visible window for first visit, unread, fully read, and exact reply links. The original tests assert that the intended reply is on screen and also verify that a recoverable first-load failure still lands on the linked reply.
 - READ-02A (offline): after a failed first load or a rejected request during the native pull-to-refresh handler's document reload, reloading opened the original reply. A rejected **Load all messages** request showed a warning and kept the collapsed topic and its visible replies. An expired reply request showed a warning; reloading brought up sign-in at the original URL. The remaining retry, refresh, and sign-in gaps are in SPA improvements.
+
+### Native shell deduplication pass
+
+Reviewed against prototype commit `708f503de5104e694f2a4702f0cec0944848526b` and the pinned SPA v425.
+
+- Settings now render the Text size control through one module. Desktop shortcuts, iOS Dynamic Type and Android's native text-size bridge still drive their respective controls.
+- New, Search, Bookmarks and forum lists already share Back restoration. Forum reply anchors, Chat live appends and DM older-history prepends each depend on different scroll behavior. The DM prepend correction now lives in one module used by all native clients.
+- Incoming iOS and Android shares converge on the existing shared DM recipient picker. Outgoing shares, notification settings and release discovery already have shared entry points. Apple and Android background schedulers use different lifecycle and permission APIs. A common polling policy would be worth revisiting when APNs or FCM deployment changes that code.
+- Physical iPhone confirmation of the saved-draft keyboard fix and DM Edit predates this batch. The shared-control batch adds fixture evidence for new topic and Chat formatting, inline Edit and Cancel, and wide DM history; iPhone touch behavior after the batch is pending.
