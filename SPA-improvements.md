@@ -102,6 +102,10 @@ v430 adds the direct Commons item route `/dcamp/commons/<kind>/<slug>?c=<id>`. T
 
 New opens a topic at its first unread reply. The hosted SPA centers direct replies, so the beginning of a long reply can be above the iPhone viewport. Align all direct replies just below the toolbar and allow enough page scroll for a short final reply to reach that position. Verify a long reply from New, a short reply from Bookmarks, and a late-loading image above the target. The prototype applies this behavior to direct reply links.
 
+A follow-up WebKit comparison used the same exact reply in the stock v430 SPA and the prototype. Both omitted the divider when the thread response had no prior-visit timestamp or no comment newer than that timestamp. Both rendered it when the response described unread comments. This can happen even when New has an exact reply ID. For entry from New, preserve the unread snapshot through the thread request and render the divider from that boundary. Verify the first open, a reopen after marking read, and a thread whose unread boundary would otherwise be outside a collapsed window.
+
+The same WebKit fixture released images above the target both during and after the SPA's correction window. The stock SPA shifted by 450 pixels per image. Its timed corrections recovered the early shift, but images released after the final correction left the target displaced. The prototype recovered the late shift until pointer input disabled its correction. A plain click without scrolling was enough to leave the prototype 450 pixels off target. The logged 18,500-pixel drop in scroll offset is a separate, larger movement that the fixture did not reproduce.
+
 #### Proposed code change
 
 In `viewMessage` → `landOnComment`, use `scrollIntoView({ behavior: "auto", block: "start" })` with `scroll-margin-block-start` set from the toolbar height. Size a trailing spacer only when a final target cannot scroll up to that inset. During late layout shifts, compare the reply's top with the inset and correct the offset while the route still matches and the reader has not scrolled. Apply the path to both reply URL forms and Commons discussion links.
