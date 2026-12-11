@@ -1,5 +1,5 @@
 (() => {
-  if (typeof dcampTextPage === "boolean" ? !dcampTextPage :
+  if (typeof dcampForumPage === "boolean" ? !dcampForumPage :
       location.origin !== "https://decentespresso.com") return;
 
   const preferenceKey = "dcamp_prototype_ios_text_size";

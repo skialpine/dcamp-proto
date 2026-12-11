@@ -288,7 +288,7 @@ try {
       const simulateIphone = !native && width <= 640;
       if (!native) {
         await context.addInitScript({
-          content: "const dcampTextPage = true; const dcampForumPage = true;\n" + [
+          content: "const dcampForumPage = true;\n" + [
             "../src-tauri/src/compact-conversations.js",
             "../frontend/dcamp-back-navigation.js",
             "../src-tauri/src/ios-compact-dm.js",

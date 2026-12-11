@@ -122,7 +122,7 @@ try {
   }
   const iosTextScripts = ["text-scaler.js", "text-size-setting.js", "ios-text-size.js", "ios-composer-controls.js"].map(file =>
     readFileSync(new URL(`../src-tauri/src/${file}`, import.meta.url), "utf8"));
-  await page.addInitScript({ content: `(() => { const dcampTextPage = true;\n${iosTextScripts.join("\n")}\n})();` });
+  await page.addInitScript({ content: `(() => { const dcampForumPage = true;\n${iosTextScripts.join("\n")}\n})();` });
   page.setDefaultTimeout(5000);
   page.on("pageerror", (error) => errors.push(error.message));
   const check = expect.configure({ timeout: 5000 });

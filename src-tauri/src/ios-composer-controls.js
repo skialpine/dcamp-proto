@@ -1,5 +1,5 @@
 (() => {
-  if (!dcampTextPage || !/^\/(?:support\/)?dcamp(?:\/|$)/.test(location.pathname)) return;
+  if (!dcampForumPage || !/^\/(?:support\/)?dcamp(?:\/|$)/.test(location.pathname)) return;
 
   document.addEventListener("DOMContentLoaded", () => {
     const app = document.getElementById("app");

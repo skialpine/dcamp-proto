@@ -62,7 +62,7 @@ try {
     };
   });
   await page.addScriptTag({
-    content: `(() => { const dcampTextPage = location.origin === "${origin}";
+    content: `(() => { const dcampForumPage = location.origin === "${origin}";
       ${source("src-tauri/src/share-inbox.js")} })()`,
   });
   const poll = () => page.evaluate(() => fixture.poll());

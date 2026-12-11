@@ -79,7 +79,7 @@ try {
   const bodyText = `${plainText} ${boldText}`;
 
   const controls = readFileSync("src-tauri/src/ios-composer-controls.js", "utf8");
-  await page.addInitScript({ content: `const dcampTextPage = true;\n${controls}` });
+  await page.addInitScript({ content: `const dcampForumPage = true;\n${controls}` });
   await page.goto(origin + forumPath);
   await page.getByRole("button", { name: /New message/ }).click();
   await check(page).toHaveURL(origin + newTopicPath);

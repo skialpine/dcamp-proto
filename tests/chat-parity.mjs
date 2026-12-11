@@ -151,7 +151,7 @@ try {
       });
       if (!native && width <= 640) {
         const controls = readFileSync("src-tauri/src/ios-composer-controls.js", "utf8");
-        await page.addInitScript({ content: `const dcampTextPage = true;\n${controls}` });
+        await page.addInitScript({ content: `const dcampForumPage = true;\n${controls}` });
       }
       await page.goto(origin + homePath);
       const rows = page.locator(".chat-scroll .chat-line");

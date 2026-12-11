@@ -1,20 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { html, assets } from "./helpers/pinned-spa.mjs";
+import { png as pixel } from "./helpers/fixture-png.mjs";
 const browser = await chromium.launch({
   executablePath: process.env.DCAMP_TEST_CHROMIUM,
 });
-const origin = "https://decentespresso.com",
-  base = "baseline/spa/";
-const html = readFileSync(base + "index.html", "utf8").replace(
-  "window.DCAMP_AUTHED = 0;",
-  "window.DCAMP_AUTHED = 1;",
-);
-const source = (name) => readFileSync(base + name);
-const pixel = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0XQAAAAASUVORK5CYII=",
-  "base64",
-);
+const origin = "https://decentespresso.com";
 const author = { id: 1, name: "Fixture Member" };
 const forum = {
   id: 8,
@@ -212,20 +204,9 @@ try {
     }
     if (url.origin === origin && file === "fixture-photo.png")
       return route.fulfill({ body: pixel, contentType: "image/png" });
-    if (
-      [
-        "trix.js",
-        "emoji.js",
-        "countries.js",
-        "dcamp.js",
-        "agent_tools.js",
-        "trix.css",
-        "all.min.css",
-        "dcamp.css",
-      ].includes(file)
-    ) {
+    if (assets.has(file)) {
       return route.fulfill({
-        body: source(file),
+        body: assets.get(file),
         contentType: file.endsWith("css")
           ? "text/css"
           : "application/javascript",

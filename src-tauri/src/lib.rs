@@ -93,17 +93,8 @@ fn is_youtube_player(url: &Url) -> bool {
         && url.path().starts_with("/embed/")
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
-    #[cfg(any(
-        target_os = "ios",
-        all(target_os = "macos", not(feature = "remote-notifications"))
-    ))]
-    push::prepare();
-    #[cfg(all(feature = "remote-notifications", target_os = "macos"))]
-    macos_push::prepare();
-
-    let script = concat!(
+fn navigation_script() -> String {
+    let shared = concat!(
         include_str!("compact-home.js"),
         "\n",
         include_str!("compact-conversations.js"),
@@ -138,79 +129,81 @@ pub fn run() {
         "\n",
         include_str!("../../frontend/dcamp-login-autofill.js")
     );
-    let script = format!(
-        "(() => {{ const dcampMobileBrowser = {}; const dcampForumPage = {}; const dcampSystemNewUndo = {};\n{}\n{script}\n}})();",
-        cfg!(mobile),
-        dcamp_forum_page_guard(),
-        cfg!(target_os = "ios"),
-        include_str!("popup-links.js")
-    );
-
     #[cfg(mobile)]
-    let script = format!(
-        "{script}\n(() => {{ const dcampForumPage = {}; const dcampNewIos = {};\n{}\n}})();",
-        dcamp_forum_page_guard(),
-        cfg!(target_os = "ios"),
-        include_str!("mobile-new-gestures.js")
-    );
-
-    let script = format!(
-        "{script}\n(() => {{ const dcampForumPage = {}; const dcampReleasePlatform = {:?}; const dcampInstalledVersion = {:?};\n{}\n}})();",
-        dcamp_forum_page_guard(),
-        std::env::consts::OS,
-        env!("CARGO_PKG_VERSION"),
-        include_str!("release-check.js")
-    );
+    let mobile_gestures = include_str!("mobile-new-gestures.js");
+    #[cfg(not(mobile))]
+    let mobile_gestures = "";
 
     #[cfg(target_os = "ios")]
-    let script = format!(
-        "{script}\n(() => {{ const dcampTextPage = {};\n{}\n{}\n}})();",
-        dcamp_forum_page_guard(),
+    let platform = concat!(
         include_str!("text-scaler.js"),
-        concat!(
-            include_str!("text-size-setting.js"),
-            "\n",
-            include_str!("ios-text-size.js"),
-            "\n",
-            include_str!("ios-compact-dm.js"),
-            "\n",
-            include_str!("ios-composer-controls.js"),
-            "\n",
-            include_str!("share-inbox.js")
-        )
+        "\n",
+        include_str!("ios-text-size.js"),
+        "\n",
+        include_str!("ios-compact-dm.js"),
+        "\n",
+        include_str!("ios-composer-controls.js"),
+        "\n",
+        include_str!("share-inbox.js")
     );
     #[cfg(target_os = "android")]
-    let script = format!(
-        "{script}\n(() => {{ const dcampForumPage = {}; const refreshDcamp = () => {{ {} }};\n{}\n}})();\n(() => {{ const dcampTextPage = {};\n{}\n}})();",
-        dcamp_forum_page_guard(),
+    let platform = concat!(
+        "(() => { const refreshDcamp = () => {\n",
         include_str!("pull-to-refresh.js"),
+        "\n};\n",
         include_str!("android-gestures.js"),
-        dcamp_forum_page_guard(),
-        concat!(include_str!("text-size-setting.js"), "\n", include_str!("android-text-size.js"))
+        "\n})();\n",
+        include_str!("android-text-size.js")
     );
     #[cfg(desktop)]
-    let script = format!(
-        "{script}\n(() => {{ const dcampTextPage = {};\n{}\n{}\n}})();",
-        dcamp_forum_page_guard(),
+    let platform = concat!(
         include_str!("text-scaler.js"),
-        concat!(
-            include_str!("text-size-setting.js"),
-            "\n",
-            include_str!("desktop-text-size.js")
-        )
+        "\n",
+        include_str!("desktop-text-size.js")
     );
 
-    let script = format!(
-        "{script}\n(() => {{ const dcampNativeShare = {};\n{}\n}})();",
-        cfg!(any(
-            target_os = "ios",
-            target_os = "macos",
-            target_os = "android"
-        )),
-        include_str!("../../frontend/dcamp-share-link.js")
-    );
+    format!(
+        "(() => {{
+const dcampForumPage = {forum_page};
+const dcampMobileBrowser = {mobile};
+const dcampNewIos = {ios};
+const dcampSystemNewUndo = {ios};
+const dcampNativeShare = {native_share};
+const dcampReleasePlatform = {os:?};
+const dcampInstalledVersion = {version:?};
+{popup_links}
+{shared}
+{mobile_gestures}
+{release_check}
+{text_size_setting}
+{platform}
+{share_link}
+}})();",
+        forum_page = dcamp_forum_page_guard(),
+        mobile = cfg!(mobile),
+        ios = cfg!(target_os = "ios"),
+        native_share = cfg!(any(target_os = "ios", target_os = "macos", target_os = "android")),
+        os = std::env::consts::OS,
+        version = env!("CARGO_PKG_VERSION"),
+        popup_links = include_str!("popup-links.js"),
+        release_check = include_str!("release-check.js"),
+        text_size_setting = include_str!("text-size-setting.js"),
+        share_link = include_str!("../../frontend/dcamp-share-link.js")
+    )
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    #[cfg(any(
+        target_os = "ios",
+        all(target_os = "macos", not(feature = "remote-notifications"))
+    ))]
+    push::prepare();
+    #[cfg(all(feature = "remote-notifications", target_os = "macos"))]
+    macos_push::prepare();
+
     let navigation = tauri::plugin::Builder::<_, ()>::new("dcamp-navigation")
-        .js_init_script(script)
+        .js_init_script(navigation_script())
         .on_navigation(|_, url| {
             // WebKit reports frame loads here too. Only the frontend's trusted
             // link activation handler should ask the OS to open a browser.

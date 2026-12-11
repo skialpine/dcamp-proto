@@ -1,5 +1,5 @@
 (() => {
-  if (!dcampTextPage ||
+  if (!dcampForumPage ||
       !/^\/(?:support\/)?dcamp(?:\/|$)/.test(location.pathname)) return;
 
   let polling = false;
