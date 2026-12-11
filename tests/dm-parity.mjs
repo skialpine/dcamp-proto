@@ -57,6 +57,9 @@ historyThread.messages.unshift(...Array.from({ length: 24 }, (_, index) =>
 ));
 historyThread.has_more = true;
 historyThread.messages[5].mine = true;
+const tableMessage = historyThread.messages[6];
+tableMessage.mine = true;
+tableMessage.body = "<table><tbody>" + "<tr><td>External links</td><td>Opens a dismissible browser view.</td><td>Uses the system-browser fallback.</td></tr>".repeat(16) + "</tbody></table>";
 const cursorFor = (message) => [String(message.created_at), String(message.id), "40"];
 const expectedCursors = [cursorFor(historyThread.messages[0]), cursorFor(olderPages[0][0])];
 const incoming = { ...latest, id: latest.id + 10, body: "Fixture incoming message" };
@@ -328,11 +331,29 @@ try {
 
       const reading = historyThread.messages[5];
       if (simulateIphone) {
-        await expect(thread.locator(".ping-compose trix-editor")).not.toBeFocused();
+        const editor = thread.locator(".ping-compose trix-editor");
+        await expect(editor).not.toBeFocused();
         const toolbar = page.locator("#topbar");
         await expect(toolbar).toHaveCSS("position", "fixed");
         await page.evaluate(() => window.scrollTo(0, 100));
         assert.equal((await toolbar.boundingBox()).y, 0);
+        assert.equal(await page.evaluate(() => window.scrollY), 0);
+        const table = row(tableMessage).locator("table");
+        assert.ok(await table.evaluate(element => element.scrollWidth > element.clientWidth));
+        await row(tableMessage).evaluate(element => {
+          const viewport = element.closest(".ping-scroll");
+          viewport.scrollTop += element.getBoundingClientRect().top - viewport.getBoundingClientRect().top + 160;
+        });
+        const tallMenu = row(tableMessage).getByRole("button", { name: "Actions" });
+        await expect(tallMenu).toBeInViewport({ ratio: 1 });
+        await tallMenu.click();
+        await expect(row(tableMessage).getByRole("button", { name: "Edit", exact: true })).toBeInViewport();
+        await tallMenu.click();
+        const composer = await editor.boundingBox();
+        assert.ok(composer.y + composer.height <= await page.evaluate(() => innerHeight));
+        await editor.click();
+        await expect(editor).toBeFocused();
+        await editor.blur();
         const actions = row(reading).getByRole("button", { name: "Actions" });
         await expect(actions).toHaveCSS("opacity", "1");
         await actions.click();

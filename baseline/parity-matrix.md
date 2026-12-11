@@ -227,6 +227,7 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 - Windows and Linux live member walkthroughs against the signed-in SPA benchmark. At regular width, verify the saved New panel and dismissal without route changes. Verify that narrowing the window keeps New and Bookmarks reachable. The installed Linux app canceled its native chooser and handed off a link to the desktop URL handler on Debian 12 and Ubuntu 22.04. Both packages selected a PNG in the native chooser and uploaded the exact bytes to the isolated fixture. [Ubuntu smoke job](https://github.com/skialpine/dcamp-proto/actions/runs/48614053327/job/149393966603)
 
 - Compact iPhone Direct Messages: the intercepted hosted v425 fixture holds an older-history request open, moves the reader farther down, then verifies the prepend preserves the newer position. It also verifies the fixed toolbar and the hosted Actions → Edit → Cancel path. Physical iPhone scrolling and menu visibility still need confirmation.
+- Compact iPhone Direct Messages with a tall table: the WebKit fixture verifies that the table can scroll horizontally, the message menu stays reachable partway through the row, the outer page does not scroll, and the composer is visible and focusable. Confirm touch scrolling, Edit and keyboard appearance on the physical iPhone.
 
 ### Test cases to carry over from the original iOS client
 

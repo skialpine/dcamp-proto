@@ -8,7 +8,8 @@
 
     const style = document.createElement("style");
     style.textContent = `
-      [data-dcamp-compact-dm-thread] { scroll-padding-top: var(--dcamp-dm-topbar-height, 0px); }
+      [data-dcamp-compact-dm-thread],
+      [data-dcamp-compact-dm-thread] body { overflow: hidden; }
       [data-dcamp-compact-dm-thread] #topbar {
         position: fixed;
         inset-inline: 0;
@@ -17,13 +18,43 @@
       [data-dcamp-compact-dm-thread] #dc-shell {
         padding-top: var(--dcamp-dm-topbar-height, 0px);
       }
+      [data-dcamp-compact-dm-thread] #app { padding-bottom: 0; }
+      [data-dcamp-compact-dm-thread] #app > .page-head:has(+ .pings-layout) { display: none; }
+      [data-dcamp-compact-dm-thread] .ping-thread {
+        flex: none;
+        height: calc(var(--dcamp-dm-viewport-height, 100dvh) - var(--dcamp-dm-topbar-height, 0px) - 24px);
+      }
+      [data-dcamp-compact-dm-thread] .ping-scroll {
+        flex: 1 1 0;
+        min-height: 0;
+        max-height: none;
+        overscroll-behavior-y: contain;
+      }
+      [data-dcamp-compact-dm-thread] .ping-thread > :is(.th-head, .ping-compose) { flex: none; }
+      [data-dcamp-compact-dm-thread] .dm-row .action-menu {
+        position: sticky;
+        top: 8px;
+        align-self: flex-start;
+      }
       [data-dcamp-compact-dm-thread] .dm-row .am-btn { opacity: 1; }
+      [data-dcamp-compact-dm-thread] .dm-row :is(th, td) {
+        min-inline-size: 8em;
+        overflow-wrap: normal;
+      }
     `;
     document.head.append(style);
     const toolbarSize = new ResizeObserver(() => {
       document.documentElement.style.setProperty("--dcamp-dm-topbar-height", topbar.offsetHeight + "px");
     });
     toolbarSize.observe(topbar);
+    const viewport = window.visualViewport;
+    function resizeThread() {
+      if (viewport) {
+        document.documentElement.style.setProperty("--dcamp-dm-viewport-height", viewport.height + "px");
+      }
+    }
+    viewport?.addEventListener("resize", resizeThread);
+    resizeThread();
 
     let boundScroll;
     const threadChanges = new MutationObserver(() => {
@@ -55,6 +86,7 @@
       const editor = app.querySelector(".ping-compose trix-editor");
       if (editor && !editor.matches(":focus")) {
         const focus = editor.focus.bind(editor);
+        editor.addEventListener("pointerdown", () => { delete editor.focus; }, { once: true });
         editor.focus = (...args) => {
           if (args.length) return focus(...args);
           delete editor.focus;
