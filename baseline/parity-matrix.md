@@ -233,7 +233,7 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 
 - Compact iPhone DM height: after the user reported blank space below the composer, the thread gained a viewport-derived minimum height with a flexible message history. WebKit verified that the thread fills the available height and that tapping the composer focuses it. Physical iPhone layout and keyboard verification remain open.
 
-- Compact iPhone DM draft after restart: a user can reproduce the unavailable keyboard by typing a draft, killing the app, reopening it and going back to the same conversation. The offline WebKit fixture reproduced the restored composer already being focused. The prototype skips the delayed focus on a restored draft, and the fixture verifies that the content remains and a tap focuses the composer. The on-device keyboard check remains open.
+- Compact iPhone DM draft after restart: a user can reproduce the unavailable keyboard by typing a draft, killing the app, reopening it and going back to the same conversation. The offline WebKit fixture reproduced premature focus and verified the delayed-focus guard. The physical iPhone still failed with that guard installed. Safari Web Inspector showed touches reaching the editable composer without the software keyboard opening, even after a fresh focus attempt. The history jumped back to the same offset with no observed JavaScript `scrollTop` assignment. The link toolbar field could open the keyboard, so that did not verify composer input. The temporary probes were removed and the draft was preserved.
 
 ### Test cases to carry over from the original iOS client
 
