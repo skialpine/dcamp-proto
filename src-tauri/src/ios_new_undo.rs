@@ -8,11 +8,7 @@ extern "C" {
 #[tauri::command]
 fn set_available<R: Runtime>(webview: Webview<R>, available: bool) -> Result<(), String> {
     let url = webview.url().map_err(|error| error.to_string())?;
-    if !(crate::is_dcamp_origin(&url) || crate::is_localized_dcamp_page(&url))
-        || !(matches!(url.path(), "/dcamp" | "/support/dcamp")
-            || url.path().starts_with("/dcamp/")
-            || url.path().starts_with("/support/dcamp/"))
-    {
+    if !crate::is_dcamp_command_page(&url) {
         return Err("New undo is available only in dcamp".into());
     }
     webview

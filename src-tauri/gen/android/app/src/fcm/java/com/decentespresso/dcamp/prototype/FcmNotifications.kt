@@ -22,13 +22,9 @@ private const val CHANNEL_ID = "dcamp_activity"
 private const val ENVELOPE_EXTRA = "dcamp_notification_envelope"
 private val personIdPattern = Regex("[0-9]{1,128}")
 
-private val routePattern = Regex(
-  """/(?:message/[0-9]+(?:\?c=[0-9]+)?|(?:pings|dm)/[0-9]+(?:\?m=[0-9]+)?|chat(?:\?m=[0-9]+)?|room/[0-9]+|activity|reactions)"""
-)
-
 private fun validatedRoute(value: String?): String? {
   if (value == null || value.length > 2048) return null
-  return value.removePrefix("#").takeIf(routePattern::matches)
+  return value.takeIf(::isNotificationRoute)?.removePrefix("#")
 }
 
 class FcmNotificationService : FirebaseMessagingService() {

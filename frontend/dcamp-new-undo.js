@@ -50,13 +50,15 @@
     updateNotice();
   }
 
-  function clearAll(commit) {
-    for (const id of pending.keys()) clear(id, commit);
+  function cancelAll() {
+    for (const id of pending.keys()) clear(id, false);
   }
 
   document.addEventListener("click", (event) => {
-    if (event.target.closest?.(".nfy-markall, #dc-sidebar .act-markall")) {
-      clearAll(false);
+    const sidebarBulk = event.target.closest?.("#dc-sidebar .act-markall");
+    if (event.target.closest?.(".nfy-markall") ||
+        sidebarBulk?.closest("#dc-sidebar").querySelector(".nfy-docked")) {
+      cancelAll();
       return;
     }
     const button = event.target.closest?.(".nfy-out .nfy-mark");
@@ -96,7 +98,7 @@
     document.addEventListener("visibilitychange", syncSystemUndo);
     document.addEventListener("focusin", syncSystemUndo);
   }
-  window.addEventListener("pagehide", () => clearAll(false));
+  window.addEventListener("pagehide", cancelAll);
   document.addEventListener("DOMContentLoaded", () => {
     notice = document.createElement("div");
     notice.id = "dcamp-new-undo";
@@ -109,7 +111,7 @@
     undo.setAttribute("aria-keyshortcuts", "Meta+Z Control+Z");
     undo.addEventListener("click", () => {
       const id = [...pending.keys()].pop();
-      clearAll(false);
+      cancelAll();
       if (id) {
         const buttons = [...rowsFor(id)].map(row => row.querySelector(".nfy-mark"));
         buttons.find(button => button?.getClientRects().length)?.focus({ preventScroll: true });

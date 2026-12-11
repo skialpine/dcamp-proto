@@ -1,24 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { html as signedInHtml, assets } from "./helpers/pinned-spa.mjs";
 
 const origin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
-const source = file => readFileSync(new URL(`../baseline/spa/${file}`, import.meta.url));
 const receiver = readFileSync(new URL("../frontend/dcamp-share-to-dm.js", import.meta.url), "utf8");
-const html = source("index.html").toString("utf8")
-  .replace("window.DCAMP_AUTHED = 0;", "window.DCAMP_AUTHED = 1;")
+const html = signedInHtml
   .replace('<script src="//fast.decentespresso.com/support/dcamp/dcamp.js', `
-    <script>
-      window.shareReadyCount = 0;
-      window.addEventListener("dcamp:share-inbox-ready", () => window.shareReadyCount++);
-    </script>
     <script src="/dcamp/share-receiver-fixture.js"></script>
     <script src="//fast.decentespresso.com/support/dcamp/dcamp.js`);
-const assets = new Set([
-  "trix.css", "all.min.css", "dcamp.css", "trix.js",
-  "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
-]);
 const me = { id: 1, name: "Fixture Member" };
 const ada = { id: 2, name: "Fixture Ada" };
 const lin = { id: 3, name: "Fixture Lin" };
@@ -129,7 +120,7 @@ try {
         if ([origin, "https://fast.decentespresso.com"].includes(target.origin) &&
             assets.has(file) && ["script", "stylesheet"].includes(request.resourceType())) {
           return route.fulfill({
-            body: source(file),
+            body: assets.get(file),
             contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
           });
         }
@@ -145,9 +136,9 @@ try {
         window.dispatchEvent(new CustomEvent("dcamp:shared-link", { detail }));
       }, detail);
       const dialog = page.getByRole("dialog", { name: "Share link in a direct message" });
-      assert.equal(await page.evaluate(() => window.shareReadyCount), 1);
-      await page.evaluate(() => window.dispatchEvent(new Event("dcamp:share-inbox-request-ready")));
-      assert.equal(await page.evaluate(() => window.shareReadyCount), 2);
+      const accept = detail => page.evaluate(detail =>
+        !window.dispatchEvent(new CustomEvent("dcamp:shared-link", { detail, cancelable: true })), detail);
+      assert.equal(await accept({ url, title }), false, "native queue retains links before sign-in finishes");
       await share({ url, title });
       assert.equal(await dialog.isVisible(), false);
       releaseBootstrap();
@@ -213,7 +204,8 @@ try {
       }
 
       const nextURL = "https://example.test/new";
-      await share({ url: nextURL });
+      assert.equal(await accept({ url: nextURL }), true, "the recipient picker acknowledges the queued link");
+      assert.equal(await accept({ url }), false, "an open picker keeps the next native link queued");
       await search("Fixture New");
       const start = dialog.getByRole("button", { name: "Start conversation with Fixture New" });
       await start.waitFor();

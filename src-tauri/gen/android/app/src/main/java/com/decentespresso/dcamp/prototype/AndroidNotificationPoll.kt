@@ -46,11 +46,6 @@ internal object AndroidNotificationPoll {
   private val validMember = Regex("[0-9]{1,20}")
   private val origins = listOf("", "ar.", "de.", "es.", "fr.", "kr.", "zh-hans.", "zh-hant.")
     .map { "https://${it}decentespresso.com" }.toSet()
-  private val validRoute = Regex(
-    "#?/(?:message/[0-9]+(?:\\?c=[0-9]+)?|(?:pings|dm)/[0-9]+(?:\\?m=[0-9]+)?|" +
-      "chat(?:\\?m=[0-9]+)?|room/[0-9]+|activity|reactions)",
-  )
-
   @Volatile var foreground = false
   private var requestingPermission = false
   private var scheduling = false
@@ -218,7 +213,7 @@ internal object AndroidNotificationPoll {
       val id = item.optString("id").takeIf(validMember::matches) ?: continue
       val created = item.optLong("created_at")
       if (created < cutoff || delivered.has(id)) continue
-      val route = item.optString("route").takeIf { it.length <= 512 && validRoute.matches(it) }
+      val route = item.optString("route").takeIf { it.length <= 512 && isNotificationRoute(it) }
         ?: ACTIVITY_ROUTE
       val tag = "$TAG${started.member}.$id"
       val tap = Intent(context, DcampNotificationPollTapActivity::class.java)
@@ -252,7 +247,7 @@ internal object AndroidNotificationPoll {
   fun acceptTap(context: Context, intent: Intent): Boolean {
     val member = intent.getStringExtra(MEMBER) ?: return false
     val route = intent.getStringExtra("route") ?: return false
-    if (subscription(context)?.member != member || route.length > 512 || !validRoute.matches(route)) {
+    if (subscription(context)?.member != member || route.length > 512 || !isNotificationRoute(route)) {
       return false
     }
     pendingRoute = JSONObject().put("person_id", member).put("route", route).toString()

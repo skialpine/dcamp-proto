@@ -4,21 +4,13 @@ import { launchOfflineBrowser } from "./helpers/offline-browser.mjs";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
-
 import { touchButton } from "./helpers/touch-button.mjs";
+import { html, assets } from "./helpers/pinned-spa.mjs";
 
 const origin = "https://decentespresso.com";
 const dmPath = "/dcamp/dm";
 const apiPath = "/support/dcamp/api.adp";
-const source = (file) => readFileSync(new URL(`../baseline/spa/${file}`, import.meta.url));
-const html = source("index.html").toString("utf8").replace(
-  "window.DCAMP_AUTHED = 0;",
-  "window.DCAMP_AUTHED = 1;",
-);
-const assets = new Set([
-  "trix.css", "all.min.css", "dcamp.css", "trix.js",
-  "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
-]);
+
 const me = { id: 1, name: "Fixture Member" };
 const people = [
   { id: 2, name: "Fixture Ada" },
@@ -70,12 +62,15 @@ const android = await connectAndroidFixture();
 const native = android ?? await launchWindowsFixture();
 const browser = native?.browser ?? await launchOfflineBrowser();
 
-const widths = android ? [await android.page.evaluate(() => innerWidth)] : [1280, 390];
+const requestedThreads = new Set();
+const unexpectedWrites = [];
+const pageErrors = [];
+let widths;
 
 try {
-  const requestedThreads = new Set();
-  const unexpectedWrites = [];
-  const pageErrors = [];
+  // The native page stays intercepted until shutdown. Windows resizes to wide
+  // within its compact scenario, while offline widths use separate contexts.
+  widths = native ? [android ? await android.page.evaluate(() => innerWidth) : 390] : [1280, 390];
   for (const width of widths) {
     const requestedCursors = [];
     const openedThreads = [];
@@ -197,7 +192,7 @@ try {
         if (assets.has(file) && ["script", "stylesheet"].includes(request.resourceType()) &&
             [origin, "https://fast.decentespresso.com"].includes(url.origin)) {
           return route.fulfill({
-            body: source(file),
+            body: assets.get(file),
             contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
           });
         }
@@ -486,16 +481,16 @@ try {
         console.log("Compact native view: Home opened the list, and Back retained the filter, loaded pages, scroll position, and thread drafts.");
       }
     } finally {
+      releaseOlder?.();
       if (!native) await context.close();
-      else await routes.unrouteAll({ behavior: "wait" });
     }
   }
-
-  assert.deepEqual([...requestedThreads].sort(), widths.flatMap(width => [`${width}:21`, `${width}:22`]).sort());
-  assert.deepEqual(unexpectedWrites, []);
-  assert.deepEqual(pageErrors, []);
-  console.log("All traffic intercepted. Both threads fetched at each width, with zero send attempts or page errors.");
 } finally {
   if (native) await native.close();
   else await browser.close();
 }
+
+assert.deepEqual([...requestedThreads].sort(), widths.flatMap(width => [`${width}:21`, `${width}:22`]).sort());
+assert.deepEqual(unexpectedWrites, []);
+assert.deepEqual(pageErrors, []);
+console.log("All traffic intercepted. Both threads fetched in each session, with zero send attempts or page errors.");

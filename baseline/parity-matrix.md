@@ -260,3 +260,11 @@ Reviewed against prototype commit `708f503de5104e694f2a4702f0cec0944848526b` and
 - Physical iPhone confirmation of the saved-draft keyboard fix and DM Edit predates this batch. The shared-control batch adds fixture evidence for new topic and Chat formatting, inline Edit and Cancel, and wide DM history; iPhone touch behavior after the batch is pending.
 
 - Compact iPhone DM draft editing: a long draft could clip the active line with the keyboard open or closed. The native iOS composer now reveals the active line within the editor after input. The compact fixture verified the correction without moving the page or history. Physical iPhone verification remains pending.
+
+
+### Source review follow-up
+
+- Android share intake now uses the picker acceptance event already used on iOS. The shared fixture verifies rejection before sign-in and while a picker is open, then acceptance when it can present. A fresh Android package and native delivery remain to be verified.
+- Apple polling now distinguishes submission errors, authorization errors, and failed replacement scheduling. Offline callback checks passed. System scheduling and delivery still need a device or signed-in Mac check.
+- New bulk-read and Recent Activity bulk-read now have independent effects while New Undo is pending. The offline New fixture verified both docked modes. The same Back behavior passed with the shared list lookup and deterministic fixture response gates.
+- Native DM fixtures keep interception active until app shutdown. Offline Chromium and WebKit passed. Native Windows and Android teardown still need verification with these fixture changes.

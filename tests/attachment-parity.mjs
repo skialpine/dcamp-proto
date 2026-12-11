@@ -1,23 +1,15 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 import { launchOfflineBrowser } from "./helpers/offline-browser.mjs";
 import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
+import { html, assets } from "./helpers/pinned-spa.mjs";
+import { png } from "./helpers/fixture-png.mjs";
 
 const hostedOrigin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
-const readAsset = (file) => readFileSync(new URL(`../baseline/spa/${file}`, import.meta.url));
-const html = readAsset("index.html").toString("utf8").replace(
-  "window.DCAMP_AUTHED = 0;",
-  "window.DCAMP_AUTHED = 1;",
-);
-const assets = new Map([
-  "trix.css", "all.min.css", "dcamp.css", "trix.js",
-  "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
-].map((file) => [file, readAsset(file)]));
 
 const forum = { id: 8, slug: "general-forum", name: "General Forum", kind: "core" };
 const forumPath = `/dcamp/${forum.slug}`;
@@ -25,10 +17,7 @@ const newTopicPath = `${forumPath}/new`;
 const photo = {
   name: "fixture-photo.png",
   mimeType: "image/png",
-  buffer: Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0XQAAAAASUVORK5CYII=",
-    "base64",
-  ),
+  buffer: png,
 };
 const reads = {
   bootstrap: {
@@ -191,7 +180,8 @@ try {
   await check(attachments).toHaveCount(1);
   await post.click();
   await check(page.getByText("Wait for attachments to finish uploading…", { exact: true })).toBeVisible();
-  assert.deepEqual(unexpectedRequests, [], "Posting during upload must send no request");
+  assert.equal(submissions.length, 0, "Posting during upload must send no submission");
+  assert.equal(subjectChecks, 0, "Posting during upload must send no subject check");
 
   firstUpload.resolve();
   await check(page.getByText("Upload failed: file is too large to upload", { exact: true })).toBeVisible();
@@ -200,7 +190,8 @@ try {
   await check(editor).toHaveText(bodyText);
   await check(page).toHaveURL(origin + newTopicPath);
   assert.equal(uploads.length, 1, "A failed upload must wait for manual retry");
-  assert.deepEqual(unexpectedRequests, [], "Upload failure must send no submission request");
+  assert.equal(submissions.length, 0, "Upload failure must send no submission");
+  assert.equal(subjectChecks, 0, "Upload failure must send no subject check");
 
   // The pinned SPA removes the failed attachment. Retry through the same file picker.
   await picker.setInputFiles(photo);
@@ -224,6 +215,7 @@ try {
   await check(attachments.locator("img")).toHaveAttribute("src", photoURL);
 
   assert.equal(submissions.length, 0, "Restoring an attachment must never submit a draft");
+  assert.equal(subjectChecks, 0, "Restoring an attachment must send no subject check");
   for (let attempt = 1; attempt <= 2; attempt++) {
     await post.click();
     await check.poll(() => submissions.length).toBe(attempt);

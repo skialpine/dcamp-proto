@@ -86,6 +86,7 @@ try {
   const pageErrors = [];
   const writeRequests = [];
   const markedRead = [];
+  const bulkReads = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   if (!native) {
     await page.addInitScript({ path: "frontend/dcamp-new-undo.js" });
@@ -99,10 +100,22 @@ try {
     const request = route.request();
     const url = new URL(request.url());
     if (request.method() !== "GET") {
-      if (request.method() === "POST" && url.origin === origin && url.pathname === apiPath &&
-          url.searchParams.get("action") === "new_for_you_read") {
-        markedRead.push(new URLSearchParams(request.postData()).get("items"));
-        return route.fulfill({ json: { ok: true } });
+      if (request.method() === "POST" && url.origin === origin && url.pathname === apiPath) {
+        const action = url.searchParams.get("action");
+        const params = new URLSearchParams(request.postData());
+        if (action === "new_for_you_read" && params.has("items")) {
+          markedRead.push(params.get("items"));
+          return route.fulfill({ json: { ok: true } });
+        }
+        if (action === "activity_read" && params.get("ids") === "") {
+          bulkReads.push("activity");
+          return route.fulfill({ json: { ok: true } });
+        }
+        if (action === "new_for_you_read" && params.get("all") === "1" &&
+            params.get("through") === String(snapshot)) {
+          bulkReads.push("new");
+          return route.fulfill({ json: { ok: true } });
+        }
       }
       writeRequests.push(`${request.method()} ${url.pathname}`);
       return route.abort();
@@ -293,6 +306,23 @@ try {
   await expect(second).toHaveCount(0);
   if (!native) {
     await page.setViewportSize({ width: 1100, height: 820 });
+    apiFixtures.activity_feed.items = [{
+      kind: "comment_followed", created_at: snapshot, actor: author, subject: "Fixture activity",
+    }];
+    apiFixtures.bootstrap.ui_prefs.dcamp_sidebar = JSON.stringify({
+      open: true, desc: { kind: "activity", label: "Recent Activity" },
+    });
+    await page.goto(origin + homePath);
+    await newButton.click();
+    await mark.press("Enter");
+    const sidebarBulk = page.locator("#dc-sidebar .act-markall");
+    await sidebarBulk.click();
+    await expect.poll(() => bulkReads).toEqual(["activity"]);
+    await expect(undo).toBeVisible();
+    await expect(first).toBeHidden();
+    await undo.click();
+    await expect(first).toBeVisible();
+
     apiFixtures.bootstrap.ui_prefs.dcamp_sidebar = JSON.stringify({
       open: true, desc: { kind: "new", label: "New" },
     });
@@ -305,6 +335,13 @@ try {
     await page.getByRole("button", { name: "Go back" }).click();
     await expect(page).toHaveURL(origin + homePath);
     await expect(dock).toBeVisible();
+    await dock.locator('.nfy-row[data-id="t100"] .nfy-mark').press("Enter");
+    await expect(undo).toBeVisible();
+    await sidebarBulk.click();
+    await expect(undo).toBeHidden();
+    await expect.poll(() => bulkReads).toEqual(["activity", "new"]);
+    await page.clock.runFor(4500);
+    assert.equal(markedRead.length, 2);
   }
   assert.deepEqual(writeRequests, []);
   assert.deepEqual(pageErrors, []);

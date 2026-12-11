@@ -3,18 +3,12 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 import { touchButton } from "./helpers/touch-button.mjs";
+import { html, assets } from "./helpers/pinned-spa.mjs";
+import { png } from "./helpers/fixture-png.mjs";
 
 const origin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
-const readAsset = (file) => readFileSync(new URL(`../baseline/spa/${file}`, import.meta.url));
-const html = readAsset("index.html").toString().replace(
-  "window.DCAMP_AUTHED = 0;",
-  "window.DCAMP_AUTHED = 1;",
-);
-const assets = new Map([
-  "trix.css", "all.min.css", "dcamp.css", "trix.js",
-  "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
-].map((file) => [file, readAsset(file)]));
+
 const member = { id: 1, name: "Fixture Member" };
 const peer = { id: 2, name: "Fixture Peer" };
 const forum = { id: 8, slug: "general-forum", name: "General Forum", kind: "core" };
@@ -31,10 +25,6 @@ let activeMember = member;
 const forumPath = `/dcamp/${forum.slug}`;
 const topicPath = `${forumPath}/${topic.slug}`;
 const images = new Map();
-const png = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0XQAAAAASUVORK5CYII=",
-  "base64",
-);
 const reads = {
   bootstrap: { me: member, projects: [forum], categories: [], lang: "en", can_post: 1, bc_linked: 1 },
   messages: { messages: [topic], total: 1 },

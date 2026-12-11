@@ -19,6 +19,6 @@ allprojects {
     }
 }
 
-tasks.register("clean").configure {
-    delete("build")
+tasks.register<Delete>("clean") {
+    delete(layout.buildDirectory)
 }

@@ -16,7 +16,16 @@
     const id = window.DCAMP_AUTHED && window.dcampApp?.state()?.me?.id;
     return id ? String(id) : "";
   }
-  const binding = () => JSON.parse(localStorage.getItem(bindingKey) || "null");
+  function binding() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(bindingKey) || "null");
+      if (saved === null || (typeof saved?.member === "string" && typeof saved?.token === "string")) {
+        return saved;
+      }
+    } catch {
+      // An unknown prior binding must block a new registration.
+    }
+  }
   let pollingEnabled = false;
   const enabledFor = (id) => !!id && (backgroundPolling
     ? nativeMember === id && pollingEnabled
@@ -100,6 +109,7 @@
       await syncPolling(id);
       return;
     }
+    if (binding() === undefined) return;
     if (!migrationChecked) {
       migrationChecked = true;
       if (!localStorage.getItem(migrationKey)) {
@@ -112,6 +122,7 @@
       }
     }
     const saved = binding();
+    if (saved === undefined) return;
     const route = await invoke("take_route").catch(() => null);
     if (saved?.member === id && saved.confirmed && enabledFor(id) && member() === id && !loggingOut) {
       openRoute(route, id);
@@ -166,7 +177,13 @@
     const id = member();
     const needsMigration = !backgroundPolling && !migrationChecked;
     if (!id || loggingOut || running || document.hidden) return;
-    if (!backgroundPolling && !needsMigration && !enabledFor(id) && !binding()) return;
+    if (!backgroundPolling) {
+      const saved = binding();
+      if (saved === undefined || (!needsMigration && !enabledFor(id) && !saved)) {
+        paintSetting();
+        return;
+      }
+    }
     running = sync(id).catch(() => {
       if (backgroundPolling) registrationStatus = "native_failed";
     }).finally(() => {
@@ -255,7 +272,9 @@
           ? "Couldn’t schedule background notifications. Try again."
           : "Couldn’t schedule background notifications. Check Background App Refresh in system settings, then retry.",
       }[state];
-      const message = settingError || (backgroundPolling ? pollMessage : {
+      const unreadable = !backgroundPolling && binding() === undefined;
+      const message = (unreadable && "Couldn’t read this device’s notification registration. Try again.") ||
+        settingError || (backgroundPolling ? pollMessage : {
         pending: "Waiting for device notification registration…",
         enabled: "Device notifications are enabled.",
         permission_denied: "Notification permission is off. Allow notifications in system settings, then retry.",
@@ -264,7 +283,7 @@
       }[state]);
       const statusLabel = message ? t(message) : "";
       if (status.textContent !== statusLabel) status.textContent = statusLabel;
-      const hideRetry = !["permission_denied", "native_failed", "server_failed"].includes(state);
+      const hideRetry = unreadable || !["permission_denied", "native_failed", "server_failed"].includes(state);
       retry.hidden = hideRetry;
       retry.classList.toggle("hidden", hideRetry);
     }
@@ -295,7 +314,7 @@
       settingError = "";
       try {
         await running;
-        if (member() !== id || loggingOut) return;
+        if (member() !== id || loggingOut || (!backgroundPolling && binding() === undefined)) return;
         if (settingEnabledFor(id)) {
           localStorage.removeItem(preferenceKey);
           await running;

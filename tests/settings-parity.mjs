@@ -4,19 +4,11 @@ import { launchOfflineBrowser } from "./helpers/offline-browser.mjs";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
+import { html, assets } from "./helpers/pinned-spa.mjs";
 
 const homePath = "/dcamp/";
 const settingsPath = "/dcamp/settings";
 const apiPath = "/support/dcamp/api.adp";
-const readAsset = (name) => readFileSync(new URL(`../baseline/spa/${name}`, import.meta.url));
-const html = readAsset("index.html").toString().replace(
-  "window.DCAMP_AUTHED = 0;",
-  "window.DCAMP_AUTHED = 1;",
-);
-const assets = new Map([
-  "trix.css", "all.min.css", "dcamp.css", "trix.js",
-  "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
-].map((name) => [name, readAsset(name)]));
 
 const check = expect.configure({ timeout: 5000 });
 const android = await connectAndroidFixture();

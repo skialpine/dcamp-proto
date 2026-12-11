@@ -210,6 +210,7 @@ static void refresh(void (^completed)(BOOL), void (^onExpire)(dispatch_block_t))
                             if ([delivered[key] doubleValue] < cutoff) [delivered removeObjectForKey:key];
                         }
                         dispatch_group_t group = dispatch_group_create();
+                        __block BOOL submissionsSucceeded = YES;
                         for (id item in response[@"items"]) {
                             if (![item isKindOfClass:NSDictionary.class]) continue;
                             NSString *itemID = memberID(item[@"id"]);
@@ -231,14 +232,17 @@ static void refresh(void (^completed)(BOOL), void (^onExpire)(dispatch_block_t))
                                     withCompletionHandler:^(NSError *error) {
                                 dispatch_async(dispatch_get_main_queue(), ^{
                                     if (!valid()) [UNUserNotificationCenter.currentNotificationCenter removeDeliveredNotificationsWithIdentifiers:@[identifier]];
-                                    if (error) [delivered removeObjectForKey:itemID];
+                                    if (error) {
+                                        submissionsSucceeded = NO;
+                                        [delivered removeObjectForKey:itemID];
+                                    }
                                     dispatch_group_leave(group);
                                 });
                             }];
                         }
                         dispatch_group_notify(group, dispatch_get_main_queue(), ^{
                             if (valid()) [defaults setObject:delivered forKey:deliveredKey];
-                            finish(YES);
+                            finish(submissionsSucceeded);
                         });
                     });
                 });
@@ -255,10 +259,14 @@ extern "C" void dcamp_apple_prepare_poll(void (*route)(const char *)) {
 #if !TARGET_OS_OSX
     registered = [BGTaskScheduler.sharedScheduler registerForTaskWithIdentifier:taskID usingQueue:dispatch_get_main_queue()
         launchHandler:^(__kindof BGTask *task) {
-            if ([NSUserDefaults.standardUserDefaults stringForKey:memberKey]) schedule();
+            BOOL scheduled = YES;
+            if ([NSUserDefaults.standardUserDefaults stringForKey:memberKey]) {
+                scheduled = schedule();
+                if (!scheduled) status = 4;
+            }
             refresh(^(BOOL success) {
                 task.expirationHandler = nil;
-                [task setTaskCompletedWithSuccess:success];
+                [task setTaskCompletedWithSuccess:success && scheduled];
             }, ^(dispatch_block_t expire) {
                 task.expirationHandler = expire;
             });
@@ -291,11 +299,11 @@ extern "C" void dcamp_apple_configure_poll(const char *identifier, const char *o
     if (!member) return;
     [defaults setObject:member forKey:memberKey];
     [defaults setObject:@(origin) forKey:serverKey];
-    void (^complete)(BOOL) = ^(BOOL allowed) {
+    void (^complete)(BOOL, NSError *) = ^(BOOL allowed, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (started != configuration) return;
-            if (!allowed) {
-                status = 3;
+            if (error || !allowed) {
+                status = error ? 4 : 3;
                 cancelSchedule();
                 return;
             }
@@ -341,10 +349,10 @@ extern "C" void dcamp_apple_configure_poll(const char *identifier, const char *o
     UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
     if (ask) {
         [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
-                               completionHandler:^(BOOL granted, NSError *error) { complete(granted && !error); }];
+                               completionHandler:^(BOOL granted, NSError *error) { complete(granted, error); }];
     } else {
         [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
-            complete(settings.authorizationStatus == UNAuthorizationStatusAuthorized);
+            complete(settings.authorizationStatus == UNAuthorizationStatusAuthorized, nil);
         }];
     }
 }

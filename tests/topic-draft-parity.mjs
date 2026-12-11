@@ -3,18 +3,10 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 import { touchButton } from "./helpers/touch-button.mjs";
+import { html, assets } from "./helpers/pinned-spa.mjs";
 
 const origin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
-const readAsset = (file) => readFileSync(new URL(`../baseline/spa/${file}`, import.meta.url));
-const html = readAsset("index.html").toString("utf8").replace(
-  "window.DCAMP_AUTHED = 0;",
-  "window.DCAMP_AUTHED = 1;",
-);
-const assets = new Map([
-  "trix.css", "all.min.css", "dcamp.css", "trix.js",
-  "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
-].map((file) => [file, readAsset(file)]));
 
 const forum = { id: 8, slug: "general-forum", name: "General Forum", kind: "core" };
 const forumPath = `/dcamp/${forum.slug}`;

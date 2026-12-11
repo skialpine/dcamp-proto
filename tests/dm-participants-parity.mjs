@@ -1,19 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { html, assets } from "./helpers/pinned-spa.mjs";
 
 const origin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
 const dmPath = "/dcamp/dm";
-const source = (file) => readFileSync(new URL(`../baseline/spa/${file}`, import.meta.url));
-const html = source("index.html").toString("utf8").replace(
-  "window.DCAMP_AUTHED = 0;",
-  "window.DCAMP_AUTHED = 1;",
-);
-const assets = new Set([
-  "trix.css", "all.min.css", "dcamp.css", "trix.js",
-  "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
-]);
 
 const me = { id: 1, name: "Fixture Member" };
 const ada = { id: 2, name: "Fixture Ada" };
@@ -126,7 +117,7 @@ try {
         if (assets.has(file) && ["script", "stylesheet"].includes(request.resourceType()) &&
             [origin, "https://fast.decentespresso.com"].includes(url.origin)) {
           return route.fulfill({
-            body: source(file),
+            body: assets.get(file),
             contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
           });
         }

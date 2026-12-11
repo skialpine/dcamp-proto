@@ -1,21 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { launchOfflineBrowser } from "./helpers/offline-browser.mjs";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
 import { launchWindowsFixture } from "./helpers/windows-webview.mjs";
+import { html, assets } from "./helpers/pinned-spa.mjs";
 
 const origin = "https://decentespresso.com";
 const apiPath = "/support/dcamp/api.adp";
-const readAsset = (file) => readFileSync(new URL(`../baseline/spa/${file}`, import.meta.url));
-const html = readAsset("index.html").toString().replace(
-  "window.DCAMP_AUTHED = 0;",
-  "window.DCAMP_AUTHED = 1;",
-);
-const assets = new Map([
-  "trix.css", "all.min.css", "dcamp.css", "trix.js",
-  "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
-].map((file) => [file, readAsset(file)]));
 
 const member = { id: 1, name: "Fixture Member" };
 const peer = { id: 2, name: "Fixture Peer" };

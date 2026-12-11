@@ -233,7 +233,6 @@
     cancel.textContent = t("Cancel");
     status.textContent = "";
     search.value = "";
-    results.replaceChildren();
     if (!dialog.open) dialog.showModal();
     heading.focus({ preventScroll: true });
     searchConversations();
@@ -257,11 +256,6 @@
     if (dialog.open) event.preventDefault();
   });
 
-  // Ready means the event listener is installed, even while the SPA is booting.
-  // Native can dispatch the request event if it missed the initial announcement.
-  const announceReady = () => window.dispatchEvent(new CustomEvent("dcamp:share-inbox-ready"));
-  window.addEventListener("dcamp:share-inbox-request-ready", announceReady);
-
   function showWhenReady() {
     clearTimeout(pendingTimer);
     if (!shared || !dialog.isConnected) return;
@@ -275,5 +269,4 @@
   }
   if (document.body) mount();
   else document.addEventListener("DOMContentLoaded", mount, { once: true });
-  announceReady();
 })();

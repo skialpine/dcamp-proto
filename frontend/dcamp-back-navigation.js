@@ -30,18 +30,20 @@
     const selector = homeNew ? ".home-summary .nfy-a" :
       bookmarks ? ".bm-page .bm-row a" : ".msg-list .msg-row";
     const topbar = document.getElementById("topbar")?.getBoundingClientRect().bottom ?? 0;
-    const anchors = [...document.querySelectorAll("#app " + selector)].flatMap(row => {
+    const rows = document.querySelectorAll("#app " + selector);
+    const anchors = [];
+    for (const row of rows) {
       const rect = row.getBoundingClientRect();
-      return rect.bottom > topbar && rect.top < innerHeight && row.getAttribute("href")
-        ? [{ href: row.getAttribute("href"), top: rect.top }] : [];
-    });
+      const href = row.getAttribute("href");
+      if (href && rect.bottom > topbar && rect.top < innerHeight) anchors.push({ href, top: rect.top });
+    }
     const tabs = [...document.querySelectorAll("#app .seg-filter .seg-btn")];
     return {
       kind: homeNew ? "new" : bookmarks ? "bookmarks" : "forum",
       selector,
       anchors,
       scroll: window.scrollY,
-      rows: document.querySelectorAll("#app " + selector).length,
+      rows: rows.length,
       status: tabs.findIndex(tab => tab.classList.contains("active")),
     };
   }
@@ -99,12 +101,16 @@
 
       let anchorHref;
       if (saved) {
-        const rows = [...app.querySelectorAll(saved.selector)];
-        const anchor = saved.anchors.find(({ href }) =>
-          rows.some(row => row.getAttribute("href") === href));
-        const target = anchor && rows.find(row => row.getAttribute("href") === anchor.href);
-        anchorHref = anchor?.href;
-        if (target) {
+        const rows = app.querySelectorAll(saved.selector);
+        const rowsByHref = new Map();
+        for (const row of rows) {
+          const href = row.getAttribute("href");
+          if (href && !rowsByHref.has(href)) rowsByHref.set(href, row);
+        }
+        const anchor = saved.anchors.find(({ href }) => rowsByHref.has(href));
+        if (anchor) {
+          anchorHref = anchor.href;
+          const target = rowsByHref.get(anchorHref);
           window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top - anchor.top,
             behavior: "instant" });
         } else {

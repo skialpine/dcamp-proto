@@ -1,17 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
+import { html, assets } from "./helpers/pinned-spa.mjs";
 
 const origin = "https://decentespresso.com";
 const commons = "/dcamp/commons";
 const category = commons + "/apps";
 const apiPath = "/support/dcamp/api.adp";
-const source = (file) => readFileSync(new URL(`../baseline/spa/${file}`, import.meta.url));
-const html = source("index.html").toString().replace("window.DCAMP_AUTHED = 0;", "window.DCAMP_AUTHED = 1;");
-const assets = new Map([
-  "trix.css", "all.min.css", "dcamp.css", "trix.js", "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
-].map(file => [file, source(file)]));
+
 const item = {
   kind: "app", slug: "fixture-timer", title: "Fixture espresso timer", summary: "A community timer",
   author: "Fixture member", price: "free", review: "approved", editable: 0, status: "active",

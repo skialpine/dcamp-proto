@@ -3,20 +3,12 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 import { connectAndroidFixture } from "./helpers/android-webview.mjs";
+import { html, assets } from "./helpers/pinned-spa.mjs";
 
 const origin = "https://decentespresso.com";
 const boardPath = "/dcamp/problems/";
 const solvedPath = `${boardPath}fixture-seal-issue`;
 const apiPath = "/support/dcamp/api.adp";
-const readAsset = (name) => readFileSync(new URL(`../baseline/spa/${name}`, import.meta.url));
-const html = readAsset("index.html").toString().replace(
-  "window.DCAMP_AUTHED = 0;",
-  "window.DCAMP_AUTHED = 1;",
-);
-const assets = new Map(
-  ["trix.css", "all.min.css", "dcamp.css", "trix.js", "emoji.js",
-    "countries.js", "dcamp.js", "agent_tools.js"].map((name) => [name, readAsset(name)]),
-);
 
 const member = { id: 1, name: "Fixture Member" };
 const neighbor = { id: 2, name: "Fixture Neighbor" };

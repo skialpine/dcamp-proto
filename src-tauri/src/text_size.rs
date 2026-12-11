@@ -4,12 +4,12 @@ use objc2_ui_kit::{UIContentSizeCategoryDidChangeNotification, UIFont, UIFontTex
 use tauri::{plugin::TauriPlugin, webview::PageLoadEvent, Manager, Runtime, Webview};
 
 fn apply<R: Runtime>(webview: &Webview<R>) {
-    let webview = webview.clone();
-    let _ = webview.clone().run_on_main_thread(move || {
+    let view = webview.clone();
+    let _ = webview.run_on_main_thread(move || {
         // UIKit's preferred body style follows the effective app text size.
         let size = unsafe { UIFont::preferredFontForTextStyle(UIFontTextStyleBody).pointSize() };
         let scale = size / 17.0;
-        let _ = webview.eval(format!(
+        let _ = view.eval(format!(
             "if ({}) window.dispatchEvent(new CustomEvent('dcamp-native-text-size', {{detail: {scale}}}));",
             crate::dcamp_forum_page_guard()
         ));

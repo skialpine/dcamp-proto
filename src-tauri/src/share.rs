@@ -11,11 +11,7 @@ use tauri::{plugin::PluginHandle, Manager};
 use tauri::{plugin::TauriPlugin, Runtime, Url, Webview};
 
 fn is_shareable_link(current: &Url, url: &Url) -> bool {
-    let current_path = current.path();
-    (crate::is_dcamp_origin(current) || crate::is_localized_dcamp_page(current))
-        && (matches!(current_path, "/dcamp" | "/support/dcamp")
-            || current_path.starts_with("/dcamp/")
-            || current_path.starts_with("/support/dcamp/"))
+    crate::is_dcamp_command_page(current)
         && url.origin() == current.origin()
         && url.path().starts_with("/dcamp/")
         && url.username().is_empty()

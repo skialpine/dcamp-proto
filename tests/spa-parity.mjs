@@ -41,8 +41,8 @@ const topicToken = `#/message/${msg.id}`;
 const replyToken = `${topicToken}?c=${replyID}`;
 let comments = [],
   postBody,
-  uploadBody,
-  projectsDelay = false;
+  uploadBody;
+let backProjects;
 const requests = [];
 // Route every request to in-memory fixture data or pinned local assets.
 // An unmatched request is aborted, so this test never posts to production.
@@ -102,11 +102,10 @@ try {
           };
           break;
         case "projects":
-          if (projectsDelay) await new Promise((r) => setTimeout(r, 120));
+          await backProjects?.promise;
           data.projects = [forum];
           break;
         case "home_summary_info":
-          if (projectsDelay) await new Promise((r) => setTimeout(r, 360));
           data.hours = 24;
           break;
         case "new_for_you":
@@ -336,13 +335,15 @@ try {
   await postedReply.locator(".am-btn").click();
   await postedReply.getByRole("button", { name: "Share link", exact: true }).click();
   assert.equal(await page.evaluate(() => window.fixtureSharedURL), origin + replyPath);
-  projectsDelay = true;
+  backProjects = Promise.withResolvers();
   await page.getByRole("button", { name: "Go back" }).press("Enter");
   await page.waitForFunction(
     () =>
       location.pathname === "/dcamp/" &&
       document.querySelector("#app.dcamp-prototype-back-pending"),
   );
+  backProjects.resolve();
+  backProjects = undefined;
   await page.waitForFunction(
     () =>
       document.querySelector(".nfy-go[aria-expanded=true]") &&
@@ -350,12 +351,15 @@ try {
   );
   await page.evaluate(() => history.forward());
   await page.locator("trix-editor").waitFor();
+  backProjects = Promise.withResolvers();
   await page.evaluate(() => history.back());
   await page.waitForFunction(
     () =>
       location.pathname === "/dcamp/" &&
       document.querySelector("#app.dcamp-prototype-back-pending"),
   );
+  backProjects.resolve();
+  backProjects = undefined;
   await page.waitForFunction(
     () =>
       document.querySelector(".nfy-go[aria-expanded=true]") &&
@@ -497,5 +501,6 @@ try {
     "Offline pinned SPA passed, including topic and reply sharing and the bookmarks list. All API requests intercepted.",
   );
 } finally {
+  backProjects?.resolve();
   await browser.close();
 }

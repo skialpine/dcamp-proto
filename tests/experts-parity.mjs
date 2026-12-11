@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
+import { html, assets } from "./helpers/pinned-spa.mjs";
 
 const origin = "https://decentespresso.com";
 const homePath = "/dcamp/";
@@ -11,15 +11,6 @@ const expertsPath = adminPath + "/experts";
 const searchPath = "/dcamp/search/pressure";
 const apiPath = "/support/dcamp/api.adp";
 const pages = new Set([homePath, adminPath, expertsPath, searchPath]);
-const readAsset = (name) => readFileSync(new URL(`../baseline/spa/${name}`, import.meta.url));
-const html = readAsset("index.html").toString().replace(
-  "window.DCAMP_AUTHED = 0;",
-  "window.DCAMP_AUTHED = 1;",
-);
-const assets = new Map([
-  "trix.css", "all.min.css", "dcamp.css", "trix.js",
-  "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
-].map((name) => [name, readAsset(name)]));
 
 const viewer = { id: 1, name: "Fixture Viewer" };
 const expert = { id: 2, name: "Fixture Expert", email: "expert@example.test", machine: "DE1PRO" };

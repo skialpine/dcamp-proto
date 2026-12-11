@@ -99,12 +99,6 @@ internal class SharedLinkInbox {
         // Keep subsequent shares queued while the current share dialog is open.
         if (document.hidden || !window.dcampApp?.state().me ||
             document.getElementById("dcamp-share-to-dm")?.open) return false;
-        let ready = false;
-        const acknowledge = () => { ready = true; };
-        window.addEventListener("dcamp:share-inbox-ready", acknowledge, { once: true });
-        window.dispatchEvent(new CustomEvent("dcamp:share-inbox-request-ready"));
-        window.removeEventListener("dcamp:share-inbox-ready", acknowledge);
-        if (!ready) return false;
         const detail = JSON.parse($json);
         try {
           const url = new URL(detail.url);
@@ -113,8 +107,7 @@ internal class SharedLinkInbox {
         } catch {
           return true;
         }
-        window.dispatchEvent(new CustomEvent("dcamp:shared-link", { detail }));
-        return true;
+        return !window.dispatchEvent(new CustomEvent("dcamp:shared-link", { detail, cancelable: true }));
       })()
       """.trimIndent(),
     ) { result ->
