@@ -83,7 +83,18 @@ try {
   if (!native) {
     await page.addInitScript({ path: "frontend/dcamp-new-undo.js" });
     await page.addInitScript({ path: "frontend/dcamp-back-navigation.js" });
-    await page.addInitScript({ path: "frontend/dcamp-reply-anchor.js" });
+    const diagnostics = readFileSync("src-tauri/src/diagnostics.js", "utf8");
+    const anchors = readFileSync("frontend/dcamp-reply-anchor.js", "utf8");
+    await page.addInitScript({ content: `
+      window.fixtureDiagnostics = [];
+      window.__TAURI_INTERNALS__ = { invoke: async (_, { request }) => {
+        if (request.kind === "record") window.fixtureDiagnostics.push(request.event);
+        return true;
+      } };
+      const dcampForumPage = true;
+      ${diagnostics}
+      ${anchors}
+    ` });
   }
 
   // Fulfill locally or abort every request. The SPA never contacts the live service.
@@ -129,6 +140,7 @@ try {
         action === "message" && params.id === "130" && params.c === "230" ? {
           message: { id: 130, project_id: forum.id, slug: topics[30].slug, author,
             subject: topics[30].subject, body: "<p>Fixture topic</p>", created_at: snapshot },
+          last_visit: snapshot + 6,
           comments: Array.from({ length: 16 }, (_, index) => ({
             id: index + 223, author, body: index + 223 === 230
               ? "<p>Long unread reply paragraph.</p>".repeat(40)
@@ -203,6 +215,19 @@ try {
   await expect.poll(() => firstUnread.evaluate(reply => Math.abs(
     reply.getBoundingClientRect().top - parseFloat(getComputedStyle(reply).scrollMarginTop)
   ))).toBeLessThanOrEqual(2);
+  if (!native) {
+    const events = await page.evaluate(() => window.fixtureDiagnostics);
+    const selection = events.find(event => event.kind === "new_topic");
+    const landing = events.find(event => event.kind === "landing");
+    assert.equal(selection?.topic, 130);
+    assert.equal(selection?.reply, 230);
+    assert.equal(landing?.topic, 130);
+    assert.equal(landing?.reply, 230);
+    assert.equal(landing?.unreadReply, 230);
+    assert.ok(Math.abs(landing.replyTop - landing.toolbarBottom) <= 20);
+    assert.ok(landing.sequence > selection.sequence);
+    assert.ok(!JSON.stringify(events).includes("Long unread reply paragraph"));
+  }
   if (android) {
     const editor = page.locator(".composer trix-editor");
     await editor.fill("Unsent Android reply");

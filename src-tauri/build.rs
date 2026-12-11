@@ -34,6 +34,10 @@ fn main() {
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .plugin(
+                "dcamp-diagnostics",
+                tauri_build::InlinedPlugin::new().commands(&["diagnostics"]),
+            )
+            .plugin(
                 "dcamp-startup",
                 tauri_build::InlinedPlugin::new().commands(&["reachable"]),
             )

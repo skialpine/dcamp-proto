@@ -108,6 +108,20 @@ async function checkSettings(role, canPost, canSeeProblems, origin = "https://de
         ${overlay}
       })();` });
     }
+    if (!native && canSeeProblems) {
+      const diagnostics = readFileSync("src-tauri/src/diagnostics.js", "utf8");
+      await page.addInitScript({ content: `(() => {
+        const dcampForumPage = true;
+        window.__TAURI_INTERNALS__ = { invoke: async (_, { request }) => {
+          if (request.kind === "status") return localStorage.fixtureLogEnabled === "true";
+          if (request.kind === "enable") localStorage.fixtureLogEnabled = String(request.enabled);
+          if (request.kind === "record") localStorage.fixtureLog = JSON.stringify(request.event);
+          if (request.kind === "clear") delete localStorage.fixtureLog;
+          if (request.kind === "read") return localStorage.fixtureLog ?? "";
+        } };
+        ${diagnostics}
+      })();` });
+    }
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => pageErrors.push(error.message));
     const account = page.locator("#me-chip");
@@ -160,6 +174,22 @@ async function checkSettings(role, canPost, canSeeProblems, origin = "https://de
     await page.goto(origin + homePath);
     await check(account).toHaveAccessibleName("Your account: Fixture Member");
     await openSettings();
+    if (!native && canSeeProblems) {
+      const logging = page.getByRole("checkbox", { name: "Enable diagnostic logging" });
+      await check(logging).toBeEnabled();
+      await check(logging).not.toBeChecked();
+      await logging.check();
+      await check.poll(() => page.evaluate(() => localStorage.fixtureLogEnabled)).toBe("true");
+      await page.reload();
+      await check(logging).toBeChecked();
+      await logging.uncheck();
+      await check.poll(() => page.evaluate(() => localStorage.fixtureLogEnabled)).toBe("false");
+      const output = page.getByRole("textbox", { name: "Diagnostic log" });
+      await page.getByRole("button", { name: "View log" }).click();
+      await check(output).toHaveValue(/"kind":"open"/);
+      await page.getByRole("button", { name: "Clear log" }).click();
+      await check(output).toHaveValue("");
+    }
     if (native) {
       const textSize = page.getByLabel("Text size", { exact: true });
       await check(textSize).toBeEnabled();

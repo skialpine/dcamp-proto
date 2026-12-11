@@ -83,11 +83,9 @@ try {
   // Wait for the subject autofocus before typing into Trix.
   await check(subject).toBeFocused();
   await subject.fill(subjectText);
-  await editor.fill(bodyText);
-  await editor.evaluate((element, range) => {
-    element.editor.setSelectedRange(range);
-    element.editor.activateAttribute("bold");
-  }, [plainText.length + 1, bodyText.length]);
+  await editor.focus();
+  await editor.evaluate((element, html) => element.editor.insertHTML(html),
+    `${plainText} <strong>${boldText}</strong>`);
   await check(editor).toHaveText(bodyText);
   await check(bold).toHaveText(boldText);
 

@@ -1,0 +1,44 @@
+{
+  "identifier": "dcamp-diagnostics",
+  "description": "Record and manage local diagnostics from the dcamp webview.",
+  "webviews": [
+    "main"
+  ],
+  "local": false,
+  "remote": {
+    "urls": [
+      "https://decentespresso.com",
+      "https://ar.decentespresso.com/dcamp",
+      "https://ar.decentespresso.com/dcamp/*",
+      "https://ar.decentespresso.com/support/dcamp",
+      "https://ar.decentespresso.com/support/dcamp/*",
+      "https://de.decentespresso.com/dcamp",
+      "https://de.decentespresso.com/dcamp/*",
+      "https://de.decentespresso.com/support/dcamp",
+      "https://de.decentespresso.com/support/dcamp/*",
+      "https://es.decentespresso.com/dcamp",
+      "https://es.decentespresso.com/dcamp/*",
+      "https://es.decentespresso.com/support/dcamp",
+      "https://es.decentespresso.com/support/dcamp/*",
+      "https://fr.decentespresso.com/dcamp",
+      "https://fr.decentespresso.com/dcamp/*",
+      "https://fr.decentespresso.com/support/dcamp",
+      "https://fr.decentespresso.com/support/dcamp/*",
+      "https://kr.decentespresso.com/dcamp",
+      "https://kr.decentespresso.com/dcamp/*",
+      "https://kr.decentespresso.com/support/dcamp",
+      "https://kr.decentespresso.com/support/dcamp/*",
+      "https://zh-hans.decentespresso.com/dcamp",
+      "https://zh-hans.decentespresso.com/dcamp/*",
+      "https://zh-hans.decentespresso.com/support/dcamp",
+      "https://zh-hans.decentespresso.com/support/dcamp/*",
+      "https://zh-hant.decentespresso.com/dcamp",
+      "https://zh-hant.decentespresso.com/dcamp/*",
+      "https://zh-hant.decentespresso.com/support/dcamp",
+      "https://zh-hant.decentespresso.com/support/dcamp/*"
+    ]
+  },
+  "permissions": [
+    "dcamp-diagnostics:allow-diagnostics"
+  ]
+}

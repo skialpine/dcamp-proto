@@ -6,6 +6,7 @@ use tauri::Url;
 mod android_text_size;
 #[cfg(desktop)]
 mod desktop_text_size;
+mod diagnostics;
 #[cfg(target_os = "ios")]
 mod ios_new_undo;
 #[cfg(target_os = "ios")]
@@ -55,7 +56,6 @@ fn is_localized_dcamp_page(url: &Url) -> bool {
         && (is_dcamp_path(url.path()) || matches!(url.path(), "/langswitch" | "/langaccept"))
 }
 
-#[cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))]
 fn is_dcamp_command_page(url: &Url) -> bool {
     (is_dcamp_origin(url) || is_localized_dcamp_page(url)) && is_dcamp_path(url.path())
 }
@@ -94,6 +94,8 @@ fn is_youtube_player(url: &Url) -> bool {
 
 fn navigation_script() -> String {
     let shared = concat!(
+        include_str!("diagnostics.js"),
+        "\n",
         include_str!("compact-home.js"),
         "\n",
         include_str!("compact-conversations.js"),
@@ -251,6 +253,7 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(startup::plugin())
+        .plugin(diagnostics::plugin())
         .plugin(navigation)
         .run(tauri::generate_context!())
         .expect("couldn't run dcamp prototype");

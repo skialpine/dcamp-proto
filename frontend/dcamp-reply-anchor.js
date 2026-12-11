@@ -50,7 +50,14 @@
       allowTopAlignment(this);
       options = { ...options, block: "start" };
     }
-    return scrollIntoView.call(this, options);
+    const result = scrollIntoView.call(this, options);
+    if (options?.block === "start" && (this.id === "since-last-visit" ||
+        (this.matches(".comment") && this.id === "c-" + currentReply()))) {
+      if (typeof dcampDiagnostics !== "undefined") {
+        dcampDiagnostics?.landing(this.matches(".comment") ? this : this.nextElementSibling);
+      }
+    }
+    return result;
   };
 
   for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
