@@ -5,6 +5,25 @@
     const app = document.getElementById("app");
     if (!app) return;
 
+    app.addEventListener("input", event => {
+      const editor = event.target.closest?.("trix-editor");
+      if (!editor || document.activeElement !== editor) return;
+
+      // WebKit can leave the active line under the edge of a capped editor.
+      // Move the editor's own viewport without scrolling the page or history.
+      requestAnimationFrame(() => {
+        if (document.activeElement !== editor || editor.scrollHeight <= editor.clientHeight) return;
+        const selection = document.getSelection();
+        if (!selection?.isCollapsed || !editor.contains(selection.anchorNode)) return;
+        const caret = selection.getRangeAt(0).getBoundingClientRect();
+        if (!caret.height) return;
+        const top = editor.getBoundingClientRect().top + editor.clientTop;
+        const bottom = top + editor.clientHeight;
+        if (caret.bottom > bottom) editor.scrollTop += Math.ceil(caret.bottom - bottom);
+        else if (caret.top < top) editor.scrollTop -= Math.ceil(top - caret.top);
+      });
+    });
+
     let actionTap;
     const actionButton = event => event.target.closest?.(
       ":is(trix-toolbar, .action-menu, .comment-edit .composer-actions, .dm-edit .composer-actions) button:not(:disabled)",

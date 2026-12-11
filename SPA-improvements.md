@@ -24,6 +24,14 @@ On the physical iPhone, restoring a draft after a restart exposed a feedback loo
 
 The iOS 27.3 WebKit trace showed that Bold and Italic received touch events without their corresponding mouse events. In the compact toolbar wiring in `setupTrix` and `trixAddScroll`, handle a completed tap on the same button, cancel native synthesis for that tap, and keep horizontal drags available for scrolling the row. The iPhone prototype routes those taps to the existing controls. Verify formatting, link and attachment actions on a phone alongside horizontal toolbar scrolling.
 
+## Keep the active line visible in a long DM draft
+
+On iPhone, after entering enough lines to reach the height cap, the active line can be clipped at the bottom of the composer. The clipping is visible with the keyboard open or closed.
+
+### Proposed code change
+
+In `setupTrix`, after an input event, compare the focused editor’s collapsed selection rectangle with the inner viewport of the scrolling editor. Scroll the editor itself just enough to reveal the active line. Apply this to capped editors such as `.ping-compose .dc-trix` and `.chat-compose .dc-trix`. Verify that the active line stays visible across the cap and after dismissing the keyboard, and that neither the page nor message history jumps.
+
 ## Keep the forum available when leaving through the account menu
 
 The account menu's **Go back to /support** and **Decent Website** actions replace the current page through `location.href`. In a native shell this can remove the forum toolbar that a member needs to return. Use links for these destinations so browsers can offer their standard link controls and native shells can present a dismissible browser. Verify both actions and return to the same topic and scroll position. The native prototype hands off these two account menu destinations without navigating away from the forum.
