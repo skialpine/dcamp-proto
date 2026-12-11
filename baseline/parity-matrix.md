@@ -278,4 +278,4 @@ Reviewed against prototype commit `708f503de5104e694f2a4702f0cec0944848526b` and
 
 - Startup audit follow-up: the rebuilt Mac app reached the hosted page using the system certificate store. Rust covered the slashless Tauri startup URL and the other bundled URL forms. The signed iPhone build is available, but CoreDevice reported the phone unavailable. Installed Linux and Windows smoke verification remains open.
 
-- SPA v430 compatibility: the Commons fixture verifies that a linked reply in the item discussion starts below the toolbar. The French Activity fixture confirms opening a single mention sends one scoped read update. Native startup and signed-in device walkthroughs are separate checks.
+- SPA v430 compatibility: the Commons fixture verifies that a linked reply in the item discussion starts below the toolbar. The French Activity fixture confirms opening a single mention sends one scoped read update. Build `0bcaf69` passed signature verification and launched from Applications on Mac. The signed update installed on the physical iPhone. The phone was locked when launch was attempted, so the signed-in device walkthrough remains open.
