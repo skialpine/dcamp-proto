@@ -268,3 +268,5 @@ Reviewed against prototype commit `708f503de5104e694f2a4702f0cec0944848526b` and
 - Apple polling now distinguishes submission errors, authorization errors, and failed replacement scheduling. Offline callback checks passed. System scheduling and delivery still need a device or signed-in Mac check.
 - New bulk-read and Recent Activity bulk-read now have independent effects while New Undo is pending. The offline New fixture verified both docked modes. The same Back behavior passed with the shared list lookup and deterministic fixture response gates.
 - Native DM fixtures keep interception active until app shutdown. Offline Chromium and WebKit passed. Native Windows and Android teardown still need verification with these fixture changes.
+
+- Mac DM follow-up: the active line could still clip because the earlier caret correction was only loaded on iOS. The native shells now share the correction. The desktop WebKit fixture verifies an initially clipped caret becomes visible without moving the page or history pane. Installed Mac DM typing remains to be verified.

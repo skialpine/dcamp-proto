@@ -294,6 +294,7 @@ try {
             "../src-tauri/src/ios-compact-dm.js",
             "../src-tauri/src/ios-composer-controls.js",
             "../src-tauri/src/dm-history.js",
+            "../src-tauri/src/composer-caret.js",
           ].map(path => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n"),
         });
       }
@@ -343,6 +344,40 @@ try {
       }
 
       const reading = historyThread.messages[5];
+      if (!native && width > 960) {
+        const editor = thread.locator(".ping-compose trix-editor");
+        await editor.click();
+        await expect(editor).toBeFocused();
+        const originalDraft = await editor.evaluate(element => element.innerHTML);
+        await editor.press("End");
+        for (let i = 0; i < 8; i++) await editor.press("Enter");
+        await page.keyboard.insertText("Last draft line");
+        // Reproduce WebKit leaving the active line below the scrolling editor.
+        const { clipped, ...outerScroll } = await editor.evaluate(element => {
+          // Start with the whole composer in view so the browser's own caret
+          // reveal cannot scroll the page toward a partly obscured editor.
+          window.scrollTo({ top: document.scrollingElement.scrollHeight, behavior: "instant" });
+          element.scrollTop = 0;
+          const caret = getSelection().getRangeAt(0).getBoundingClientRect();
+          const bottom = element.getBoundingClientRect().top + element.clientTop + element.clientHeight;
+          element.dispatchEvent(new InputEvent("input", { bubbles: true }));
+          return {
+            clipped: caret.bottom > bottom + 1,
+            page: window.scrollY, history: document.querySelector(".ping-scroll").scrollTop,
+          };
+        });
+        assert.equal(clipped, true, "the active line starts outside the editor viewport");
+        await expect.poll(() => editor.evaluate(element => {
+          const caret = getSelection().getRangeAt(0).getBoundingClientRect();
+          const bottom = element.getBoundingClientRect().top + element.clientTop + element.clientHeight;
+          return caret.height > 0 && caret.bottom <= bottom + 1 && element.scrollTop > 0;
+        })).toBe(true);
+        assert.deepEqual(await page.evaluate(() => ({
+          page: window.scrollY, history: document.querySelector(".ping-scroll").scrollTop,
+        })), outerScroll);
+        await editor.evaluate((element, html) => element.editor.loadHTML(html), originalDraft);
+        await editor.blur();
+      }
       if (simulateIphone) {
         const editor = thread.locator(".ping-compose trix-editor");
         await expect(page.locator("#topbar")).toHaveCSS("position", "sticky");
@@ -357,25 +392,6 @@ try {
         assert.ok(await table.evaluate(element => element.scrollWidth > element.clientWidth));
         await editor.click();
         await expect(editor).toBeFocused();
-        const originalDraft = await editor.evaluate(element => element.innerHTML);
-        await editor.press("End");
-        for (let i = 0; i < 8; i++) await editor.press("Enter");
-        await page.keyboard.insertText("Last draft line");
-        // Reproduce WebKit leaving the active line below the scrolling editor.
-        const outerScroll = await editor.evaluate(element => {
-          element.scrollTop = 0;
-          element.dispatchEvent(new InputEvent("input", { bubbles: true }));
-          return { page: window.scrollY, history: document.querySelector(".ping-scroll").scrollTop };
-        });
-        await expect.poll(() => editor.evaluate(element => {
-          const caret = getSelection().getRangeAt(0).getBoundingClientRect();
-          const bottom = element.getBoundingClientRect().top + element.clientTop + element.clientHeight;
-          return caret.height > 0 && caret.bottom <= bottom + 1 && element.scrollTop > 0;
-        })).toBe(true);
-        assert.deepEqual(await page.evaluate(() => ({
-          page: window.scrollY, history: document.querySelector(".ping-scroll").scrollTop,
-        })), outerScroll);
-        await editor.evaluate((element, html) => element.editor.loadHTML(html), originalDraft);
         await editor.blur();
         const actions = row(reading).getByRole("button", { name: "Actions" });
         await expect(actions).toHaveCSS("opacity", "1");

@@ -110,6 +110,8 @@ pub fn run() {
         "\n",
         include_str!("dm-history.js"),
         "\n",
+        include_str!("composer-caret.js"),
+        "\n",
         include_str!("offline-status.js"),
         "\n",
         include_str!("reaction-accessibility.js"),

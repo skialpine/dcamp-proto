@@ -34,7 +34,7 @@ Move the existing distance-to-bottom calculation from `viewChat.atBottom` into a
 
 ## Keep the active line visible in a long DM draft
 
-On iPhone, after entering enough lines to reach the height cap, the active line can be clipped at the bottom of the composer. The clipping is visible with the keyboard open or closed.
+On iPhone, after entering enough lines to reach the height cap, the active line can be clipped at the bottom of the composer. The clipping is visible with the keyboard open or closed. The active line also clipped on Mac. The prototype now loads the same editor-local correction in every native shell.
 
 ### Proposed code change
 
