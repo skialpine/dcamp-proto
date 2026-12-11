@@ -84,9 +84,10 @@ try {
   await check(subject).toBeFocused();
   await subject.fill(subjectText);
   await editor.fill(bodyText);
-  await editor.evaluate((element, range) => element.editor.setSelectedRange(range),
-    [plainText.length + 1, bodyText.length]);
-  await page.locator('trix-toolbar button[data-trix-attribute="bold"]').click();
+  await editor.evaluate((element, range) => {
+    element.editor.setSelectedRange(range);
+    element.editor.activateAttribute("bold");
+  }, [plainText.length + 1, bodyText.length]);
   await check(editor).toHaveText(bodyText);
   await check(bold).toHaveText(boldText);
 

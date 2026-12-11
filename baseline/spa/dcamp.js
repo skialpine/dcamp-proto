@@ -234,6 +234,10 @@
   var crumbs = document.getElementById("crumbs");
 
   // ---- tiny helpers ------------------------------------------------------
+  // a live message list (Chat, DMs) is "at the bottom" within 80px of it: new lines then
+  // keep the reader at the bottom; further up, they stay where they are reading.
+  // One rule for both (Jeff's SPA-improvements.md).
+  function nearBottom(sc) { return sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80; }
   function el(html) { var t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; }
   // Font Awesome 7 duotone icon.  ic("coffee") -> '<i class="fad fa-coffee"></i>'.
   // Pass extra classes (e.g. a size or color modifier) as the 2nd arg.
@@ -1100,13 +1104,16 @@
           return '<span class="bw-row">' + avatar(p, "sm") + '<span class="bw-name">' + esc(p.name) + "</span></span>";
         }).join("") + "</span>";
       }
+      // screen readers hear "👍, 3, yours" once, not the run of emoji and the who-popup
+      // (Jeff's SPA-improvements.md)
+      var aria = b.content + ", " + b.count + (isMine ? ", " + t("yours") : "");
       html += '<button class="boost' + (isMine ? " mine" : "") + (isTextBoost(b.content) ? " text" : "") +
-        '" data-emoji="' + esc(b.content) + '">' +
+        '" data-emoji="' + esc(b.content) + '" aria-label="' + esc(aria) + '" aria-pressed="' + (isMine ? "true" : "false") + '">' +
         boostRun(b.content, b.count) +
         (isMine ? '<span class="trash" aria-hidden="true">' + ic("trash-can") + '</span>' : "") + who + "</button>";
     });
     // hide the + once the viewer has boosted, or when the host shows its own + (hideAdd)
-    if (!mine && !hideAdd) html += '<button class="boost add" data-add="1" title="Add a boost or note">😊&#8202;+</button>';
+    if (!mine && !hideAdd) html += '<button class="boost add" data-add="1" title="' + esc(t("Add a boost or note")) + '" aria-label="' + esc(t("Add a boost or note")) + '">😊&#8202;+</button>';
     html += "</div>";
     return html;
   }
@@ -1194,6 +1201,7 @@
         ed.editor.insertLineBreak();
       } catch (e) {}
     };
+    setTimeout(function () { if (wrap.isConnected) modEmit("composer", { el: wrap, editor: wrap.trix || null }); }, 0);
     return wrap;
   }
 
@@ -2332,7 +2340,7 @@
   // is a project an opt-in region/roaster forum? (native — no Basecamp-link gate)
   function projectIsNative(pid) {
     var p = PROJECTS.filter(function (x) { return String(x.id) === String(pid); })[0];
-    return !!(p && (p.kind === "region" || p.kind === "roaster"));
+    return !!(p && (p.kind === "region" || p.kind === "roaster" || p.kind === "blog" || p.kind === "docs" || p.kind === "commons"));
   }
 
   // short text for a forum's coloured swatch.  core boards keep their named
@@ -2350,6 +2358,7 @@
   function swatchIcon(p) {
     if (p.kind === "blog") return "newspaper";
     if (p.kind === "docs") return "book";
+    if (p.kind === "commons") return "cubes";
     var n = (p.name || "").toLowerCase();
     if (n.indexOf("popular") >= 0) return "fire";
     if (n.indexOf("problem") >= 0) return "screwdriver-wrench";
@@ -2488,8 +2497,9 @@
       other.appendChild(el('<a class="proj-card dm-card" href="#/pings"><div class="swatch" style="background:#7c3aed">' + ic("envelope") + '</div>' +
         "<h3>" + esc(t("Direct Messages")) + dmPip + "</h3><p>" + esc(t("Your private conversations.")) + "</p></a>"));
       content.forEach(function (p) { other.appendChild(projCard(p)); });   // Blog, Docs
-      // Decent Commons, the community catalog (viewCommons): card shown to Decent admins only for now
-      if (IS_ADMIN) other.appendChild(el('<a class="proj-card" href="#/commons"><div class="swatch" style="background:#a8442a">' + ic("cubes") + '</div>' +
+      setTimeout(function () { modEmit("home", { el: app }); }, 0);
+      // Decent Commons, the community catalog (viewCommons), for everyone since 2026-12-11
+      other.appendChild(el('<a class="proj-card" href="#/commons"><div class="swatch" style="background:#a8442a">' + ic("cubes") + '</div>' +
         "<h3>" + esc(t("Commons")) + "</h3><p>" + esc(t("Apps, skins, extensions, profiles, 3D prints & more.")) + "</p></a>"));
       app.appendChild(other);
       // opt-in forum sections, after "Other" — each gated by an admin setting
@@ -3057,6 +3067,7 @@
       }, { pinInfo: { action: "forum_summary", params: { project_id: pid }, label: t(proj.name) },
            urlBase: "/dcamp/" + boardSlug(pid) + "/summary", baseUrl: "/dcamp/" + boardSlug(pid) + "/", autoWin: autoWin });
       titleCol.appendChild(sb.bar);
+      setTimeout(function () { if (CUR_TOKEN === projTok) modEmit("project", { id: String(pid), el: app, head: head, project: { id: String(proj.id), name: proj.name, kind: proj.kind || "core" } }); }, 0);
       head.appendChild(titleCol);
       var actions = el('<div class="head-actions"></div>');
       if (CAN_POST && proj.no_new_topics != 1) {   // read-only viewers (non-owners) never see a compose affordance; Blog/Docs topics come from the articles
@@ -3648,7 +3659,9 @@
     }).catch(function () {});
   }
 
-  function viewMessage(id, commentId, showAll) {
+  // cmn: a Decent Commons item (commons_item's answer) whose discussion this thread
+  // is; its card then stands in for the topic (see viewCommonsItem)
+  function viewMessage(id, commentId, showAll, cmn) {
     stopPoll();                  // tear down any prior thread/chat/DM poll
     CUR_MSG_ID = String(id);
     prepareTranslation(app, "message", id).then(function () {
@@ -3657,17 +3670,31 @@
     // (the "Load all messages" button) -> server sends every comment uncollapsed.
     api("message", commentId ? { id: id, c: commentId } : (showAll ? { id: id, all: 1 } : { id: id })).then(function (d) {
       var m = d.message;
+      // a Commons item's thread, opened as a plain thread (a notification, search):
+      // show it as the item, at the item's own address
+      if (d.commons && !cmn) {
+        api("commons_item", { slug: d.commons.slug }).then(function (c) {
+          if (CUR_MSG_ID !== String(id)) return;
+          history.replaceState(history.state, "", "/dcamp/commons/" + commonsPlural(d.commons.kind) + "/" + d.commons.slug + (commentId ? "?c=" + commentId : ""));
+          viewMessage(id, commentId, showAll, c);
+        }).catch(showError);
+        return;
+      }
       cacheMsg(m);
       CUR_MSG_PROJECT = m.project_id;
       if (CATS.length === 0) { api("categories", { project_id: m.project_id }).then(function (r) { CATS = r.categories; }); }
-      setCrumbs([{ label: t("Home"), href: "#/" },
+      if (cmn) commonsCrumbs(cmn.item);
+      else setCrumbs([{ label: t("Home"), href: "#/" },
         { label: t(d.project_name), href: "#/project/" + m.project_id }, { label: m.subject }]);
       clear(app);
 
-      var det = el('<div class="msg-detail"></div>');
-      var head = el('<div class="head"></div>');
-      head.appendChild(el(personLink(m.author, avatar(m.author, "lg"))));
-      head.appendChild(el('<h1>' + (m.pinned == 1 ? '<span class="pin">' + ic("thumbtack") + '</span> ' : "") + '<span class="tr-subj">' + esc(m.subject) + "</span></h1>"));
+      var det = el('<div class="msg-detail' + (cmn ? " cmn-item" : "") + '"></div>');
+      var cparts = cmn ? commonsItemParts(cmn) : null;
+      var head = cparts ? cparts.head : el('<div class="head"></div>');
+      if (!cparts) {
+        head.appendChild(el(personLink(m.author, avatar(m.author, "lg"))));
+        head.appendChild(el('<h1>' + (m.pinned == 1 ? '<span class="pin">' + ic("thumbtack") + '</span> ' : "") + '<span class="tr-subj">' + esc(m.subject) + "</span></h1>"));
+      }
       var followBtn = (ME && d.following != null) ? followToggle(m.id, d.following == 1) : null;
       if (followBtn) head.appendChild(followBtn);
       var muteState = { muted: d.muted == 1, followBtn: followBtn };
@@ -3679,17 +3706,27 @@
       // On the Problems board the author (or an admin) gets an inline status
       // switcher in place of the static status pill.
       var canSetStatus = isProblemsProject(m.project_id) && (IS_ADMIN || (ME && String(ME.id) === String(m.author.id)));
-      var byline = el('<div class="byline"></div>');
-      if (canSetStatus) byline.appendChild(problemStatusControl(m));
+      var byline = cparts ? cparts.byline : el('<div class="byline"></div>');
+      if (cparts) { /* the item's own byline */ }
+      else if (canSetStatus) byline.appendChild(problemStatusControl(m));
       else byline.insertAdjacentHTML("beforeend", catPill(m.category_emoji, m.category_name));
-      byline.insertAdjacentHTML("beforeend", personLink(m.author, esc(m.author.name)) + ownerBadge(m.author) +
+      if (!cparts) byline.insertAdjacentHTML("beforeend", personLink(m.author, esc(m.author.name)) + ownerBadge(m.author) +
         '<span class="when copy-link" data-copy="#/message/' + m.id + '" title="' + esc(t("Click to copy a link to this")) + '">' + ago(m.created_at) + "</span>");
       det.appendChild(byline);
-      var bodyEl = el('<div class="content" data-aid="' + (m.author.id || "") + '" data-aname="' + esc(m.author.name) + '" data-src="#/message/' + m.id + '">' + embedYouTube(m.body || ("<p><em>" + esc(t("(no content)")) + "</em></p>")) + "</div>");
-      scaleImgs(bodyEl);   // inline images -> display-sized .avif (original kept in data-full)
-      fixInlineColors(bodyEl);   // drop unreadable near-black/near-white author colours (theme-safe)
-      det.appendChild(bodyEl);
-      addQuoteChip(bodyEl);   // touch: explicit quote-whole-block chip (selection is fiddly on tablets)
+      var bodyEl;
+      if (cparts) {
+        // the item card is the topic; quoting it quotes the item's text
+        bodyEl = cparts.content;
+        bodyEl.setAttribute("data-aid", m.author.id || ""); bodyEl.setAttribute("data-aname", m.author.name || "");
+        bodyEl.setAttribute("data-src", "#/message/" + m.id);
+        det.appendChild(bodyEl);
+      } else {
+        bodyEl = el('<div class="content" data-aid="' + (m.author.id || "") + '" data-aname="' + esc(m.author.name) + '" data-src="#/message/' + m.id + '">' + embedYouTube(m.body || ("<p><em>" + esc(t("(no content)")) + "</em></p>")) + "</div>");
+        scaleImgs(bodyEl);   // inline images -> display-sized .avif (original kept in data-full)
+        fixInlineColors(bodyEl);   // drop unreadable near-black/near-white author colours (theme-safe)
+        det.appendChild(bodyEl);
+        addQuoteChip(bodyEl);   // touch: explicit quote-whole-block chip (selection is fiddly on tablets)
+      }
       // reactions + the +emoji add button, top-right, just left of the ⋯ menu
       var mCluster = reactCluster(m.boosts, "message", m.id);
       det.appendChild(mCluster);
@@ -3983,6 +4020,7 @@
       }
 
       wireBoosts();
+      modEmit("thread", { id: String(m.id), el: app, commons: cmn ? cmn.item.slug : "" });
 
       // Derek's @mention reply is a comment that types itself: stream it in place
       // (single-comment fast-poll) rather than re-rendering the whole thread.
@@ -4078,7 +4116,21 @@
           return syncNewComments(false).then(function (n) { return n > 0; });
         }).catch(function () { return false; });
       });
-    }).catch(showError);
+    }).catch(function (e) {
+      showError(e);
+      if (CUR_MSG_ID !== String(id)) return;
+      // Load all messages failed: the thread is still there, so let the reader try again
+      var lb = app.querySelector(".load-all-msgs");
+      if (lb) { lb.disabled = false; return; }
+      // the thread never loaded: say so, with Try again for the same thread and reply
+      // (Jeff's SPA-improvements.md)
+      if (!app.querySelector(".msg-detail")) {
+        clear(app);
+        var box = el('<div class="empty">' + esc(t("This topic couldn’t be loaded.")) + ' <button type="button" class="btn small">' + esc(t("Try again")) + "</button></div>");
+        box.querySelector("button").addEventListener("click", function () { viewMessage(id, commentId, showAll, cmn); });
+        app.appendChild(box);
+      }
+    });
     });
   }
 
@@ -5855,7 +5907,7 @@
     }
     var lastId = 0, prevAuthor = null, groupAlt = false, prevWhen = "";
     var streamNodes = {};   // chat-line id -> its .content element (Derek, mid-stream)
-    function atBottom() { return scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80; }
+    function atBottom() { return nearBottom(scroll); }
     // While any Derek line is typing, poll just those lines fast and grow them in
     // place; unlike a normal chat line (rendered once by id), a streaming line is
     // re-rendered until it finishes (streaming=0). Reuses the shared pollTimer.
@@ -6117,14 +6169,20 @@
         loadConversations();
       }, 250);
     });
+    // each open gets a token: a slow dm_thread reply for an earlier open (even of the same
+    // conversation) is dropped rather than drawn over the newer one (Jeff's SPA-improvements.md)
+    var openSeq = 0;
     function openThread(id, anchor) {
       setCookie("dcamp_last_dm", id, 365); prefPush("dcamp_last_dm", id);   // remember it for auto-open on #/pings
       stopPoll();
-      threadEl.dataset.opening = String(id);   // supersession guard across the translation wait
+      var tok = ++openSeq;
+      threadEl.dataset.opening = String(id);
       prepareTranslation(threadEl, "dm", id).then(function () {
-      if (threadEl.dataset.opening !== String(id)) return;   // a newer open won
+      if (tok !== openSeq) return;   // a newer open won
       api("dm_thread", { id: id }).then(function (d) {
+        if (tok !== openSeq || !threadEl.isConnected) return;   // superseded while loading
         clear(threadEl);
+        threadEl.dataset.convo = String(id);   // the conversation drawn here (share-to-DM waits for it)
         var head = el('<div class="th-head"></div>');
         var people = el('<div class="th-people"></div>');
         (d.members || []).forEach(function (mem) {
@@ -6199,7 +6257,7 @@
           if (pollTimer) return;
           pollTimer = setInterval(function () {
             api("dm_thread", { id: id }).then(function (d2) {
-              var stick = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
+              var stick = nearBottom(scroll);
               renderMsgs(d2.messages.filter(function (m) { return m.id > lastId; }));
               syncStreaming(d2.messages);
               if (stick) scroll.scrollTop = scroll.scrollHeight;
@@ -6394,7 +6452,7 @@
             return api("dm_thread", { id: id }).then(function (d2) {
               var fresh = d2.messages.filter(function (m) { return m.id > lastId; });
               var changed = edited;
-              if (fresh.length) { var stick = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80; renderMsgs(fresh); if (stick) scroll.scrollTop = scroll.scrollHeight; changed = true; }
+              if (fresh.length) { var stick = nearBottom(scroll); renderMsgs(fresh); if (stick) scroll.scrollTop = scroll.scrollHeight; changed = true; }
               syncStreaming(d2.messages);
               if (Object.keys(streamNodes).length) changed = true;   // stay in fast mode while Derek types
               return changed;
@@ -6652,6 +6710,7 @@
      // redirect that catches an admin who hasn't bound an identity yet.  The
      // #/adminland/identity route itself is unchanged.
      [t("Experts"), t("Choose which members are marked as experts"), "#/adminland/experts", ic("user-graduate"), "experts"],
+     [t("Modules"), t("dcamp modules members have added: who uses them, errors, and switching one off"), "#/adminland/modules", ic("puzzle-piece"), "modules"],
      [t("Settings"), t("Turn optional features on or off for everyone"), "#/adminland/settings", ic("gear"), "settings"],
      [t("AI Providers"), t("Choose which AI provider powers summaries, translation and moderation"), "#/adminland/ai-providers", ic("robot"), "ai_providers"],
      [t("Basecamp"), t("Basecamp login, Diaspora import/sync, and the database schema tool"), "#/adminland/basecamp", ic("campground"), "basecamp"],
@@ -8747,12 +8806,23 @@
     if (IS_ADMIN) {
       items.push([ic("shield-halved") + " " + esc(t("Adminland")), function () { go("/adminland"); }]);
     }
-    items.push([ic("arrow-left") + " " + esc(t("Go back to /support")), function () { location.href = "/support/"; }]);
-    items.push([ic("mug-hot") + " " + esc(t("Decent Website")), function () { location.href = "/"; }]);   // Clyde, dcamp 11670
+    // real links, so modifier clicks open a tab and the native apps can open them in a
+    // browser without leaving dcamp (Jeff's SPA-improvements.md)
+    items.push([ic("arrow-left") + " " + esc(t("Go back to /support")), "/support/"]);
+    items.push([ic("mug-hot") + " " + esc(t("Decent Website")), "/"]);   // Clyde, dcamp 11670
+    // entries added by the member's dcamp modules
+    MODS.menu.forEach(function (x) {
+      items.push([ic(x.icon) + " " + esc(x.label), function () { if (x.href) go(x.href); else modCall(x.mod, x.fn, []); }]);
+    });
     items.push([ic("door-open") + " " + esc(t("Log out")), function () {
       api("auth_logout", {}, "POST").then(showLoggedOut).catch(showLoggedOut);
     }]);
     items.forEach(function (it) {
+      if (typeof it[1] === "string") {
+        var a = el('<a class="me-item" href="' + esc(it[1]) + '">' + it[0] + "</a>");
+        a.addEventListener("click", function (e) { e.stopPropagation(); dd.classList.add("hidden"); });   // the link does the rest
+        dd.appendChild(a); return;
+      }
       var b = el('<button class="me-item">' + it[0] + "</button>");
       b.addEventListener("click", function (e) { e.stopPropagation(); dd.classList.add("hidden"); it[1](); });
       dd.appendChild(b);
@@ -8853,9 +8923,9 @@
         '<button type="button" data-theme-val="system">' + ic("circle-half-stroke") + " " + esc(t("System")) + "</button>" +
       '</div></div>' +
       '<hr class="set-sep">' +
-      '<div class="field"><label>' + esc(t("Display name")) + '</label><input class="input" id="set-name"></div>' +
+      '<div class="field"><label for="set-name">' + esc(t("Display name")) + '</label><input class="input" id="set-name"></div>' +
       '<hr class="set-sep">' +
-      '<div class="field"><label>' + esc(t("About me")) + '</label><textarea class="input" id="set-about" rows="2" placeholder="' + esc(t("A short line about you")) + '"></textarea></div>' +
+      '<div class="field"><label for="set-about">' + esc(t("About me")) + '</label><textarea class="input" id="set-about" rows="2" placeholder="' + esc(t("A short line about you")) + '"></textarea></div>' +
       '<hr class="set-sep">' +
       '<div class="field"><label>' + esc(t("Your location")) + '</label>' +
       '<div class="set-loc-hint">' + esc(t("Used to suggest local forums for you.")) + "</div>" +
@@ -8883,6 +8953,8 @@
       '<div class="set-loc-hint">' + esc(t("People you’ve muted. Their posts, comments, chat and direct messages are hidden from you, and they can’t notify you. Click the minus to unmute someone.")) + "</div>" +
       '<div class="muted-list" id="set-muted"><div class="notif-loading">' + esc(t("Loading…")) + "</div></div></div>" +
       '<hr class="set-sep">' +
+      '<div class="field"><label>' + esc(t("Optional features")) + '</label><div class="dcm-panel" id="set-mods"></div></div>' +
+      '<hr class="set-sep">' +
       '<div class="field"><label>' + esc(t("Close account")) + '</label>' +
       '<div class="set-loc-hint">' + esc(t("Closing your account removes you from @mention and direct-message searches and the member list. Your posts, comments and messages are kept — nothing is deleted — and you can reopen your account any time by logging into dcamp again.")) + "</div>" +
       '<button class="btn subtle small" id="set-close" style="margin-top:8px;color:#c0392b">' + ic("user-slash") + " " + esc(t("Close my account…")) + "</button>" +
@@ -8893,6 +8965,7 @@
       '<button class="btn subtle" id="set-cancel">' + esc(t("Cancel")) + '</button></div>' +
       "</div>");
     app.appendChild(node);
+    modsSettingsPanel(node.querySelector("#set-mods"));
     node.querySelector("#set-name").value = ME.name || "";
     node.querySelector("#set-about").value = ME.about || "";
     var countryPicker = makeCountryPicker("");
@@ -8990,23 +9063,24 @@
       var types = pref.types || ["mention", "dm", "comment_own", "comment_followed"];
       var email = pref.email || [], popup = pref.popup || [];
       notifBox.appendChild(el('<div class="notif-row notif-head"><span class="notif-label"></span>' +
-        '<span class="notif-col">' + ic("envelope") + " " + esc(t("Email")) + "</span>" +
-        '<span class="notif-col">' + ic("bell") + " " + esc(t("Popup")) + "</span></div>"));
+        '<span class="notif-col" id="nf-col-email">' + ic("envelope") + " " + esc(t("Email")) + "</span>" +
+        '<span class="notif-col" id="nf-col-popup">' + ic("bell") + " " + esc(t("Popup")) + "</span></div>"));
+      // screen readers name each checkbox by its row and column ("When someone @mentions me, Email")
       types.forEach(function (k) {
-        var row = el('<div class="notif-row"><span class="notif-label">' + esc(notifLabel(k)) + "</span>" +
-          '<span class="notif-col"><input type="checkbox" class="notif-cb" data-style="email" data-kind="' + k + '"' + (email.indexOf(k) >= 0 ? " checked" : "") + "></span>" +
-          '<span class="notif-col"><input type="checkbox" class="notif-cb" data-style="popup" data-kind="' + k + '"' + (popup.indexOf(k) >= 0 ? " checked" : "") + "></span></div>");
+        var row = el('<div class="notif-row"><span class="notif-label" id="nf-row-' + k + '">' + esc(notifLabel(k)) + "</span>" +
+          '<span class="notif-col"><input type="checkbox" class="notif-cb" data-style="email" data-kind="' + k + '" aria-labelledby="nf-row-' + k + ' nf-col-email"' + (email.indexOf(k) >= 0 ? " checked" : "") + "></span>" +
+          '<span class="notif-col"><input type="checkbox" class="notif-cb" data-style="popup" data-kind="' + k + '" aria-labelledby="nf-row-' + k + ' nf-col-popup"' + (popup.indexOf(k) >= 0 ? " checked" : "") + "></span></div>");
         notifBox.appendChild(row);
       });
       // New topics in the bell: popup-only. Two boxes map to three choices --
       // all boards / all except Problems / off; the Problems row only shows to
       // people who can see that board.
       var nt = pref.newthread || "off";
-      notifBox.appendChild(el('<div class="notif-row"><span class="notif-label">' + esc(t("When someone starts a new topic")) + "</span>" +
-        '<span class="notif-col"></span><span class="notif-col"><input type="checkbox" class="notif-nt"' + (nt !== "off" ? " checked" : "") + "></span></div>"));
+      notifBox.appendChild(el('<div class="notif-row"><span class="notif-label" id="nf-row-nt">' + esc(t("When someone starts a new topic")) + "</span>" +
+        '<span class="notif-col"></span><span class="notif-col"><input type="checkbox" class="notif-nt" aria-labelledby="nf-row-nt nf-col-popup"' + (nt !== "off" ? " checked" : "") + "></span></div>"));
       if (pref.can_problems) {
-        notifBox.appendChild(el('<div class="notif-row notif-sub"><span class="notif-label">' + esc(t("…including new Problems")) + "</span>" +
-          '<span class="notif-col"></span><span class="notif-col"><input type="checkbox" class="notif-nt-prob"' + (nt === "all" ? " checked" : "") + (nt === "off" ? " disabled" : "") + "></span></div>"));
+        notifBox.appendChild(el('<div class="notif-row notif-sub"><span class="notif-label" id="nf-row-ntprob">' + esc(t("…including new Problems")) + "</span>" +
+          '<span class="notif-col"></span><span class="notif-col"><input type="checkbox" class="notif-nt-prob" aria-labelledby="nf-row-ntprob nf-col-popup"' + (nt === "all" ? " checked" : "") + (nt === "off" ? " disabled" : "") + "></span></div>"));
         var ntBox = notifBox.querySelector(".notif-nt"), probBox = notifBox.querySelector(".notif-nt-prob");
         ntBox.addEventListener("change", function () { probBox.disabled = !ntBox.checked; if (!ntBox.checked) probBox.checked = false; });
       }
@@ -9337,6 +9411,20 @@
       var items = (r && r.items) || [];
       out.innerHTML = activityFeedHtml(items);
       if (onCount) onCount((r && r.unread) || 0);
+      // opening an unread row here marks just that one read, as the bell does (Jeff's
+      // SPA-improvements.md); the link itself still navigates. Rows follow items' order.
+      Array.prototype.forEach.call(out.querySelectorAll(".act-row"), function (a, i) {
+        var it = items[i];
+        if (!it || it.read) return;
+        a.addEventListener("click", function () {
+          bellRead(it).then(function (ok) {
+            if (ok === false) return;   // the write failed: it stays unread
+            it.read = true; a.classList.remove("unread");
+            refreshBell(true);
+            if (onCount) api("activity_unread").then(function (u) { onCount((u && u.unread) || 0); }).catch(function () {});
+          });
+        });
+      });
       var mb = out.querySelector(".act-markall");
       if (mb) mb.addEventListener("click", function () {
         mb.disabled = true;
@@ -9478,6 +9566,7 @@
   }
   function nfySetPip(pip, n) {
     if (!pip) return;
+    pip.setAttribute("data-count", n > 0 ? n : 0);   // the exact number, for modules and styling
     if (n > 0) { pip.textContent = n > 99 ? "99+" : n; pip.classList.remove("hidden"); }
     else pip.classList.add("hidden");
   }
@@ -9835,7 +9924,7 @@
     var p = { ids: it.ids || "" };
     if (it.kind === "boostsum") p.boosts = 1;
     if (!p.ids && !p.boosts) return Promise.resolve();   // new-topic items clear by visiting the thread
-    return api("activity_read", p, "POST").catch(function () { });
+    return api("activity_read", p, "POST").then(function () { return true; }).catch(function () { return false; });
   }
   function fillBell() {
     var dd = BELL.dd;
@@ -10326,66 +10415,85 @@
     load(true);
   }
 
-  function viewCommonsItem(plural, slug) {
+  function commonsKindLabel(kind) {
+    return t({ app: "Apps", web: "Websites", skin: "Skins", extension: "Extensions", profile: "Profiles", shot: "Reference shots", print: "3D prints", accessory: "Accessories", mod: "Mods", module: "Modules" }[kind] || kind);
+  }
+  function commonsCrumbs(it) {
+    setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Commons"), href: "#/commons" },
+      { label: commonsKindLabel(it.kind), href: "#/commons/" + commonsPlural(it.kind) }, { label: it.title }]);
+  }
+  // A Commons item (commons_item's answer) as page parts: head (icon + title),
+  // byline and content.  Used on its own, and by viewMessage as the body of the
+  // item's discussion thread.
+  function commonsItemParts(d) {
+    var it = d.item, st = commonsKindStyle(it.kind);
+    var head = el('<div class="head"></div>');
+    head.appendChild(el('<span class="avatar lg cmn-ico" style="background:' + st.color + '">' + ic(st.icon) + "</span>"));
+    head.appendChild(el("<h1>" + esc(it.title) + "</h1>"));
+    var byline = el('<div class="byline"></div>');
+    byline.insertAdjacentHTML("beforeend", commonsReviewPill(it) + (it.author ? "<span>" + (it.author_url ? '<a href="' + esc(it.author_url) + '" target="_blank" rel="noopener">' + esc(it.author) + "</a>" : esc(it.author)) + "</span>" : "") +
+      (it.price && it.price !== "unknown" ? '<span class="when">' + esc(commonsPrice(it)) + "</span>" : ""));
+    var imgs = (it.images && it.images.length) ? it.images : (it.image ? [it.image] : []);
+    var body = '<div class="cmn-photo-slot"></div><p class="cmn-lead">' + esc(it.summary) + "</p>";
+    var verbs = { app: "Get the app", web: "Visit the website", skin: "Get the skin", extension: "Get the extension", profile: "Get the profile", shot: "See the shot", print: "Read more", accessory: "Buy from the maker", mod: "See how it's done" };
+    // the main link, then the other links (App Store, source code...) as buttons beside it
+    var btns = (it.url ? '<a class="btn primary" href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(t(verbs[it.kind] || "Open")) + " " + ic("arrow-up-right-from-square") + "</a>" : "") +
+      (it.links || []).map(function (l) { return '<a class="btn" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + "</a>"; }).join("");
+    if (btns) body += '<p class="cmn-btns">' + btns + "</p>";
+    body += d.description_html || "";
+    if (it.shot && it.shot.web_url) body += '<p><a href="' + esc(it.shot.web_url) + '" target="_blank">' + esc(t("See the full shot chart")) + " →</a></p>";
+    var facts = [];
+    if (it.license && it.license !== "unknown" && !(it.kind === "accessory" && it.license === "commercial"))
+      facts.push([t("License"), it.license_url ? '<a href="' + esc(it.license_url) + '" target="_blank" rel="noopener">' + esc(it.license_name || it.license) + "</a>" : esc(it.license_name || it.license)]);
+    if (it.platforms && it.platforms.length) facts.push([t("Runs on"), esc(it.platforms.join(", "))]);
+    // each device a chip: everything of this kind that works with it
+    if (it.works_with && it.works_with.length) facts.push([t("Works with"), it.works_with.map(function (x) { return '<a class="pill" href="#/commons/' + commonsPlural(it.kind) + "?works_with=" + encodeURIComponent(x) + '">' + esc(x) + "</a>"; }).join(" ")]);
+    if (it.tags && it.tags.length) facts.push([t("Tags"), it.tags.map(function (x) { return '<a class="pill" href="#/commons/' + commonsPlural(it.kind) + "?tag=" + encodeURIComponent(x) + '">' + esc(x) + "</a>"; }).join(" ")]);
+    if (facts.length) body += '<dl class="cmn-facts">' + facts.map(function (f) { return "<dt>" + esc(f[0]) + "</dt><dd>" + f[1] + "</dd>"; }).join("") + "</dl>";
+    // threads about this item: dcamp ones open here, Decent Forum ones (owners only) and
+    // Decent blog posts and docs in a new tab
+    if (it.discussions && it.discussions.length) {
+      body += '<section class="cmn-disc"><h3>' + esc(t("Discussions")) + "</h3><ul>" + it.discussions.map(function (x) {
+        var dc = x.site === "dcamp";
+        var href = dc && x.id ? "#/message/" + x.id + "?" + (x.comment ? "c=" + x.comment + "&" : "") + "from=commons/" + commonsPlural(it.kind) + "/" + it.slug : x.url;
+        return '<li><a href="' + esc(href) + '"' + (dc && x.id ? "" : ' target="_blank" rel="noopener"') + ">" + esc(x.title) + "</a>" +
+          '<span class="cmn-disc-meta">' + esc(dc ? "dcamp" : x.site === "blog" ? t("Decent blog") : x.site === "docs" ? t("Decent docs") : t("Decent Forum (owners only)")) +
+          (x.replies > 0 ? " · " + x.replies + " " + esc(x.replies === 1 ? t("reply") : t("replies")) : "") + "</span></li>";
+      }).join("") + "</ul></section>";
+    }
+    // staff see "Admin: Public page → · Edit"; everyone else just the public page link
+    body += '<p class="cmn-foot">' + (d.edit_url ? esc(t("Admin")) + ": " : "") + '<a href="' + esc(it.web_url) + '" target="_blank" rel="noopener">' + esc(t("Public page")) + " →</a>" +
+      (d.edit_url ? ' · <a href="' + esc(d.edit_url) + '" target="_blank">' + esc(t("Edit")) + "</a>" : "") + "</p>";
+    var content = el('<div class="content">' + body + "</div>");
+    var slot = content.querySelector(".cmn-photo-slot");
+    // a video plays in the entry; its own thumbnail (…-video.jpg) isn't repeated as a photo
+    if (it.video && it.video.youtube) {
+      imgs = imgs.filter(function (u) { return !/-video\.jpg$/.test(u); });
+      var vb = el('<div class="cmn-video" style="position:relative;width:100%;aspect-ratio:16/9;margin:0 0 12px;border-radius:10px;overflow:hidden;background:#000"><iframe title="' + esc(it.title) + '" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>');
+      vb.querySelector("iframe").src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(it.video.youtube) + "?rel=0&playsinline=1";
+      slot.before(vb);
+    }
+    if (imgs.length) slot.replaceWith(commonsCarousel(imgs, it.title)); else slot.remove();
+    return { head: head, byline: byline, content: content };
+  }
+
+  // /dcamp/commons/<kind>/<slug>: an item opens as its discussion thread (the item
+  // card is the topic, replies below), so it works like any forum thread.  An item
+  // with no thread (not public yet: the submitter or staff looking) shows the card alone.
+  function viewCommonsItem(plural, slug, commentId) {
+    stopPoll();
     setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Commons"), href: "#/commons" }, { label: "…" }]);
     clear(app);
     api("commons_item", { slug: slug }).then(function (d) {
-      var it = d.item, st = commonsKindStyle(it.kind);
-      setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Commons"), href: "#/commons" },
-        { label: t({ app: "Apps", web: "Websites", skin: "Skins", extension: "Extensions", profile: "Profiles", shot: "Reference shots", print: "3D prints", accessory: "Accessories", mod: "Mods" }[it.kind] || it.kind), href: "#/commons/" + commonsPlural(it.kind) },
-        { label: it.title }]);
+      if (d.thread_id) { viewMessage(d.thread_id, commentId, false, d); return; }
+      var it = d.item;
+      commonsCrumbs(it);
       clear(app);
+      var parts = commonsItemParts(d);
       var det = el('<div class="msg-detail cmn-item"></div>');
-      var head = el('<div class="head"></div>');
-      head.appendChild(el('<span class="avatar lg cmn-ico" style="background:' + st.color + '">' + ic(st.icon) + "</span>"));
-      head.appendChild(el("<h1>" + esc(it.title) + "</h1>"));
-      det.appendChild(head);
-      var byline = el('<div class="byline"></div>');
-      byline.insertAdjacentHTML("beforeend", commonsReviewPill(it) + (it.author ? "<span>" + (it.author_url ? '<a href="' + esc(it.author_url) + '" target="_blank" rel="noopener">' + esc(it.author) + "</a>" : esc(it.author)) + "</span>" : "") +
-        (it.price && it.price !== "unknown" ? '<span class="when">' + esc(commonsPrice(it)) + "</span>" : ""));
-      det.appendChild(byline);
-      var imgs = (it.images && it.images.length) ? it.images : (it.image ? [it.image] : []);
-      var body = '<div class="cmn-photo-slot"></div><p class="cmn-lead">' + esc(it.summary) + "</p>";
-      var verbs = { app: "Get the app", web: "Visit the website", skin: "Get the skin", extension: "Get the extension", profile: "Get the profile", shot: "See the shot", print: "Read more", accessory: "Buy from the maker", mod: "See how it's done" };
-      // the main link, then the other links (App Store, source code...) as buttons beside it
-      var btns = (it.url ? '<a class="btn primary" href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(t(verbs[it.kind] || "Open")) + " " + ic("arrow-up-right-from-square") + "</a>" : "") +
-        (it.links || []).map(function (l) { return '<a class="btn" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + "</a>"; }).join("");
-      if (btns) body += '<p class="cmn-btns">' + btns + "</p>";
-      body += d.description_html || "";
-      if (it.shot && it.shot.web_url) body += '<p><a href="' + esc(it.shot.web_url) + '" target="_blank">' + esc(t("See the full shot chart")) + " →</a></p>";
-      var facts = [];
-      if (it.license && it.license !== "unknown" && !(it.kind === "accessory" && it.license === "commercial"))
-        facts.push([t("License"), it.license_url ? '<a href="' + esc(it.license_url) + '" target="_blank" rel="noopener">' + esc(it.license_name || it.license) + "</a>" : esc(it.license_name || it.license)]);
-      if (it.platforms && it.platforms.length) facts.push([t("Runs on"), esc(it.platforms.join(", "))]);
-      // each device a chip: everything of this kind that works with it
-      if (it.works_with && it.works_with.length) facts.push([t("Works with"), it.works_with.map(function (x) { return '<a class="pill" href="#/commons/' + commonsPlural(it.kind) + "?works_with=" + encodeURIComponent(x) + '">' + esc(x) + "</a>"; }).join(" ")]);
-      if (it.tags && it.tags.length) facts.push([t("Tags"), it.tags.map(function (x) { return '<a class="pill" href="#/commons/' + commonsPlural(it.kind) + "?tag=" + encodeURIComponent(x) + '">' + esc(x) + "</a>"; }).join(" ")]);
-      if (facts.length) body += '<dl class="cmn-facts">' + facts.map(function (f) { return "<dt>" + esc(f[0]) + "</dt><dd>" + f[1] + "</dd>"; }).join("") + "</dl>";
-      // threads about this item: dcamp ones open here, Decent Forum ones (owners only) and
-      // Decent blog posts and docs in a new tab
-      if (it.discussions && it.discussions.length) {
-        body += '<section class="cmn-disc"><h3>' + esc(t("Discussions")) + "</h3><ul>" + it.discussions.map(function (x) {
-          var dc = x.site === "dcamp";
-          var href = dc && x.id ? "#/message/" + x.id + "?" + (x.comment ? "c=" + x.comment + "&" : "") + "from=commons/" + commonsPlural(it.kind) + "/" + it.slug : x.url;
-          return '<li><a href="' + esc(href) + '"' + (dc && x.id ? "" : ' target="_blank" rel="noopener"') + ">" + esc(x.title) + "</a>" +
-            '<span class="cmn-disc-meta">' + esc(dc ? "dcamp" : x.site === "blog" ? t("Decent blog") : x.site === "docs" ? t("Decent docs") : t("Decent Forum (owners only)")) +
-            (x.replies > 0 ? " · " + x.replies + " " + esc(x.replies === 1 ? t("reply") : t("replies")) : "") + "</span></li>";
-        }).join("") + "</ul></section>";
-      }
-      // staff see "Admin: Public page → · Edit"; everyone else just the public page link
-      body += '<p class="cmn-foot">' + (d.edit_url ? esc(t("Admin")) + ": " : "") + '<a href="' + esc(it.web_url) + '" target="_blank" rel="noopener">' + esc(t("Public page")) + " →</a>" +
-        (d.edit_url ? ' · <a href="' + esc(d.edit_url) + '" target="_blank">' + esc(t("Edit")) + "</a>" : "") + "</p>";
-      var content = el('<div class="content">' + body + "</div>");
-      var slot = content.querySelector(".cmn-photo-slot");
-      // a video plays in the entry; its own thumbnail (…-video.jpg) isn't repeated as a photo
-      if (it.video && it.video.youtube) {
-        imgs = imgs.filter(function (u) { return !/-video\.jpg$/.test(u); });
-        var vb = el('<div class="cmn-video" style="position:relative;width:100%;aspect-ratio:16/9;margin:0 0 12px;border-radius:10px;overflow:hidden;background:#000"><iframe title="' + esc(it.title) + '" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>');
-        vb.querySelector("iframe").src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(it.video.youtube) + "?rel=0&playsinline=1";
-        slot.before(vb);
-      }
-      if (imgs.length) slot.replaceWith(commonsCarousel(imgs, it.title)); else slot.remove();
-      det.appendChild(content);
+      det.appendChild(parts.head);
+      det.appendChild(parts.byline);
+      det.appendChild(parts.content);
       app.appendChild(det);
     }).catch(showError);
   }
@@ -10737,6 +10845,8 @@
   function initSidebar() {
     measureTopbar();
     window.addEventListener("resize", function () { measureTopbar(); sbApplyWidth(); });
+    // the top bar also grows with the reader's text size, which fires no resize
+    try { var _tb = document.getElementById("topbar"); if (_tb && window.ResizeObserver) new ResizeObserver(function () { measureTopbar(); }).observe(_tb); } catch (e) {}
     sbInitSplitter();
     var s = sbState();
     // `data` (cached summary HTML) may be absent when the pin was synced from
@@ -10827,7 +10937,7 @@
   // minter refuses to hand a board (or a message) one of these, so nothing can
   // shadow a route.  Keep in sync with the dispatch() switch + dcamp_app.tcl's
   // ::dcamp_reserved_board_slugs.
-  var RESERVED = { members: 1, settings: 1, help: 1, search: 1, find: 1, room: 1, chat: 1, dm: 1, pings: 1, summaries: 1, summary: 1, adminland: 1, p: 1, activity: 1, reactions: 1, bookmarks: 1, discuss: 1, commons: 1 };
+  var RESERVED = { members: 1, settings: 1, help: 1, search: 1, find: 1, room: 1, chat: 1, dm: 1, pings: 1, summaries: 1, summary: 1, adminland: 1, p: 1, activity: 1, reactions: 1, bookmarks: 1, discuss: 1, commons: 1, x: 1 };
   // derive the internal token from the clean location.pathname, then dispatch.
   // Fired on first load, popstate (back/forward), and the old-#link upgrade.
   function route() {
@@ -10891,6 +11001,329 @@
     dispatch(q ? "/search/" + encodeURIComponent(q) : "/");
   }
 
+  // ---- dcamp modules (in-page) ----
+  // Members change dcamp for themselves with modules: scripts from GitHub (pinned to a
+  // commit) or from Decent, that run inside this page as the member who added them.
+  // John 2026-12-11: members share their changes, and Decent builds the popular ones
+  // into dcamp instead of reviewing pull requests. Server side: lib/page_modules.tcl
+  // ("dcamp modules"), /support/api/page_modules?slot=dcamp. A module's script calls
+  //   dcamp.module("<its manifest id>", function (m) { ... })
+  // and uses only m (below), so dcamp can change inside without breaking modules:
+  //   m.on(event, fn)   "route" {path}, "thread" {id, el, commons}, "project" {id, el, project},
+  //                     "composer" {el, editor}, "home" {el}
+  //   m.api(action, params, method)   dcamp's own API, as this member (Promise)
+  //   m.page(name, fn(out, rest))     a page of its own at /dcamp/x/<name>[/rest]
+  //   m.menu({label, icon, href | fn}) an entry in the account menu
+  //   m.settings  the member's choices for the settings its manifest lists
+  //   m.store.get(k) / set(k, v)      small per-browser storage, kept apart per module
+  //   m.me, m.lang, m.t(text), m.toast(text), m.go(path), m.esc(text), m.el(html), m.version
+  // A module whose handlers keep throwing is switched off for this visit, and its errors
+  // are counted for Adminland. dcamp's own code never depends on a module.
+  var MODS = { list: [], decent: [], byId: {}, hooks: {}, pages: {}, menu: [], ready: false, waiting: [] };
+  var MOD_ERR_LIMIT = 5;
+  function modEmit(ev, data) {
+    (MODS.hooks[ev] || []).slice().forEach(function (h) { modCall(h.mod, h.fn, [data]); });
+  }
+  function modCall(mod, fn, args) {
+    if (mod.stopped) return;
+    try { return fn.apply(null, args || []); } catch (e) { modError(mod, e); }
+  }
+  function modError(mod, e) {
+    mod.errors++; mod.unsent++;
+    try { console.warn("dcamp module " + mod.id + ":", e); } catch (x) {}
+    if (mod.errors >= MOD_ERR_LIMIT && !mod.stopped) {
+      mod.stopped = true;
+      Object.keys(MODS.hooks).forEach(function (k) { MODS.hooks[k] = MODS.hooks[k].filter(function (h) { return h.mod !== mod; }); });
+      Object.keys(MODS.pages).forEach(function (k) { if (MODS.pages[k].mod === mod) delete MODS.pages[k]; });
+      MODS.menu = MODS.menu.filter(function (x) { return x.mod !== mod; });
+      paintMeMenu();
+      toast(t("This module kept failing, so it is off until you reload:") + " " + mod.name, "err");
+    }
+    clearTimeout(mod.reportTimer);
+    mod.reportTimer = setTimeout(function () {
+      var n = mod.unsent; mod.unsent = 0;
+      modsApi("report", { source: mod.source, errors: n }, "POST").catch(function () {});
+    }, 4000);
+  }
+  function modsApi(action, params, method) {
+    var p = Object.assign({ slot: "dcamp", action: action }, params || {});
+    var opts = { method: method || "GET", credentials: "same-origin" };
+    var url = "/support/api/page_modules";
+    if (opts.method === "POST") opts.body = new URLSearchParams(p);   // NaviServer: a POST reads only its body
+    else url += "?" + new URLSearchParams(p).toString();
+    return fetch(url, opts).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || j.ok === false) throw new Error((j && j.error) || "error");
+      return j;
+    });
+  }
+  // the object a module's function gets
+  function modApiFor(mod) {
+    var pre = "dcm:" + mod.id + ":";
+    return {
+      version: (document.querySelector('script[src*="dcamp.js?v="]') || { src: "" }).src.replace(/.*v=/, ""),
+      id: mod.id, settings: mod.settings || {},
+      me: ME ? { id: ME.id, name: ME.name } : null, lang: LANG,
+      on: function (ev, fn) { (MODS.hooks[ev] = MODS.hooks[ev] || []).push({ mod: mod, fn: fn }); },
+      api: function (action, params, method) { return api(action, params, method); },
+      page: function (name, fn) {
+        if (!/^[a-z0-9-]{1,40}$/.test(name)) throw new Error("page names are a-z, 0-9 and -");
+        MODS.pages[name] = { mod: mod, fn: fn };
+      },
+      menu: function (it) { MODS.menu.push({ mod: mod, label: String(it.label || mod.name), icon: it.icon || "puzzle-piece", href: it.href, fn: it.fn }); paintMeMenu(); },
+      store: {
+        get: function (k) { try { return JSON.parse(localStorage.getItem(pre + k)); } catch (e) { return null; } },
+        set: function (k, v) { try { localStorage.setItem(pre + k, JSON.stringify(v)); } catch (e) {} }
+      },
+      t: t, toast: function (s) { toast(String(s)); }, go: function (p) { go(String(p)); },
+      esc: esc, el: el
+    };
+  }
+  // window.dcamp: the only global a module sees
+  window.dcamp = {
+    module: function (id, fn) {
+      var mod = MODS.byId[id];
+      if (!mod || mod.started) { try { console.warn("dcamp: no module " + id + " is waiting to start"); } catch (e) {} return; }
+      mod.started = true;
+      modCall(mod, fn, [modApiFor(mod)]);
+      // its script ran after dcamp drew the current page: tell it which page that is
+      (MODS.hooks.route || []).forEach(function (h) { if (h.mod === mod) modCall(mod, h.fn, [{ path: CUR_TOKEN }]); });
+    }
+  };
+  function modsLoad() {
+    return modsApi("dcamp_list").then(function (d) {
+      MODS.list = d.modules || []; MODS.decent = d.decent || [];
+      MODS.list.forEach(function (m) {
+        if (!m.runs || !m.js || MODS.byId[m.id]) return;
+        var mod = { id: m.id, name: m.name, source: m.source, settings: m.settings, errors: 0, unsent: 0, stopped: false, started: false };
+        MODS.byId[m.id] = mod;
+        if (m.css) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = m.css; l.setAttribute("data-dcamp-module", m.id); document.head.appendChild(l); }
+        var s = document.createElement("script"); s.src = m.js; s.async = false; s.setAttribute("data-dcamp-module", m.id);
+        s.onerror = function () { modError(mod, new Error("its script could not be loaded")); };
+        document.head.appendChild(s);
+      });
+    }).catch(function () {}).then(function () {
+      // scripts run in order (async=false): this one runs after them all
+      var done = function () {
+        MODS.ready = true;
+        var w = MODS.waiting; MODS.waiting = [];   // a module page asked for before the modules arrived
+        w.forEach(function (f) { f(); });
+      };
+      // done once every module has started or failed to load (or after 8 s)
+      var t0 = Date.now();
+      (function wait() {
+        var mods = Object.keys(MODS.byId).map(function (k) { return MODS.byId[k]; });
+        if (Date.now() - t0 > 8000 || mods.every(function (m) { return m.started || m.errors; })) done();
+        else setTimeout(wait, 100);
+      })();
+    });
+  }
+  // /dcamp/x/<name>[/rest]: a module's own page
+  function viewModPage(name, rest) {
+    var pg = MODS.pages[name];
+    if (!pg) {
+      if (!MODS.ready) { clear(app); app.appendChild(el('<div class="notif-loading">' + esc(t("Loading…")) + "</div>")); MODS.waiting.push(function () { if (CUR_TOKEN.indexOf("/x/" + name) === 0) viewModPage(name, rest); }); return; }
+      clear(app); app.appendChild(el('<div class="empty">' + esc(t("This page belongs to a module you don't have switched on.")) + ' <a href="#/settings">' + esc(t("Optional features")) + "</a></div>"));
+      return;
+    }
+    setCrumbs([{ label: t("Home"), href: "#/" }, { label: pg.mod.name }]);
+    clear(app);
+    var out = el('<div class="dcm-page"></div>');
+    app.appendChild(out);
+    modCall(pg.mod, pg.fn, [out, (rest || "").replace(/^\//, "")]);
+  }
+
+  // My settings → Optional features: the member's dcamp modules (on/off, settings,
+  // remove), the Commons' dcamp modules to add (most popular first), and adding one from
+  // a GitHub link. Decent's own modules are listed and added exactly like members' ones
+  // (John 2026-12-11: customers get the same abilities as Decent). Changes take
+  // effect after a reload, which the panel offers.
+  function modsSettingsPanel(box) {
+    var changed = false;
+    function reloadOffer() {
+      if (changed) return; changed = true;
+      var r = el('<div class="dcm-reload">' + esc(t("Reload dcamp to apply your changes.")) + ' <button type="button" class="btn small primary">' + esc(t("Reload")) + "</button></div>");
+      r.querySelector("button").addEventListener("click", function () { location.reload(); });
+      box.parentNode.insertBefore(r, box.nextSibling);   // render() clears box
+    }
+    function warn() {
+      return '<p class="dcm-warn">' + ic("triangle-exclamation") + " " + esc(t("A module runs inside dcamp as you: it can read what you can read, and post and send messages as you. Only add modules from people you trust. Decent can switch off any module for everyone.")) + "</p>";
+    }
+    function render(d) {
+      clear(box);
+      var mine = (d.modules || []);
+      if (!mine.length) box.appendChild(el('<div class="set-loc-hint">' + esc(t("Modules change how dcamp looks or works, for you only. Members write them and share them in the Commons.")) + "</div>"));
+      mine.forEach(function (m) {
+        var row = el('<div class="dcm-row"><div class="dcm-main"><b></b> <span class="dcm-ver"></span><div class="dcm-desc"></div><div class="dcm-src"></div></div>' +
+          '<div class="dcm-acts"><label class="dcm-sw"><input type="checkbox"> <span>' + esc(t("On")) + "</span></label></div></div>");
+        row.querySelector("b").textContent = m.name;
+        row.querySelector(".dcm-ver").textContent = m.version ? "v" + m.version : "";
+        row.querySelector(".dcm-desc").textContent = m.description || "";
+        row.querySelector(".dcm-src").textContent = m.kind === "builtin" ? "builtin:" + m.source + " (" + t("dev only") + ")" : (m.source + (m.commit ? " @" + m.commit : ""));
+        if (m.status === "killed") row.querySelector(".dcm-desc").textContent = t("Decent has switched this module off for everyone.");
+        if (m.status === "builtin") row.querySelector(".dcm-desc").textContent = t("This is now part of dcamp, so the module isn't needed any more.");
+        var cb = row.querySelector("input");
+        cb.checked = !!m.on && m.status !== "killed" && m.status !== "builtin";
+        cb.disabled = m.status === "killed" || m.status === "builtin";
+        cb.addEventListener("change", function () {
+          modsApi("off", { key: m.key, off: cb.checked ? 0 : 1 }, "POST").then(function (r) { reloadOffer(); }).catch(function (e) { cb.checked = !cb.checked; showError(e); });
+        });
+        var acts = row.querySelector(".dcm-acts");
+        if (m.settings_schema && m.settings_schema.length) {
+          var cfg = el('<button type="button" class="btn small subtle">' + esc(t("Configure")) + "</button>");
+          cfg.addEventListener("click", function () { modsConfigure(m, function () { reloadOffer(); load(); }); });
+          acts.appendChild(cfg);
+        }
+        var rm = el('<button type="button" class="btn small subtle">' + esc(t("Remove")) + "</button>");
+        rm.addEventListener("click", function () {
+          if (!confirm(t("Remove this module?") + "\n\n" + m.name)) return;
+          modsApi("remove", { key: m.key }, "POST").then(function (r) { reloadOffer(); render(r); }).catch(showError);
+        });
+        acts.appendChild(rm);
+        box.appendChild(row);
+      });
+      // dcamp modules in the Commons not added yet, most popular first
+      if ((d.commons || []).length) {
+        box.appendChild(el('<div class="dcm-h">' + esc(t("Popular in the Commons")) + "</div>"));
+        d.commons.slice(0, 8).forEach(function (x) {
+          var row = el('<div class="dcm-row"><div class="dcm-main"><a class="dcm-name"></a> <span class="dcm-ver"></span><div class="dcm-src"></div></div><div class="dcm-acts"><button type="button" class="btn small">' + esc(t("Add")) + "</button></div></div>");
+          var a = row.querySelector(".dcm-name"); a.textContent = x.name; a.href = x.page;   // its Commons page: what it does, and its discussion
+          row.querySelector(".dcm-ver").textContent = x.version ? "v" + x.version : "";
+          row.querySelector(".dcm-src").textContent = x.link.replace(/^https:\/\//, "");
+          row.querySelector("button").addEventListener("click", function () { addLink(x.link, this, x.channel, x.commons_id); });
+          box.appendChild(row);
+        });
+      }
+      // add from GitHub
+      var add = el('<div class="dcm-add"><div class="dcm-h">' + esc(t("Add a module")) + '</div>' +
+        '<div class="set-loc-hint">' + esc(t("Find modules in the Commons, or paste the GitHub link of one.")) + ' <a href="#/commons/modules">' + esc(t("Browse modules")) + "</a></div>" +
+        '<div class="set-email-row"><input class="input" type="url" placeholder="https://github.com/owner/repo"><button type="button" class="btn small">' + esc(t("Look it up")) + "</button></div>" +
+        '<div class="dcm-preview"></div></div>');
+      var inp = add.querySelector("input"), look = add.querySelector("button"), pv = add.querySelector(".dcm-preview");
+      look.addEventListener("click", function () {
+        var link = inp.value.trim(); if (!link) { inp.focus(); return; }
+        look.disabled = true; pv.textContent = t("Looking it up…");
+        modsApi("preview", { link: link }, "POST").then(function (p) {
+          look.disabled = false;
+          var man = p.manifest || {};
+          clear(pv);
+          var card = el('<div class="dcm-row dcm-pv"><div class="dcm-main"><b></b> <span class="dcm-ver"></span><div class="dcm-desc"></div><div class="dcm-src"></div>' + warn() + "</div>" +
+            '<div class="dcm-acts"><button type="button" class="btn small primary">' + esc(t("Add it")) + "</button></div></div>");
+          card.querySelector("b").textContent = man.name || p.source;
+          card.querySelector(".dcm-ver").textContent = man.version ? "v" + man.version : "";
+          card.querySelector(".dcm-desc").textContent = man.description || "";
+          card.querySelector(".dcm-src").textContent = (p.source || "") + (p.commit ? " @" + p.commit : "");
+          card.querySelector("button").addEventListener("click", function () { addLink(link, this, "", "", true); });
+          pv.appendChild(card);
+        }).catch(function (e) { look.disabled = false; pv.textContent = e.message; });
+      });
+      box.appendChild(add);
+    }
+    // every module gets the same warning, Decent's included (warned: the preview card already showed it)
+    function addLink(link, btn, channel, commonsId, warned) {
+      if (!warned && !confirm(t("This module will run inside dcamp as you: it can read what you can read, and post and send messages as you. Add it?"))) return;
+      if (btn) btn.disabled = true;
+      modsApi("add", { link: link, channel: channel || "", commons_id: commonsId || "" }, "POST").then(function (r) { reloadOffer(); render(r); }).catch(function (e) { if (btn) btn.disabled = false; showError(e); });
+    }
+    function load() {
+      box.innerHTML = '<div class="notif-loading">' + esc(t("Loading…")) + "</div>";
+      modsApi("dcamp_list").then(render).catch(function (e) { box.textContent = e.message; });
+    }
+    load();
+  }
+  // the standard settings form for a module (types as on the machine page: checkbox,
+  // checklist, select, number, text)
+  function modsConfigure(m, done) {
+    var vals = Object.assign({}, m.settings || {});
+    var card = el('<div class="dcm-cfg"><h3></h3><div class="dcm-fields"></div><div class="composer-actions"><button class="btn primary">' + esc(t("Save")) + '</button><button class="btn subtle">' + esc(t("Cancel")) + "</button></div></div>");
+    card.querySelector("h3").textContent = m.name;
+    var fields = card.querySelector(".dcm-fields");
+    (m.settings_schema || []).forEach(function (g) {
+      var f = el('<div class="field"><label></label></div>');
+      f.querySelector("label").textContent = g.label || g.key;
+      var v = vals[g.key];
+      if (g.type === "checkbox") {
+        var c = el('<label class="dcm-sw"><input type="checkbox"></label>'); c.querySelector("input").checked = !!v;
+        c.querySelector("input").addEventListener("change", function () { vals[g.key] = this.checked; }); f.appendChild(c);
+      } else if (g.type === "select") {
+        var s = el('<select class="input"></select>');
+        (g.options || []).forEach(function (o) { var op = document.createElement("option"); op.value = o.value; op.textContent = o.label || o.value; if (String(o.value) === String(v)) op.selected = true; s.appendChild(op); });
+        s.addEventListener("change", function () { vals[g.key] = s.value; }); f.appendChild(s);
+      } else if (g.type === "checklist") {
+        var have = Array.isArray(v) ? v.slice() : [];
+        (g.options || []).forEach(function (o) {
+          var c2 = el('<label class="dcm-sw"><input type="checkbox"> <span></span></label>');
+          c2.querySelector("span").textContent = o.label || o.value;
+          c2.querySelector("input").checked = have.indexOf(o.value) >= 0;
+          c2.querySelector("input").addEventListener("change", function () {
+            have = have.filter(function (x) { return x !== o.value; }); if (this.checked) have.push(o.value); vals[g.key] = have;
+          });
+          f.appendChild(c2);
+        });
+      } else {
+        var i = el('<input class="input">'); i.type = g.type === "number" ? "number" : "text";
+        if (g.min != null) i.min = g.min; if (g.max != null) i.max = g.max; if (g.step != null) i.step = g.step;
+        i.value = v == null ? "" : v;
+        i.addEventListener("input", function () { vals[g.key] = g.type === "number" ? Number(i.value) : i.value; }); f.appendChild(i);
+      }
+      if (g.help) { var h = el('<div class="set-loc-hint"></div>'); h.textContent = g.help; f.appendChild(h); }
+      fields.appendChild(f);
+    });
+    var bs = card.querySelectorAll(".composer-actions button");
+    bs[1].addEventListener("click", closeModal);
+    bs[0].addEventListener("click", function () {
+      modsApi("settings", { key: m.key, values: JSON.stringify(vals) }, "POST").then(function () { closeModal(); toast(t("Saved")); done(); }).catch(showError);
+    });
+    openModal(card);
+  }
+
+  // Adminland → Modules: every dcamp module members have, by members using it this
+  // week, with the trend, errors and how many added it. Stop one for everyone, or mark
+  // it "now part of dcamp" once its feature is built in (switches it off for its users).
+  function viewModulesAdmin() {
+    if (!IS_ADMIN) { go("/"); return; }
+    setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Adminland"), href: "#/adminland" }, { label: t("Modules") }]);
+    clear(app);
+    app.appendChild(el('<div class="page-head"><div><h1>' + ic("puzzle-piece") + " " + esc(t("Modules")) + '</h1><div class="sub">' +
+      esc(t("dcamp modules members have added, most used first. Popular ones are candidates to build into dcamp.")) + "</div></div></div>"));
+    var box = el('<div class="dcm-admin"><div class="notif-loading">' + esc(t("Loading…")) + "</div></div>");
+    app.appendChild(box);
+    function setStatus(x, status) {
+      var note = "";
+      if (status === "killed") { note = prompt(t("Why is it being switched off? Members who have it will see that it was switched off.")) ; if (note === null) return; }
+      if (status === "builtin" && !confirm(t("Mark as part of dcamp? It will be switched off for everyone who has it."))) return;
+      modsApi("status", { source: x.source, status: status, note: note || "" }, "POST").then(load).catch(showError);
+    }
+    function load() {
+      modsApi("stats").then(function (d) {
+        clear(box);
+        var list = d.modules || [];
+        if (!list.length) { box.appendChild(el('<div class="empty">' + esc(t("No member has added a dcamp module yet.")) + "</div>")); return; }
+        var tbl = el('<table class="dcm-table"><thead><tr><th>' + esc(t("Module")) + "</th><th>" + esc(t("Using it, 7 days")) + "</th><th>" + esc(t("Week before")) +
+          "</th><th>" + esc(t("30 days")) + "</th><th>" + esc(t("Added by")) + "</th><th>" + esc(t("Errors, 7 days")) + "</th><th>" + esc(t("Status")) + "</th><th></th></tr></thead><tbody></tbody></table>");
+        var tb = tbl.querySelector("tbody");
+        list.forEach(function (x) {
+          var tr = el("<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>");
+          var td = tr.children;
+          td[0].innerHTML = "<b>" + esc(x.name) + "</b><br><small>" + (x.link ? '<a href="' + esc(x.link) + '" target="_blank" rel="noopener">' + esc(x.source) + "</a>" : esc(x.kind === "builtin" ? "builtin:" + x.source : x.source)) + "</small>";
+          td[1].textContent = x.users7; td[2].textContent = x.users_prev7; td[3].textContent = x.users30;
+          td[4].textContent = x.added + (x.on !== x.added ? " (" + x.on + " " + t("on") + ")" : "");
+          td[5].textContent = x.errors7;
+          td[6].textContent = x.status === "killed" ? t("Switched off") + (x.note ? ": " + x.note : "") : x.status === "builtin" ? t("Part of dcamp") : "";
+          var acts = [];
+          if (x.status) acts.push(["", t("Restore")]);
+          else acts.push(["builtin", t("Now part of dcamp")], ["killed", t("Switch off for everyone")]);
+          acts.forEach(function (a) {
+            var b = el('<button type="button" class="btn small subtle"></button>'); b.textContent = a[1];
+            b.addEventListener("click", function () { setStatus(x, a[0]); }); td[7].appendChild(b);
+          });
+          tb.appendChild(tr);
+        });
+        box.appendChild(tbl);
+      }).catch(function (e) { box.textContent = e.message; });
+    }
+    load();
+  }
+
   // the Commons item a reader followed a Discussions link from (see viewMessage)
   var REF_FROM = null;
   function dispatch(h) {
@@ -10912,7 +11345,7 @@
     else if ((m = h.match(/^\/project\/(\d+)/))) { viewProject(m[1]); }
     else if ((m = h.match(/^\/message\/(\d+)(?:\?c=(\d+))?/))) { viewMessage(m[1], m[2]); }
     else if ((m = h.match(/^\/commons\/summary(?:\/(\d+))?\/?$/))) { viewCommons(m[1] != null ? parseInt(m[1], 10) : 0); }
-    else if ((m = h.match(/^\/commons\/([a-z]+)\/([a-z0-9-]+)/))) { viewCommonsItem(m[1], m[2]); }
+    else if ((m = h.match(/^\/commons\/([a-z]+)\/([a-z0-9-]+)(?:\?c=(\d+))?/))) { viewCommonsItem(m[1], m[2], m[3]); }
     else if ((m = h.match(/^\/commons\/([a-z]+)(\?.*)?$/))) { viewCommonsKind(m[1], m[2]); }
     else if (h.match(/^\/commons/)) { viewCommons(); }
     else if (h.match(/^\/members\/merges/)) { viewMemberMerges(); }
@@ -10953,9 +11386,12 @@
     else if (h.match(/^\/adminland\/experts/)) { viewExperts(); }
     else if (h.match(/^\/adminland\/bc-notices/)) { viewBcNotices(); }
     else if (h.match(/^\/adminland\/usage/)) { viewUsageAdmin(); }
+    else if (h.match(/^\/adminland\/modules/)) { viewModulesAdmin(); }
+    else if ((m = h.match(/^\/x\/([a-z0-9-]+)(\/[^?]*)?/))) { viewModPage(m[1], m[2]); }
     else if (h.match(/^\/adminland/)) { viewAdminland(); }
     else { viewHome(); }
     updateThreadNav();   // show/hide the top-bar prev/next buttons for this view
+    modEmit("route", { path: h });   // dcamp modules
   }
   window.addEventListener("popstate", route);   // back/forward through clean paths
   // For the in-page agent tools (agent_tools.js, WebMCP): the router, the API and a
@@ -11092,8 +11528,10 @@
     if (LOGIN.step === "email") {
       card.appendChild(el('<h1 class="login-h">' + esc(t("Welcome to dcamp")) + '</h1>'));
       card.appendChild(el('<p class="login-sub">' + esc(t("Log in or create your account to join the espresso community.")) + '</p>'));
-      var f = el('<form class="login-form"><div class="field"><label>' + esc(t("Email address")) +
-        '</label><input type="email" name="email" autocomplete="email" autofocus required value="' + esc(LOGIN.email) + '"></div>' +
+      // labels tied to their inputs, and the email marked as the username, so password
+      // managers fill the right fields (Jeff's SPA-improvements.md, 2026-12)
+      var f = el('<form class="login-form"><div class="field"><label for="login-email">' + esc(t("Email address")) +
+        '</label><input id="login-email" type="email" name="email" autocomplete="username" autofocus required value="' + esc(LOGIN.email) + '"></div>' +
         errBox + '<button type="submit" class="btn primary login-go">' + esc(t("Continue")) + '</button></form>');
       f.addEventListener("submit", function (e) {
         e.preventDefault();
@@ -11109,8 +11547,10 @@
     } else if (LOGIN.step === "password") {
       card.appendChild(el('<h1 class="login-h">' + esc(t("Welcome back")) + '</h1>'));
       card.appendChild(el(emailLine()));
-      var pf = el('<form class="login-form"><div class="field"><label>' + esc(t("Password")) +
-        '</label><input type="password" name="pw" autocomplete="current-password" autofocus required></div>' +
+      // the account's username goes with the password, hidden, for password managers
+      var pf = el('<form class="login-form"><input type="email" name="username" autocomplete="username" value="' + esc(LOGIN.email) + '" hidden>' +
+        '<div class="field"><label for="login-pw">' + esc(t("Password")) +
+        '</label><input id="login-pw" type="password" name="pw" autocomplete="current-password" autofocus required></div>' +
         errBox + '<button type="submit" class="btn primary login-go">' + esc(t("Log in")) + '</button>' +
         '<div class="login-forgot"><a href="#" class="login-link login-forgot-link">' + esc(t("Forgot your password?")) + '</a></div></form>');
       pf.addEventListener("submit", function (e) {
@@ -11128,10 +11568,11 @@
       card.appendChild(el('<h1 class="login-h">' + esc(t("Let’s create your account")) + '</h1>'));
       card.appendChild(el('<p class="login-sub">' + esc(t("You’re new here — choose a password and tell us your name.")) + '</p>'));
       card.appendChild(el(emailLine()));
-      var cf = el('<form class="login-form"><div class="field"><label>' + esc(t("Password")) +
-        '</label><input type="password" name="pw" autocomplete="new-password" autofocus required></div>' +
-        '<div class="field"><label>' + esc(t("Your name")) +
-        '</label><input type="text" name="name" autocomplete="name" required></div>' +
+      var cf = el('<form class="login-form"><input type="email" name="username" autocomplete="username" value="' + esc(LOGIN.email) + '" hidden>' +
+        '<div class="field"><label for="login-newpw">' + esc(t("Password")) +
+        '</label><input id="login-newpw" type="password" name="pw" autocomplete="new-password" autofocus required></div>' +
+        '<div class="field"><label for="login-name">' + esc(t("Your name")) +
+        '</label><input id="login-name" type="text" name="name" autocomplete="name" required></div>' +
         errBox + '<button type="submit" class="btn primary login-go">' + esc(t("Create account")) + '</button></form>');
       cf.addEventListener("submit", function (e) {
         e.preventDefault();
@@ -11302,6 +11743,7 @@
     if (LANG === "ar") { document.documentElement.setAttribute("dir", "rtl"); }
     document.documentElement.setAttribute("lang", LANG);
     setupMeMenu();
+    modsLoad();   // the member's dcamp modules, alongside the rest of the boot
     setupLangMenu();
     paintTopLinks();
     var sb = document.getElementById("status-banner");

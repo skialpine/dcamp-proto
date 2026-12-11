@@ -36,6 +36,7 @@ try {
   const lists = [];
   const summaries = [];
   const discussionReads = [];
+  let itemHasThread = false;
   await context.routeWebSocket("**/*", socket => socket.close());
   await context.route("**/*", route => {
     const request = route.request();
@@ -78,7 +79,10 @@ try {
           return route.fulfill({ json: { ...kind, total: 1, items: [item], tags: [] } });
         case "commons_item":
           assert.deepEqual(params, { slug: item.slug });
-          return route.fulfill({ json: { item, description_html: "<p>Time an espresso shot.</p>" } });
+          return route.fulfill({ json: {
+            item, description_html: "<p>Time an espresso shot.</p>",
+            ...(itemHasThread ? { thread_id: topic.id } : {}),
+          } });
         case "commons_summary":
           summaries.push(params);
           return route.fulfill({ json: {
@@ -156,6 +160,14 @@ try {
   await page.goto(origin + commons + "/summary/3");
   await check(page.getByText("Fixture Commons digest")).toBeVisible();
   assert.ok(summaries.some(({ days, peek }) => days === "3" && peek === "1"));
+  itemHasThread = true;
+  await page.goto(`${origin}${category}/${item.slug}?c=${reply.id}`);
+  const itemReply = page.locator("#c-41.flash");
+  await itemReply.waitFor();
+  await check.poll(() => itemReply.evaluate(node => Math.abs(
+    node.getBoundingClientRect().top - parseFloat(getComputedStyle(node).scrollMarginTop),
+  ))).toBeLessThanOrEqual(3);
+
   assert.deepEqual(unexpected, []);
   assert.deepEqual(errors, []);
   console.log("Commons category search, exact discussion reply, detail return, member permissions, and cached summary passed offline.");

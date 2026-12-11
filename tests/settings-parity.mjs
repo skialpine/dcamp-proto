@@ -67,6 +67,9 @@ async function checkSettings(role, canPost, canSeeProblems, origin = "https://de
         return route.fulfill({ json: { ok: true } });
       }
 
+      if (url.origin === origin && url.pathname === "/support/api/page_modules" && action === "dcamp_list") {
+        return route.fulfill({ json: { ok: true, modules: [] } });
+      }
       if (isApi) {
         const reads = {
           bootstrap: {
@@ -113,11 +116,11 @@ async function checkSettings(role, canPost, canSeeProblems, origin = "https://de
     const city = page.getByPlaceholder("City", { exact: true });
     const country = page.getByPlaceholder("Search country…");
     const showLocation = page.getByRole("checkbox", { name: "Show my city & country on my profile card" });
-    const mentionEmail = page.getByRole("checkbox", { name: "When someone @mentions me, Email" });
-    const mentionPopup = page.getByRole("checkbox", { name: "When someone @mentions me, Popup" });
-    const dmPopup = page.getByRole("checkbox", { name: "When someone sends me a direct message, Popup" });
-    const newTopic = page.getByRole("checkbox", { name: "When someone starts a new topic, Popup" });
-    const newProblems = page.getByRole("checkbox", { name: "…including new Problems, Popup" });
+    const mentionEmail = page.getByRole("checkbox", { name: /When someone @mentions me,? Email/ });
+    const mentionPopup = page.getByRole("checkbox", { name: /When someone @mentions me,? Popup/ });
+    const dmPopup = page.getByRole("checkbox", { name: /When someone sends me a direct message,? Popup/ });
+    const newTopic = page.getByRole("checkbox", { name: /When someone starts a new topic,? Popup/ });
+    const newProblems = page.getByRole("checkbox", { name: /…including new Problems,? Popup/ });
     const dark = page.getByRole("button", { name: "Dark", exact: true });
 
     async function openSettings() {

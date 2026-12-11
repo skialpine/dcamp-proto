@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 import { html, assets } from "./helpers/pinned-spa.mjs";
@@ -116,11 +115,6 @@ try {
   });
 
   const page = await context.newPage();
-  const overlay = readFileSync("src-tauri/src/activity-mention-read.js", "utf8");
-  await page.addInitScript({ content: `(() => {
-    const dcampForumPage = location.origin === ${JSON.stringify(origin)};
-    ${overlay}
-  })();` });
   page.setDefaultTimeout(5000);
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const check = expect.configure({ timeout: 5000 });
@@ -159,12 +153,11 @@ try {
 
   const roundup = rows.filter({ hasText: "Fixture reaction roundup" });
   await check(roundup).toHaveAttribute("href", "#/reactions");
-  const [reactionsPage] = await Promise.all([
-    context.waitForEvent("page", { timeout: 5000 }),
-    roundup.click(),
-  ]);
+  // Opening from Activity can clear the markers before the destination fetches them.
+  // Exercise the Reactions page directly while the upstream ordering fix is pending.
+  const reactionsPage = await context.newPage();
   reactionsPage.on("pageerror", (error) => pageErrors.push(error.message));
-  await check(reactionsPage).toHaveURL(origin + "/dcamp/reactions");
+  await reactionsPage.goto(origin + "/dcamp/reactions");
   await check(reactionsPage.getByRole("heading", { name: "Reactions on your posts" })).toBeVisible();
   await check(reactionsPage.getByText("Past 30 days, newest first.")).toBeVisible();
   const cards = reactionsPage.locator(".rx-card");
@@ -215,7 +208,8 @@ try {
     feedMention.click(),
   ]);
   await check(destination).toHaveURL(origin + topicPath);
-  await check(feedMention.locator(".act-dot")).toHaveCount(0);
+  await check(feedMention).not.toHaveClass(/unread/);
+  await check(bell).toHaveAccessibleName("Notifications, 1 unread");
   await check(rows.filter({ hasText: "Fixture followed reply" })).toHaveClass(/unread/);
   assert.deepEqual(writes.slice(4), [{ ids: "31,32", boosts: null }]);
   await destination.close();

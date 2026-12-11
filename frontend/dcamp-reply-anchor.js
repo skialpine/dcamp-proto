@@ -9,7 +9,7 @@
       route = address;
       readerTookControl = false;
       replyId = location.pathname.match(/^\/dcamp\/[^/]+\/[^/]+\/(\d+)\/?$/)?.[1];
-      if (!replyId && /^\/dcamp\/[^/]+\/[^/]+\/?$/.test(location.pathname)) {
+      if (!replyId && /^\/dcamp\/(?:commons\/)?[^/]+\/[^/]+\/?$/.test(location.pathname)) {
         const comment = new URLSearchParams(location.search).get("c");
         if (/^\d+$/.test(comment ?? "")) replyId = comment;
       }

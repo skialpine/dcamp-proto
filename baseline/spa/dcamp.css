@@ -939,6 +939,7 @@ html[dir="rtl"] .notif-count{left:auto;right:calc(50% + 4px)}
 .me-dropdown{position:absolute;top:40px;right:0;min-width:210px;background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 8px 28px rgba(40,30,10,.2);padding:6px;z-index:60}
 .me-item{display:block;width:100%;text-align:left;border:none;background:transparent;padding:9px 11px;border-radius:7px;cursor:pointer;font-size:14px;color:var(--ink)}
 .me-item:hover{background:var(--surface-2)}
+a.me-item{text-decoration:none;box-sizing:border-box}   /* Support and Decent Website are links */
 /* home "Other" section */
 .section-h{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:24px 2px 12px;font-weight:700}
 
@@ -1190,7 +1191,8 @@ mark{background:transparent;color:inherit}
 .act-toolbar{display:flex;justify-content:flex-end;margin-bottom:8px}
 .act-sep{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:12px 8px 4px;border-top:1px solid var(--line)}
 /* unread-count pip on the "Recent activity" button */
-.ra-pip{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 5px;margin-left:6px;border-radius:9px;background:#d9463e;color:#fff;font-size:11px;font-weight:700;line-height:1}
+/* sized in rem/em so it grows with the reader's text size (17px tall at the default size) */
+.ra-pip{display:inline-flex;align-items:center;justify-content:center;min-width:1.55em;min-height:1.55em;padding:.1em .45em;margin-left:6px;border-radius:1em;background:#d9463e;color:#fff;font-size:.6875rem;font-weight:700;line-height:1.2;box-sizing:border-box}
 .ra-pip.hidden{display:none}
 /* "New" (home button + inline panel + docked sidebar list; dcamp.js mountNew) */
 .nfy-go.on{background:var(--mention-bg);border-color:var(--mention-border);color:var(--ink)}
@@ -2053,3 +2055,24 @@ body.login-mode #topbar{display:none}
 .ref-from>i,.ref-from>svg{color:var(--accent,#a8442a);margin-top:2px;flex:none}
 .ref-from a{font-weight:600}
 .ref-target{box-shadow:inset 3px 0 0 var(--accent,#a8442a);padding-left:12px;border-radius:4px}
+
+/* dcamp modules: My settings → Optional features, Adminland → Modules (dcamp.js modsSettingsPanel) */
+.dcm-panel { display: flex; flex-direction: column; gap: 8px; }
+.dcm-row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.dcm-main { flex: 1; min-width: 0; }
+.dcm-ver, .dcm-src { color: var(--muted); font-size: 0.85em; }
+.dcm-src { overflow-wrap: anywhere; }
+.dcm-desc { margin-top: 2px; }
+.dcm-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.dcm-sw { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.dcm-h { font-weight: 600; margin-top: 8px; }
+.dcm-add .set-email-row { margin-top: 6px; }
+.dcm-preview { margin-top: 8px; }
+.dcm-warn { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--mention-bg); border: 1px solid var(--mention-border); font-size: 0.9em; }
+.dcm-reload { padding: 8px 10px; border-radius: 8px; background: var(--mention-bg); border: 1px solid var(--mention-border); }
+.dcm-cfg { min-width: min(420px, 90vw); }
+.dcm-table { width: 100%; border-collapse: collapse; }
+.dcm-table th, .dcm-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.dcm-table td:nth-child(n+2):nth-child(-n+6) { text-align: right; font-variant-numeric: tabular-nums; }
+.dcm-table td .btn { margin: 0 4px 4px 0; }
+@media (max-width: 640px) { .dcm-row { flex-direction: column; } .dcm-acts { justify-content: flex-start; } .dcm-table { font-size: 0.85em; } }

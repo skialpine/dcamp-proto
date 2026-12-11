@@ -106,8 +106,6 @@ fn navigation_script() -> String {
         "\n",
         include_str!("reaction-accessibility.js"),
         "\n",
-        include_str!("activity-mention-read.js"),
-        "\n",
         include_str!("forum-membership.js"),
         "\n",
         include_str!("thread-load-retry.js"),
