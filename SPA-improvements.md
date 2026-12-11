@@ -34,11 +34,11 @@ Move the existing distance-to-bottom calculation from `viewChat.atBottom` into a
 
 ## Keep the active line visible in a long DM draft
 
-On iPhone, after entering enough lines to reach the height cap, the active line can be clipped at the bottom of the composer. The clipping is visible with the keyboard open or closed. The active line also clipped on Mac. The prototype now loads the same editor-local correction in every native shell.
+On iPhone, after entering enough lines to reach the height cap, the active line can be clipped at the bottom of the composer. The clipping is visible with the keyboard open or closed. The active line also clipped on Mac, including after pressing Return in the middle of existing text. The prototype now loads the same editor-local correction in every native shell.
 
 ### Proposed code change
 
-In `setupTrix`, after an input event, compare the focused editor’s collapsed selection rectangle with the inner viewport of the scrolling editor. Scroll the editor itself just enough to reveal the active line. Apply this to capped editors such as `.ping-compose .dc-trix` and `.chat-compose .dc-trix`. Verify that the active line stays visible across the cap and after dismissing the keyboard, and that neither the page nor message history jumps.
+In `setupTrix`, after native input and Trix-rendered edits such as Return, compare the focused editor’s collapsed selection rectangle with the inner viewport of the scrolling editor. Scroll the editor itself just enough to reveal the active line. Apply this to capped editors such as `.ping-compose .dc-trix` and `.chat-compose .dc-trix`. Verify that the active line stays visible across the cap and after dismissing the keyboard, and that neither the page nor message history jumps.
 
 ## Keep the forum available when leaving through the account menu
 

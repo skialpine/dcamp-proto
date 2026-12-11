@@ -5,7 +5,7 @@
     const app = document.getElementById("app");
     if (!app) return;
 
-    app.addEventListener("input", event => {
+    function revealCaret(event) {
       const editor = event.target.closest?.("trix-editor");
       if (!editor || document.activeElement !== editor) return;
 
@@ -22,6 +22,10 @@
         if (caret.bottom > bottom) editor.scrollTop += Math.ceil(caret.bottom - bottom);
         else if (caret.top < top) editor.scrollTop -= Math.ceil(top - caret.top);
       });
-    });
+    }
+
+    app.addEventListener("input", revealCaret);
+    // Return can be handled by Trix itself and reported only after it renders.
+    app.addEventListener("trix-change", revealCaret);
   }, { once: true });
 })();

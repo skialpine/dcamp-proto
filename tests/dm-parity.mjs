@@ -375,6 +375,28 @@ try {
         assert.deepEqual(await page.evaluate(() => ({
           page: window.scrollY, history: document.querySelector(".ping-scroll").scrollTop,
         })), outerScroll);
+        // Return splits an existing line. Trix handles this edit itself, so
+        // the browser does not necessarily emit a native input event.
+        await editor.evaluate(element => {
+          element.editor.loadHTML(Array.from({ length: 14 }, (_, index) =>
+            `<div>Fixture line ${index}: split this existing text</div>`).join(""));
+          const offset = element.editor.getDocument().toString().indexOf("split this", 260);
+          element.editor.setSelectedRange(offset + 5);
+        });
+        await page.keyboard.press("Enter");
+        assert.match(await editor.evaluate(element => element.editor.getDocument().toString()), /split\n/);
+        // Simulate a post-render clipping reset after the browser has settled.
+        await editor.evaluate(async element => {
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          element.scrollTop = 0;
+          element.dispatchEvent(new Event("trix-change", { bubbles: true }));
+        });
+        await expect.poll(() => editor.evaluate(element => {
+          const selection = getSelection();
+          const caret = selection.getRangeAt(0).getBoundingClientRect();
+          const top = element.getBoundingClientRect().top + element.clientTop;
+          return caret.height > 0 && caret.top >= top - 1 && caret.bottom <= top + element.clientHeight + 1;
+        }), { message: "Return in existing text keeps the active line visible" }).toBe(true);
         await editor.evaluate((element, html) => element.editor.loadHTML(html), originalDraft);
         await editor.blur();
       }
