@@ -1,6 +1,16 @@
 fn main() {
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let remote = std::env::var_os("CARGO_FEATURE_REMOTE_NOTIFICATIONS").is_some();
+    if os == "android" {
+        println!("cargo:rerun-if-env-changed=DCAMP_GRADLE_FCM");
+        if let Ok(setting) = std::env::var("DCAMP_GRADLE_FCM") {
+            assert_eq!(
+                setting,
+                remote.to_string(),
+                "Android packaging requires dcampFcm and Cargo remote-notifications to be enabled together"
+            );
+        }
+    }
     if os == "ios" || (os == "macos" && !remote) {
         if os == "ios" {
             println!("cargo:rustc-link-lib=framework=BackgroundTasks");
@@ -23,6 +33,10 @@ fn main() {
 
     tauri_build::try_build(
         tauri_build::Attributes::new()
+            .plugin(
+                "dcamp-startup",
+                tauri_build::InlinedPlugin::new().commands(&["reachable"]),
+            )
             .plugin(
                 "dcamp-android-text-size",
                 tauri_build::InlinedPlugin::new().commands(&["text_size"]),

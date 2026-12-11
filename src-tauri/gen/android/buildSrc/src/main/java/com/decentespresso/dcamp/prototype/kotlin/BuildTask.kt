@@ -21,6 +21,9 @@ abstract class BuildTask : DefaultTask() {
     @Input
     var release: Boolean? = null
 
+    @Input
+    var fcmEnabled: Boolean = false
+
     @TaskAction
     fun assemble() {
         val executable = """npm""";
@@ -59,6 +62,7 @@ abstract class BuildTask : DefaultTask() {
 
         execOperations.exec {
             workingDir(File(projectDir, rootDirRel))
+            environment("DCAMP_GRADLE_FCM", fcmEnabled.toString())
             executable(executable)
             args(args)
             if (logger.isEnabled(LogLevel.DEBUG)) {

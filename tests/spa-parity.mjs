@@ -36,6 +36,8 @@ let comments = [],
   uploadBody;
 let backProjects;
 const requests = [];
+const unexpectedWrites = [];
+const fixtureWrites = new Set(["upload", "comment_create", "ui_prefs_save", "new_for_you_read"]);
 // Route every request to in-memory fixture data or pinned local assets.
 // An unmatched request is aborted, so this test never posts to production.
 const page = await browser.newPage({
@@ -80,6 +82,11 @@ try {
         new URLSearchParams(body).get("action") ||
         (body.includes('name="action"') ? "upload" : "");
       requests.push(action);
+      const method = request.method();
+      if (method !== "GET" && (method !== "POST" || !fixtureWrites.has(action))) {
+        unexpectedWrites.push(`${method} ${action || file}`);
+        return route.abort();
+      }
       let data = { ok: true };
       switch (action) {
         case "bootstrap":
@@ -439,7 +446,14 @@ try {
   assert.equal(await page.evaluate(() => performance.timeOrigin), homeNavigationCount);
   assert.equal(await page.locator(".home-summary .nfy-go").getAttribute("aria-expanded"), "true");
   const startup = await browser.newPage({ serviceWorkers: "block" });
-  let serverReachable = true;
+  let startupStatus = 200;
+  await startup.exposeFunction("fixtureStartupReachable", command => {
+    assert.equal(command, "plugin:dcamp-startup|reachable");
+    return startupStatus === 200;
+  });
+  await startup.addInitScript(() => {
+    window.__TAURI_INTERNALS__ = { invoke: window.fixtureStartupReachable };
+  });
   await startup.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.origin === "http://tauri.localhost") {
@@ -449,8 +463,8 @@ try {
         contentType: script ? "application/javascript" : "text/html",
       });
     }
-    return serverReachable && url.href === origin + "/dcamp/"
-      ? route.fulfill({ body: "<h1>Connected</h1>", contentType: "text/html" })
+    return url.href === origin + "/dcamp/"
+      ? route.fulfill({ status: startupStatus, body: "<h1>Connected</h1>", contentType: "text/html" })
       : route.abort();
   });
   await startup.context().setOffline(true);
@@ -469,14 +483,15 @@ try {
   await startup.getByRole("button", { name: "Try again" }).waitFor();
   await startup.evaluate(() => { window.fixtureOnline = true; });
   await startup.getByRole("heading", { name: "Connected" }).waitFor();
-  serverReachable = false;
+  startupStatus = 503;
   await startup.goto("http://tauri.localhost/");
   await startup.evaluate(() => { window.fixtureOnline = true; });
   await startup.getByText("Couldn’t connect to dcamp.").waitFor();
   assert.equal(startup.url(), "http://tauri.localhost/");
-  serverReachable = true;
+  startupStatus = 200;
   await startup.getByRole("button", { name: "Try again" }).click();
   await startup.getByRole("heading", { name: "Connected" }).waitFor();
+  assert.deepEqual(unexpectedWrites, [], "Unexpected fixture API writes");
   assert.deepEqual(pageErrors, [], "Uncaught browser errors");
   console.log(
     "Offline pinned SPA passed, including topic and reply sharing and the bookmarks list. All API requests intercepted.",

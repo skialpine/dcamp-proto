@@ -18,6 +18,7 @@ mod pull_to_refresh;
 mod push;
 #[cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))]
 mod share;
+mod startup;
 #[cfg(target_os = "ios")]
 mod text_size;
 
@@ -250,6 +251,7 @@ pub fn run() {
 
     builder
         .plugin(tauri_plugin_opener::init())
+        .plugin(startup::plugin())
         .plugin(navigation)
         .run(tauri::generate_context!())
         .expect("couldn't run dcamp prototype");

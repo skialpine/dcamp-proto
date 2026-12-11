@@ -1,0 +1,6 @@
+{
+  "identifier": "dcamp-startup",
+  "description": "Check whether dcamp can be opened from the bundled startup page.",
+  "webviews": ["main"],
+  "permissions": ["dcamp-startup:allow-reachable"]
+}

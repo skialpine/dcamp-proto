@@ -272,3 +272,6 @@ Reviewed against prototype commit `708f503de5104e694f2a4702f0cec0944848526b` and
 - Mac DM follow-up: the active line could still clip because the earlier caret correction was only loaded on iOS. The native shells now share the correction. The desktop WebKit fixture verifies an initially clipped caret becomes visible without moving the page or history pane. The user confirmed the installed Mac fix. The Android initializer includes the same correction. The exact case has yet to be exercised in the installed Android WebView.
 
 - Mac DM Return follow-up: splitting existing text can clip the active line after Trix renders. The shared caret correction now also handles the Trix change event. Desktop WebKit verified the active line stays visible after Return splits existing text and a post-render scroll reset. Installed Mac verification remains pending.
+
+
+- Offline startup HTTP status: a native GET probe now keeps the retry screen in place for an unsuccessful response. The offline fixture exercised Retry after a failed probe and reconnect after offline startup. A loopback Rust test checked 200, 503, and redirect responses. The installed Mac app reached the hosted interface after the native probe. A signed iPhone build was produced, but CoreDevice reported the phone unavailable. Physical network transition verification remains pending.

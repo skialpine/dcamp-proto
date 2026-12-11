@@ -4,8 +4,9 @@ Default builds use a stub that returns false and requires no Firebase
 dependencies or configuration. To build the FCM implementation, set the Gradle
 property `dcampFcm=true` and supply a local, ignored `app/google-services.json`
 for `com.decentespresso.dcamp.prototype`. Enable the Rust Cargo feature
-`remote-notifications` and provide both JNI handlers below. The two build
-switches are independent.
+`remote-notifications` and provide both JNI handlers below. The Gradle packaging task passes its
+setting to Cargo, where the build script checks for a match. Standalone Cargo
+checks can still compile either configuration.
 
 The opt-in manifest disables Firebase Messaging auto-init and Analytics
 collection. After the app's registration opt-in, call `startPush()`. On Android

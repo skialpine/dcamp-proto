@@ -46,6 +46,7 @@ open class RustPlugin : Plugin<Project> {
             }
         }
 
+        val fcmProperty = providers.gradleProperty("dcampFcm").map { it == "true" }.orElse(false)
         afterEvaluate {
             for (profile in listOf("debug", "release")) {
                 val profileCapitalized = profile.replaceFirstChar { it.uppercase() }
@@ -73,6 +74,7 @@ open class RustPlugin : Plugin<Project> {
                         projectDir = project.projectDir.path
                         target = targetName
                         release = profile == "release"
+                        fcmEnabled = fcmProperty.get()
                     }
 
                     buildTask.dependsOn(targetBuildTask)

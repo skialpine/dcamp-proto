@@ -21,19 +21,16 @@
     reconnectTimer = undefined;
     status.textContent = "Connecting…";
     retry.hidden = true;
-    const probe = new AbortController();
-    const timeout = window.setTimeout(() => probe.abort(), 8000);
     try {
       // Link status alone can't tell whether the app server is reachable.
-      await fetch(destination, { method: "HEAD", mode: "no-cors", credentials: "omit",
-        cache: "no-store", signal: probe.signal });
+      if (!await window.__TAURI_INTERNALS__.invoke("plugin:dcamp-startup|reachable")) {
+        throw new Error("dcamp is unavailable");
+      }
       location.replace(destination);
     } catch {
       navigating = false;
       status.textContent = "Couldn’t connect to dcamp.";
       retry.hidden = false;
-    } finally {
-      window.clearTimeout(timeout);
     }
   }
 
