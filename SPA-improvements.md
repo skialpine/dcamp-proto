@@ -20,6 +20,8 @@ Capture a message offset immediately before prepending the response in `loadOlde
 
 For a wide pasted table, give cells a readable minimum width and let the table scroll sideways. Anchor the sender's `.dm-row .am-list` toward the center of the history pane. Verify that Link, Edit and Delete fit on compact screens, including at the bottom of a conversation. A compact WebKit fixture verified the horizontal menu bounds, Edit and Cancel, and composer focus. Physical keyboard and bottom-of-history behavior remain open.
 
+On the physical iPhone, an unsent DM draft persisted across app restarts. Selecting and cutting the draft restored the keyboard and stopped the scroll jump. The specific draft content is unavailable. For a reproduction, restore the conversation's saved `dmDraft.body` through `richEditor` in `viewPings`, then compare bottom-of-history scrolling and a composer tap with and without that draft. Preserve the draft in either case.
+
 ## Keep the forum available when leaving through the account menu
 
 The account menu's **Go back to /support** and **Decent Website** actions replace the current page through `location.href`. In a native shell this can remove the forum toolbar that a member needs to return. Use links for these destinations so browsers can offer their standard link controls and native shells can present a dismissible browser. Verify both actions and return to the same topic and scroll position. The native prototype hands off these two account menu destinations without navigating away from the forum.
