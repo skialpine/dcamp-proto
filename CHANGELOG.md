@@ -1,5 +1,17 @@
 # dcamp Prototype changelog
 
+## [0.1.0-beta.5]
+
+### Major changes
+
+- Refresh the SPA bundled for offline checks and browser export to JavaScript v430 and CSS v257. The deployment opens Commons to regular members and adds topic retry controls.
+
+### Bug fixes
+
+- Keep the cursor visible when Return creates a blank line at the end of a full DM draft. The shared correction also applies to other scrollable editors in the native apps.
+- Open a linked Commons reply at its beginning below the toolbar.
+- Mark an unread Activity mention once when it opens.
+
 ## [0.1.0-beta.4]
 
 ### Major changes
