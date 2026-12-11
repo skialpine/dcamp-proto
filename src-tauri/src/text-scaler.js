@@ -4,7 +4,7 @@ function createTextScaler(readScale) {
   const measuring = "data-dcamp-measuring-font";
   let frame;
   let stylesheet;
-  let adjusted = new Set();
+  const adjusted = new Set();
   let appliedScale = 1;
 
   function visibleReadingAnchor() {
@@ -111,11 +111,12 @@ function createTextScaler(readScale) {
       element.removeAttribute(marker);
       element.style.removeProperty(property);
     }
+    adjusted.clear();
     for (const [element, size] of changes) {
+      adjusted.add(element);
       element.setAttribute(marker, "");
       element.style.setProperty(property, size);
     }
-    adjusted = new Set(changes.keys());
     root.removeAttribute(measuring);
     appliedScale = scale;
     if (anchor?.element.isConnected) {
@@ -130,5 +131,18 @@ function createTextScaler(readScale) {
   }
 
   window.addEventListener("resize", schedule);
+  return schedule;
+}
+
+function observeTextScale(readScale, mountPreference) {
+  const schedule = createTextScaler(readScale);
+  document.addEventListener("DOMContentLoaded", () => {
+    new MutationObserver(() => {
+      mountPreference();
+      if (readScale() !== 1) schedule();
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    mountPreference();
+    schedule();
+  }, { once: true });
   return schedule;
 }

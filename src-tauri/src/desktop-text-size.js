@@ -5,6 +5,7 @@
   const storageKey = "dcamp_prototype_mac_text_scale";
   const preferenceId = "dcamp-desktop-text-size";
   const steps = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.75, 2];
+  const choices = steps.map(step => [String(step), step === 1 ? "Default" : `${Math.round(step * 100)}%`]);
   let scale = 1;
   try {
     const saved = Number(localStorage.getItem(storageKey));
@@ -12,7 +13,7 @@
   } catch {
     // A storage error only affects persistence.
   }
-  const schedule = createTextScaler(() => scale);
+  const schedule = observeTextScale(() => scale, mountPreference);
 
   function applyScale(next) {
     if (!steps.includes(next) || next === scale) return;
@@ -36,7 +37,6 @@
   }
 
   function mountPreference() {
-    const choices = steps.map(step => [String(step), step === 1 ? "Default" : `${Math.round(step * 100)}%`]);
     const setting = mountTextSizeSetting(preferenceId, choices);
     if (!setting) return;
     const { select } = setting;
@@ -61,13 +61,4 @@
     event.preventDefault();
     changeSize(action);
   });
-
-  document.addEventListener("DOMContentLoaded", () => {
-    new MutationObserver(() => {
-      mountPreference();
-      if (scale !== 1) schedule();
-    }).observe(document.body, { childList: true, subtree: true, characterData: true });
-    mountPreference();
-    schedule();
-  }, { once: true });
 })();

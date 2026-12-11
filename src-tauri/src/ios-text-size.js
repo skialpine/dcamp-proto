@@ -23,7 +23,7 @@
     const size = choices.find(([value]) => value === preference)?.[2];
     return size == null ? systemScale : size / 17;
   };
-  const schedule = createTextScaler(currentScale);
+  const schedule = observeTextScale(currentScale, mountPreference);
 
   function mountPreference() {
     const setting = mountTextSizeSetting("dcamp-ios-text-size", choices);
@@ -46,13 +46,4 @@
     systemScale = event.detail;
     if (preference === "system") schedule();
   });
-
-  document.addEventListener("DOMContentLoaded", () => {
-    new MutationObserver(() => {
-      mountPreference();
-      if (currentScale() !== 1) schedule();
-    }).observe(document.body, { childList: true, subtree: true, characterData: true });
-    mountPreference();
-    schedule();
-  }, { once: true });
 })();
