@@ -24,6 +24,14 @@ On the physical iPhone, restoring a draft after a restart exposed a feedback loo
 
 The iOS 27.3 WebKit trace showed that Bold and Italic received touch events without their corresponding mouse events. In the compact toolbar wiring in `setupTrix` and `trixAddScroll`, handle a completed tap on the same button, cancel native synthesis for that tap, and keep horizontal drags available for scrolling the row. The iPhone prototype routes those taps to the existing controls. Verify formatting, link and attachment actions on a phone alongside horizontal toolbar scrolling.
 
+## Share the live-message scroll rule between Chat and DMs
+
+In snapshot v425, `viewChat` uses its local `atBottom()` helper before appending incoming lines. `viewPings` repeats the same 80-pixel calculation in its stream timer and normal update handler. A change to the threshold would currently require three edits to keep readers anchored consistently.
+
+### Proposed code change
+
+Move the existing distance-to-bottom calculation from `viewChat.atBottom` into a helper that takes the scroll element. Call it before appending incoming Chat lines or DMs. Preserve the DM stream handler's current render order, older-history prepend anchoring, and the behavior for a post the member sends. Verify that incoming messages stay in view when reading at the bottom and preserve the current position after scrolling up, in both Chat and a DM.
+
 ## Keep the active line visible in a long DM draft
 
 On iPhone, after entering enough lines to reach the height cap, the active line can be clipped at the bottom of the composer. The clipping is visible with the keyboard open or closed.
@@ -39,6 +47,14 @@ The account menu's **Go back to /support** and **Decent Website** actions replac
 ### Proposed code change
 
 In `paintMeMenu`, let a menu item carry either a callback or a fixed `href`. Render the Support and Decent Website entries as `<a class="me-item" href="/support/">…</a>` and `<a class="me-item" href="/">…</a>`. Close the menu on activation and leave the anchor's default action intact so modifier clicks and native navigation handlers work. Keep commands such as Log out as buttons.
+
+## Bind the rendered DM composer to the selected conversation
+
+In `viewPings.openThread`, the SPA checks which conversation is opening before fetching `dm_thread`, then renders the response without rechecking. A late response can render an older conversation. The prototype share picker also matches the rendered names, which are not unique. The insertion is into a local draft and no message is sent automatically. This was identified in the pinned source and has not been reproduced on a device.
+
+### Proposed code change
+
+Use a per-open token to discard superseded `dm_thread` responses before they replace the thread. Stamp the successfully rendered conversation with its ID so share-to-DM can wait for the selected ID before inserting into its composer. Verify with two intercepted conversations that display the same participant names, holding the first response until after the second selection. Check that the visible thread and drafted link both belong to the second conversation.
 
 ## Make the conversation list easy to reach on phones
 
