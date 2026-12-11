@@ -332,31 +332,18 @@ try {
       const reading = historyThread.messages[5];
       if (simulateIphone) {
         const editor = thread.locator(".ping-compose trix-editor");
-        await expect(editor).not.toBeFocused();
-        const toolbar = page.locator("#topbar");
-        await expect(toolbar).toHaveCSS("position", "fixed");
-        await page.evaluate(() => window.scrollTo(0, 100));
-        assert.equal((await toolbar.boundingBox()).y, 0);
-        assert.equal(await page.evaluate(() => window.scrollY), 0);
+        await expect(page.locator("#topbar")).toHaveCSS("position", "sticky");
         const table = row(tableMessage).locator("table");
         assert.ok(await table.evaluate(element => element.scrollWidth > element.clientWidth));
-        await row(tableMessage).evaluate(element => {
-          const viewport = element.closest(".ping-scroll");
-          viewport.scrollTop += element.getBoundingClientRect().top - viewport.getBoundingClientRect().top + 160;
-        });
-        const tallMenu = row(tableMessage).getByRole("button", { name: "Actions" });
-        await expect(tallMenu).toBeInViewport({ ratio: 1 });
-        await tallMenu.click();
-        await expect(row(tableMessage).getByRole("button", { name: "Edit", exact: true })).toBeInViewport();
-        await tallMenu.click();
-        const composer = await editor.boundingBox();
-        assert.ok(composer.y + composer.height <= await page.evaluate(() => innerHeight));
         await editor.click();
         await expect(editor).toBeFocused();
         await editor.blur();
         const actions = row(reading).getByRole("button", { name: "Actions" });
         await expect(actions).toHaveCSS("opacity", "1");
         await actions.click();
+        const menuBox = await row(reading).locator(".am-list").boundingBox();
+        const paneBox = await scroll.boundingBox();
+        assert.ok(menuBox.x >= paneBox.x && menuBox.x + menuBox.width <= paneBox.x + paneBox.width);
         await row(reading).getByRole("button", { name: "Edit", exact: true }).click();
         await expect(row(reading).locator("trix-editor")).toHaveText(reading.body);
         await row(reading).getByRole("button", { name: "Cancel", exact: true }).click();

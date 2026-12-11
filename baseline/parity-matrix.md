@@ -229,6 +229,8 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 - Compact iPhone Direct Messages: the intercepted hosted v425 fixture holds an older-history request open, moves the reader farther down, then verifies the prepend preserves the newer position. It also verifies the fixed toolbar and the hosted Actions → Edit → Cancel path. Physical iPhone scrolling and menu visibility still need confirmation.
 - Compact iPhone Direct Messages with a tall table: the WebKit fixture verifies that the table can scroll horizontally, the message menu stays reachable partway through the row, the outer page does not scroll, and the composer is visible and focusable. Confirm touch scrolling, Edit and keyboard appearance on the physical iPhone.
 
+- Compact iPhone DM follow-up: the physical test reported a jump at the bottom, an absent keyboard, and clipped message actions with the fixed-height layout. The prototype restored normal page flow and hosted editor focus, retained its history-prepend correction, and moved the sender menu inward. WebKit verified the menu bounds and composer focus. Retest bottom-of-history scrolling and the software keyboard on iPhone.
+
 ### Test cases to carry over from the original iOS client
 
 - Use the existing intercepted SPA data for signed-in desktop checks. Follow the original client's offline UI-test pattern: launch the actual app with a fresh test session, exercise user-visible controls, and keep fixture traffic isolated from production. Keep the release-package sign-in smoke check as a separate job.
