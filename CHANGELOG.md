@@ -1,5 +1,21 @@
 # dcamp Prototype changelog
 
+## [0.1.0-beta.4]
+
+### Major changes
+
+- Share the editor scrolling, direct message history, and Text size controls across native apps. iPhone and Android use the same text size options with their platform’s scaling.
+- Verify every platform package before assembling the GitHub release. Desktop smoke checks now use the exact source revision that built the installers.
+
+### Bug fixes
+
+- Keep the active line visible when pressing Return in a long DM draft. Restore keyboard access after reopening a saved draft on iPhone and keep message history steady while older messages load.
+- Make the message Actions menu reachable on compact iPhones and keep pasted tables readable at narrow widths.
+- Keep **Try again** available when dcamp returns an HTTP error during startup.
+- Keep shared links queued on Android until the recipient picker accepts them.
+- Preserve pending New undo actions when marking all Recent Activity as read. Keep the restored Search result focused on Back.
+- Report Apple notification scheduling and delivery failures accurately. Reject Android packages that mix polling and FCM build settings.
+
 ## [0.1.0-beta.3]
 
 ### Major changes
