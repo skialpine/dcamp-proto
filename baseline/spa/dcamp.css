@@ -813,6 +813,19 @@ table.tbl-grid td:focus,table.tbl-grid th:focus{box-shadow:inset 0 0 0 2px var(-
    default blue link colour is invisible (blue-on-blue, both themes). Force them
    white + underlined so they read against the bubble. */
 .dm-row.me .dm-bub a{color:#fff;text-decoration:underline}
+/* Tables inside a DM bubble take their colours from the BUBBLE, not the page
+   theme.  The other person's bubble stays light (#f4f4f6, text #111) in dark
+   mode, so the theme's dark stripe (var(--bg)) and header made every other row
+   black-on-near-black (Jeff H's feature table, to-do 10597089000).  See-through
+   tints work on either bubble colour, in either theme. */
+.dm-row.them .dm-bub table{border-color:rgba(0,0,0,.2)}
+.dm-row.them .dm-bub :is(th,td){border-color:rgba(0,0,0,.12)}
+.dm-row.them .dm-bub th{background:rgba(0,0,0,.07);color:inherit}
+.dm-row.them .dm-bub tbody tr:nth-child(even) td{background:rgba(0,0,0,.035)}
+.dm-row.me .dm-bub table{border-color:rgba(255,255,255,.4)}
+.dm-row.me .dm-bub :is(th,td){border-color:rgba(255,255,255,.25)}
+.dm-row.me .dm-bub th{background:rgba(255,255,255,.16);color:inherit}
+.dm-row.me .dm-bub tbody tr:nth-child(even) td{background:rgba(255,255,255,.08)}
 .dm-row.them .dm-bub::before{content:"";position:absolute;left:-6px;bottom:7px;width:0;height:0;border:6px solid transparent;border-right-color:var(--dm-bg,#f4f4f6);border-left:0}
 .dm-row.me .dm-bub::before{content:"";position:absolute;right:-6px;bottom:7px;width:0;height:0;border:6px solid transparent;border-left-color:var(--link);border-right:0}
 /* overlapping avatar stack (conversation list + thread header) */
@@ -1365,6 +1378,19 @@ html[dir="rtl"] .lang-dropdown,html[dir="rtl"] .me-dropdown{right:auto;left:0}
 .dm-body{display:block}
 /* Derek (AI bot) mid-stream: blinking caret after the growing text */
 .dm-bub.streaming .dm-body::after{content:"";display:inline-block;width:7px;height:1.05em;margin-left:2px;vertical-align:-2px;background:currentColor;opacity:.65;border-radius:1px;animation:dmCaret 1s steps(1) infinite}
+/* "…" menu on each DM (to-do 10597090597): sits beside the bubble, on the side
+   away from the avatar, and only shows while the row is hovered or its menu is
+   open (always shown, dimmed, on touch screens, which have no hover). */
+.dm-row .action-menu{position:relative;top:auto;right:auto;flex:none;align-self:center}
+.dm-row .am-btn{opacity:0;transition:opacity .12s;font-size:17px;width:26px;height:24px}
+.dm-row .am-list{z-index:60}
+.dm-row:hover .am-btn,.dm-row .am-btn:focus-visible,.dm-row .action-menu:has(.am-list:not(.hidden)) .am-btn{opacity:1}
+@media (hover:none){.dm-row .am-btn{opacity:.55}}
+.dm-edited{opacity:.85}
+/* editing: the bubble turns into a plain panel so the editor reads in both themes */
+.dm-row .dm-bub.editing{background:var(--panel);color:var(--ink);border:1px solid var(--line-strong);width:min(560px,70vw)}
+.dm-row .dm-bub.editing::before{display:none}
+.dm-row.me .dm-bub.editing .t{color:inherit}
 @keyframes dmCaret{50%{opacity:0}}
 /* My Settings: Basecamp link row */
 .set-bc-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}

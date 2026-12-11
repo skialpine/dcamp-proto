@@ -157,6 +157,8 @@ pub fn run() {
         concat!(
             include_str!("ios-text-size.js"),
             "\n",
+            include_str!("ios-compact-dm.js"),
+            "\n",
             include_str!("share-inbox.js")
         )
     );

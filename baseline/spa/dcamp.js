@@ -518,7 +518,6 @@
     });
     parent.appendChild(w);
   }
-  var DM_NATIVE_WARNED = {};   // convo id -> shown the "stays in dcamp only" notice?
   var CHAT_RESIZE = null;      // active window-resize handler for the chat view (deduped on re-entry)
   var LAST_SUMMARY = null;     // {sig, html} of the last shown Summaries result, so it survives back/forward
 
@@ -6234,28 +6233,114 @@
             if (seen[m.id]) return;               // already on screen (order-independent)
             seen[m.id] = 1;
             if (m.id > lastId) lastId = m.id;      // high-water mark for the poll's "id > lastId" filter
-            var who = m.mine ? "me" : "them";
-            var nameHtml = m.mine ? "" : '<div class="dm-name">' + esc(m.sender.name) + "</div>";
-            var node = el('<div class="dm-row ' + who + '" id="dm-' + m.id + '">' +
-              personLink(m.sender, avatar(m.sender, "sm")) +
-              '<div class="dm-bub bubble' + (m.streaming ? " streaming" : "") + '" data-aid="' + (m.sender.id || "") + '" data-aname="' + esc(m.sender.name) + '">' +
-              nameHtml + '<span class="dm-body">' + embedYouTube(m.body || "") + '</span><div class="t">' + ago(m.created_at) + "</div></div></div>");
+            var node = dmNode(m);
             if (atTop) scroll.insertBefore(node, anchor); else scroll.appendChild(node);
-            if (isGroupDM && !m.mine && m.sender) {   // per-sender colour in group DMs
-              var bub = node.querySelector(".dm-bub");
-              var tint = dmTint(m.sender.avatar_color);
-              if (tint) bub.style.setProperty("--dm-bg", tint);
-              var nm = node.querySelector(".dm-name");
-              if (nm && m.sender.avatar_color) nm.style.color = m.sender.avatar_color;
-            }
-            var bodyEl = node.querySelector(".dm-body");
-            if (m.streaming) {            // track; translate once it finishes typing
-              streamNodes[m.id] = bodyEl;
-            } else {
-              translateSwap(bodyEl, "body", true, m.lang, m.body_tr ? { body: m.body_tr } : null);
-            }
           });
           manageStreamTimer();
+        }
+        // One message's row.  Factored out of renderMsgs so an edited message can
+        // be rebuilt in place (applyEdit).
+        var msgById = {};
+        function dmNode(m) {
+          msgById[m.id] = m;
+          var who = m.mine ? "me" : "them";
+          var nameHtml = m.mine ? "" : '<div class="dm-name">' + esc(m.sender.name) + "</div>";
+          var node = el('<div class="dm-row ' + who + '" id="dm-' + m.id + '">' +
+            personLink(m.sender, avatar(m.sender, "sm")) +
+            '<div class="dm-bub bubble' + (m.streaming ? " streaming" : "") + '" data-aid="' + (m.sender.id || "") + '" data-aname="' + esc(m.sender.name) + '">' +
+            nameHtml + '<span class="dm-body">' + embedYouTube(m.body || "") + '</span><div class="t">' + ago(m.created_at) +
+            (m.edited_at > 0 ? ' <span class="dm-edited" title="' + esc(ago(m.edited_at)) + '">· ' + esc(t("edited")) + "</span>" : "") +
+            "</div></div></div>");
+          if (isGroupDM && !m.mine && m.sender) {   // per-sender colour in group DMs
+            var bub = node.querySelector(".dm-bub");
+            var tint = dmTint(m.sender.avatar_color);
+            if (tint) bub.style.setProperty("--dm-bg", tint);
+            var nm = node.querySelector(".dm-name");
+            if (nm && m.sender.avatar_color) nm.style.color = m.sender.avatar_color;
+          }
+          var bodyEl = node.querySelector(".dm-body");
+          if (m.streaming) {            // track; translate once it finishes typing
+            streamNodes[m.id] = bodyEl;
+          } else {
+            translateSwap(bodyEl, "body", true, m.lang, m.body_tr ? { body: m.body_tr } : null);
+          }
+          // "…" menu beside the bubble: Link for everyone; Edit / Delete on your own
+          // messages (admins: anyone's).  AI replies and a reply still typing can't
+          // be changed (the server refuses them too).
+          var items = [{ icon: "link", label: t("Link to this"), fn: function () { copyLink("#/pings/" + id + "?m=" + m.id); } }];
+          if (CAN_POST && (m.mine || IS_ADMIN) && !m.streaming && !(m.sender && m.sender.is_bot)) {
+            items.push(
+              { icon: "pen", label: t("Edit"), fn: function () { editDm(m.id); } },
+              { icon: "trash-can", label: t("Delete"), danger: true, fn: function () { deleteDm(m.id); } });
+          }
+          node.appendChild(actionMenu(items));
+          return node;
+        }
+        // Edit a message in place: the rich-text editor replaces the bubble's text.
+        function editDm(mid) {
+          var m = msgById[mid], node = document.getElementById("dm-" + mid);
+          if (!m || !node) return;
+          var bub = node.querySelector(".dm-bub"), bodyEl = node.querySelector(".dm-body");
+          if (bub.classList.contains("editing")) return;
+          bub.classList.add("editing");
+          var box = el('<div class="dm-edit"></div>');
+          var ed = richEditor(t("Edit message…"), m.body || "");
+          box.appendChild(ed);
+          var bar = el('<div class="composer-actions" style="margin-top:8px"></div>');
+          var save = el('<button class="btn primary small">' + esc(t("Save")) + "</button>");
+          var cancel = el('<button class="btn subtle small">' + esc(t("Cancel")) + "</button>");
+          bar.appendChild(save); bar.appendChild(cancel);
+          box.appendChild(bar);
+          bodyEl.style.display = "none";
+          bodyEl.parentNode.insertBefore(box, bodyEl.nextSibling);
+          setTimeout(function () { ed.focusEditor(); }, 30);
+          function close() { box.remove(); bodyEl.style.display = ""; bub.classList.remove("editing"); }
+          cancel.addEventListener("click", close);
+          box.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } });
+          bindCmdEnter(ed, function () { save.click(); });
+          save.addEventListener("click", function () {
+            if (UPLOADS > 0) { toast(t("Wait for attachments to finish uploading…")); return; }
+            var body = ed.getHTML();
+            if (!body) { ed.focusEditor(); return; }
+            save.disabled = true;
+            api("dm_edit", { id: mid, body: body }, "POST").then(function () {
+              close();
+              pullChanges().then(function () { loadConversations(); });   // redraw it from the saved copy
+            }).catch(function (e) { save.disabled = false; showError(e); });
+          });
+        }
+        function deleteDm(mid) {
+          if (!confirm(t("Delete this message? It will be removed for everyone in this conversation."))) return;
+          api("dm_delete", { id: mid }, "POST").then(function () {
+            removeDm(mid);
+            loadConversations();   // the list shows the latest message
+          }).catch(showError);
+        }
+        function removeDm(mid) {
+          var n = document.getElementById("dm-" + mid);
+          if (n) n.remove();
+          delete msgById[mid]; delete streamNodes[mid];
+          seen[mid] = 1;   // never draw it again
+        }
+        function applyEdit(e) {
+          var m = msgById[e.id], old = document.getElementById("dm-" + e.id);
+          if (!m || !old) return;   // not loaded (older history): it loads fresh when paged in
+          if (m.edited_at === e.edited_at && m.body === e.body) return;
+          if (old.querySelector(".dm-bub.editing")) return;   // don't yank the editor away mid-edit
+          m.body = e.body; m.edited_at = e.edited_at; m.lang = e.lang; m.body_tr = e.body_tr;
+          old.parentNode.replaceChild(dmNode(m), old);
+        }
+        // Edits and deletes don't add a message, so the "new message" poll can't see
+        // them: dm_poll also reports `mark` (time of the latest edit/delete here),
+        // and when it moves we fetch what changed since.
+        var knownMark = d.mark || 0;
+        function pullChanges() {
+          return api("dm_changes", { id: id, since: knownMark }).then(function (c) {
+            if (c.mark > knownMark) knownMark = c.mark;
+            (c.edited || []).forEach(applyEdit);
+            (c.deleted || []).forEach(removeDm);
+            return (c.edited || []).length + (c.deleted || []).length > 0;
+          }).catch(function () { return false; });
         }
         renderMsgs(d.messages);
         // seed the poll high-water with the thread's GLOBAL max id (see max_id in
@@ -6286,15 +6371,9 @@
           var send = function () {
             if (UPLOADS > 0) { toast(t("Wait for attachments to finish uploading…")); return; }
             var body = editor.getHTML(); if (!body) { editor.focusEditor(); return; }
-            api("dm_send", { convo: id, body: body }, "POST").then(function (r) {
+            api("dm_send", { convo: id, body: body }, "POST").then(function () {
               dmDW.cancel(); draftClear(dmDraftKey);
               try { editor.trix.editor.loadHTML(""); } catch (e) {}
-              // A DM with no Basecamp ping behind it can't be mirrored (Basecamp's
-              // API can't create pings) -- tell the user once per conversation.
-              if (r && r.bc_native && !DM_NATIVE_WARNED[id]) {
-                DM_NATIVE_WARNED[id] = 1;
-                toast(t("dcamp cannot create new chats that are copied to basecamp. This chat will remain only in dcamp and not be synced to basecamp."));
-              }
               api("dm_thread", { id: id }).then(function (d2) {
                 renderMsgs(d2.messages); scroll.scrollTop = scroll.scrollHeight;
               });
@@ -6310,14 +6389,16 @@
           // new message, a delete, or Derek mid-stream). Avoids rebuilding the whole
           // conversation server-side every ~3s on an idle thread.
           return api("dm_poll", { id: id }).then(function (st) {
-            if (st.last_id <= lastId && !Object.keys(streamNodes).length) return false;
+            return ((st.mark || 0) > knownMark ? pullChanges() : Promise.resolve(false)).then(function (edited) {
+            if (st.last_id <= lastId && !Object.keys(streamNodes).length) return edited;
             return api("dm_thread", { id: id }).then(function (d2) {
               var fresh = d2.messages.filter(function (m) { return m.id > lastId; });
-              var changed = false;
+              var changed = edited;
               if (fresh.length) { var stick = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80; renderMsgs(fresh); if (stick) scroll.scrollTop = scroll.scrollHeight; changed = true; }
               syncStreaming(d2.messages);
               if (Object.keys(streamNodes).length) changed = true;   // stay in fast mode while Derek types
               return changed;
+            });
             });
           });
         });

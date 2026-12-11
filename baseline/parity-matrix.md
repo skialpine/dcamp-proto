@@ -226,6 +226,8 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 - Native device evidence and provider-backed push verification. Keep per-target results open until those checks run.
 - Windows and Linux live member walkthroughs against the signed-in SPA benchmark. At regular width, verify the saved New panel and dismissal without route changes. Verify that narrowing the window keeps New and Bookmarks reachable. The installed Linux app canceled its native chooser and handed off a link to the desktop URL handler on Debian 12 and Ubuntu 22.04. Both packages selected a PNG in the native chooser and uploaded the exact bytes to the isolated fixture. [Ubuntu smoke job](https://github.com/skialpine/dcamp-proto/actions/runs/48614053327/job/149393966603)
 
+- Compact iPhone Direct Messages: the intercepted hosted v425 fixture holds an older-history request open, moves the reader farther down, then verifies the prepend preserves the newer position. It also verifies the fixed toolbar and the hosted Actions → Edit → Cancel path. Physical iPhone scrolling and menu visibility still need confirmation.
+
 ### Test cases to carry over from the original iOS client
 
 - Use the existing intercepted SPA data for signed-in desktop checks. Follow the original client's offline UI-test pattern: launch the actual app with a fresh test session, exercise user-visible controls, and keep fixture traffic isolated from production. Keep the release-package sign-in smoke check as a separate job.

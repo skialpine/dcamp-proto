@@ -133,7 +133,7 @@
     const block = document.createElement("div");
     block.append(anchor);
     dialog.close();
-    element.focus();
+    element.focus({ preventScroll: false });
     const editor = element.editor;
     const end = editor.getDocument().getLength() - 1;
     editor.setSelectedRange(end);

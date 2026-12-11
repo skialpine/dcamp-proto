@@ -56,6 +56,7 @@ historyThread.messages.unshift(...Array.from({ length: 24 }, (_, index) =>
   historyMessage(77 + index, `Fixture recent message ${index + 1}`),
 ));
 historyThread.has_more = true;
+historyThread.messages[5].mine = true;
 const cursorFor = (message) => [String(message.created_at), String(message.id), "40"];
 const expectedCursors = [cursorFor(historyThread.messages[0]), cursorFor(olderPages[0][0])];
 const incoming = { ...latest, id: latest.id + 10, body: "Fixture incoming message" };
@@ -77,6 +78,8 @@ try {
     let longConversationList = false;
     let historyRead = false;
     let incomingAvailable = false;
+    let holdOlder = false;
+    let releaseOlder;
     const incomingRequests = [];
     const context = native?.page.context() ?? await browser.newContext({
       viewport: { width, height: 844 },
@@ -140,6 +143,10 @@ try {
                   expected.every((value, key) => value === cursor[key]),
                 );
                 if (index >= 0) {
+                  if (holdOlder) {
+                    holdOlder = false;
+                    await new Promise(resolve => { releaseOlder = resolve; });
+                  }
                   data = {
                     ...historyThread,
                     messages: olderPages[index],
@@ -278,6 +285,16 @@ try {
         console.log(`Compact (${width}px): the picker opened both threads and restored the unsent draft only in its original conversation.`);
       }
 
+      const simulateIphone = !native && width <= 640;
+      if (simulateIphone) {
+        await context.addInitScript({
+          content: "const dcampTextPage = true;\n" + [
+            "../src-tauri/src/compact-conversations.js",
+            "../frontend/dcamp-back-navigation.js",
+            "../src-tauri/src/ios-compact-dm.js",
+          ].map(path => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n"),
+        });
+      }
       await page.goto(`${origin}${dmPath}/${me.id}/${historyId}`);
       const rowIds = () => scroll.locator(".dm-row").evaluateAll((rows) => rows.map((row) => row.id));
       const ids = (messages) => messages.map(({ id }) => `dm-${id}`);
@@ -286,11 +303,22 @@ try {
       assert.deepEqual(await rowIds(), ids(historyThread.messages));
       for (const [index, messages] of olderPages.entries()) {
         const previousFirst = index === 0 ? historyThread.messages[0] : olderPages[index - 1][0];
-        const previous = await row(previousFirst).evaluate((element) => {
+        const moveWhileLoading = simulateIphone && index === 0;
+        holdOlder = moveWhileLoading;
+        let previous = await row(previousFirst).evaluate((element) => {
           const viewport = element.closest(".ping-scroll");
           viewport.scrollTop = 0;
           return element.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
         });
+        if (moveWhileLoading) {
+          await expect.poll(() => Boolean(releaseOlder)).toBe(true);
+          previous = await row(previousFirst).evaluate(element => {
+            const viewport = element.closest(".ping-scroll");
+            viewport.scrollTop = 140;
+            return element.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+          });
+          releaseOlder();
+        }
         await scroll.locator(`#dm-${messages[0].id}`).waitFor();
         await assertPosition(previousFirst, previous, "older pagination");
         const loadedHistory = olderPages.slice(0, index + 1).reverse().flat();
@@ -299,6 +327,19 @@ try {
       }
 
       const reading = historyThread.messages[5];
+      if (simulateIphone) {
+        await expect(thread.locator(".ping-compose trix-editor")).not.toBeFocused();
+        const toolbar = page.locator("#topbar");
+        await expect(toolbar).toHaveCSS("position", "fixed");
+        await page.evaluate(() => window.scrollTo(0, 100));
+        assert.equal((await toolbar.boundingBox()).y, 0);
+        const actions = row(reading).getByRole("button", { name: "Actions" });
+        await expect(actions).toHaveCSS("opacity", "1");
+        await actions.click();
+        await row(reading).getByRole("button", { name: "Edit", exact: true }).click();
+        await expect(row(reading).locator("trix-editor")).toHaveText(reading.body);
+        await row(reading).getByRole("button", { name: "Cancel", exact: true }).click();
+      }
       await row(reading).evaluate((element) => element.scrollIntoView({ block: "center" }));
       const previous = await position(reading);
       assert.ok(await scroll.evaluate((element) =>
@@ -320,14 +361,6 @@ try {
       console.log(`Width ${width}: an unread thread opened at the newest message, both older pages held the viewport, an incoming poll held the reading position, and the direct link highlighted the exact message.`);
 
       if (width <= 640) {
-        if (!native) {
-          await context.addInitScript({
-            content: [
-              "../src-tauri/src/compact-conversations.js",
-              "../frontend/dcamp-back-navigation.js",
-            ].map(path => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n"),
-          });
-        }
         await page.goto(origin + "/dcamp/");
         openedThreads.length = 0;
         await page.locator(".dm-card").click();

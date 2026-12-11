@@ -1,6 +1,6 @@
 # dcamp SPA improvements
 
-The proposed code changes describe work for the shared SPA. Each proposal targets the current snapshot in `baseline/spa/` and should be checked again when the hosted assets change. These proposals use JavaScript v421 and CSS v253 as recorded with their hashes in the [pinned SPA snapshot](baseline/README.md#spa-source-snapshot).
+The proposed code changes describe work for the shared SPA. The backlog was reviewed against JavaScript v425, CSS v255 and the corresponding entry document. All nine assets were compared by content hash. This deployment adds per-message DM actions and fixes DM table striping. The remaining entries were reviewed against the changed source and their existing runtime checks still apply. See the [pinned SPA snapshot](baseline/README.md#spa-source-snapshot).
 
 ## Keep striped tables readable in sent direct messages
 
@@ -8,7 +8,15 @@ A pasted table in a sent direct message inherits white text from the sender's bl
 
 ### Proposed code change
 
-In `dcamp.css`, add `color:var(--ink)` to the existing `tbody tr:nth-child(even) td` table rule alongside `background:var(--bg)`. That pairs the theme's foreground and background on the striped cells. Verify a pasted table with at least two body rows in sent and received DMs in light and dark mode, including after reloading the thread. Check that headers, links, and the composer remain readable.
+Fixed in CSS v255. The new `.dm-row.me .dm-bub` and `.dm-row.them .dm-bub` table rules tint headers and stripes over the bubble color and inherit its text color. A signed-in visual check of sent and received tables in both themes remains open.
+
+## Keep the reading position and toolbar steady in compact DMs
+
+In `viewPings` → `loadOlder`, the SPA saves the scroll position before requesting earlier messages. If the reader scrolls down while the request is pending, the response places them near the old request position. On iPhone, the delayed DM composer autofocus can also move the page, and the toolbar can appear below the top of the visible area.
+
+### Proposed code change
+
+Capture a message offset immediately before prepending the response in `loadOlder` and restore that offset after insertion. Avoid delayed composer autofocus on compact DM entry so the keyboard opens on a tap. Check `#topbar` at the top of the iPhone viewport with the keyboard closed and while scrolling around the history and composer boundaries. The iPhone prototype applies these adjustments and keeps the hosted message Actions button visible. An intercepted compact fixture verifies scroll preservation with a delayed history response and opens and cancels Edit through the new menu. Physical iPhone gesture verification remains open.
 
 ## Keep the forum available when leaving through the account menu
 
