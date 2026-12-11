@@ -233,6 +233,8 @@ The [native desktop smoke run](https://github.com/skialpine/dcamp-proto/actions/
 
 - Compact iPhone DM height: after the user reported blank space below the composer, the thread gained a viewport-derived minimum height with a flexible message history. WebKit verified that the thread fills the available height and that tapping the composer focuses it. Physical iPhone layout and keyboard verification remain open.
 
+- Compact iPhone DM draft after restart: a user can reproduce the unavailable keyboard by typing a draft, killing the app, reopening it and going back to the same conversation. The offline WebKit fixture reproduced the restored composer already being focused. The prototype skips the delayed focus on a restored draft, and the fixture verifies that the content remains and a tap focuses the composer. The on-device keyboard check remains open.
+
 ### Test cases to carry over from the original iOS client
 
 - Use the existing intercepted SPA data for signed-in desktop checks. Follow the original client's offline UI-test pattern: launch the actual app with a fresh test session, exercise user-visible controls, and keep fixture traffic isolated from production. Keep the release-package sign-in smoke check as a separate job.

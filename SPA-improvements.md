@@ -20,7 +20,7 @@ Capture a message offset immediately before prepending the response in `loadOlde
 
 For a wide pasted table, give cells a readable minimum width and let the table scroll sideways. Anchor the sender's `.dm-row .am-list` toward the center of the history pane. Verify that Link, Edit and Delete fit on compact screens, including at the bottom of a conversation. A compact WebKit fixture verified the horizontal menu bounds, Edit and Cancel, and composer focus. Physical keyboard and bottom-of-history behavior remain open.
 
-On the physical iPhone, an unsent DM draft persisted across app restarts. Selecting and cutting the draft restored the keyboard and stopped the scroll jump. The specific draft content is unavailable. For a reproduction, restore the conversation's saved `dmDraft.body` through `richEditor` in `viewPings`, then compare bottom-of-history scrolling and a composer tap with and without that draft. Preserve the draft in either case.
+On the physical iPhone, typing a DM draft and reopening the conversation after killing the app reliably restores the text but leaves the keyboard unavailable on a tap. Removing the draft also stopped the scroll jump. In `viewPings`, skip the delayed `editor.focusEditor()` after restoring a nonempty `dmDraft.body`. Keep the editor available to take focus on a tap and preserve the draft. The prototype guard and WebKit regression fixture cover the restored text, focus on open and focus on tap. Verify the software keyboard and bottom-of-history scrolling on a physical iPhone.
 
 ## Keep the forum available when leaving through the account menu
 

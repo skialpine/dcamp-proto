@@ -303,6 +303,14 @@ try {
       const ids = (messages) => messages.map(({ id }) => `dm-${id}`);
       await message(first).waitFor();
       await waitForEnd();
+      if (simulateIphone) {
+        const restored = thread.locator(".ping-compose trix-editor");
+        await expect(restored).toHaveText("Fixture draft kept unsent");
+        await expect(restored).not.toBeFocused();
+        await restored.click();
+        await expect(restored).toBeFocused();
+        await restored.blur();
+      }
       assert.deepEqual(await rowIds(), ids(historyThread.messages));
       for (const [index, messages] of olderPages.entries()) {
         const previousFirst = index === 0 ? historyThread.messages[0] : olderPages[index - 1][0];
