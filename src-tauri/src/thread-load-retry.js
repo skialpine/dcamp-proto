@@ -7,7 +7,10 @@
   const fetchPage = window.fetch;
   window.fetch = async function (input, options) {
     const href = location.href;
+    const diagnostics = typeof dcampDiagnostics !== "undefined" && dcampDiagnostics;
+    const inspect = diagnostics && diagnostics.observeApi(input, options);
     const response = await fetchPage.call(this, input, options);
+    if (inspect) diagnostics.observeJson(response, inspect);
     if (response.status !== 401 || href !== location.href ||
         typeof input !== "string" || (options?.method ?? "GET") !== "GET" ||
         document.querySelector("#app .msg-detail")) return response;

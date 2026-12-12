@@ -94,6 +94,7 @@ try {
       } };
       const dcampForumPage = true;
       ${diagnostics}
+      ${readFileSync("src-tauri/src/thread-load-retry.js", "utf8")}
       ${anchors}
     ` });
   }
@@ -231,6 +232,16 @@ try {
     const landing = events.find(event => event.kind === "landing");
     assert.equal(selection?.topic, 130);
     assert.equal(selection?.reply, 230);
+    assert.equal(selection.feedReply, 230);
+    assert.equal(selection.unreadCount, 1);
+    const response = events.find(event => event.kind === "thread_response");
+    assert.equal(response.reply, 230);
+    assert.equal(response.targetPresent, true);
+    assert.equal(response.hasVisit, true);
+    assert.equal(response.unreadReply, 230);
+    assert.equal(response.returnedCount, 16);
+    assert.ok(response.durationMs >= 0);
+    assert.ok(events.some(event => event.kind === "divider" && event.dividerPresent && event.unreadReply === 230));
     assert.equal(landing?.topic, 130);
     assert.equal(landing?.reply, 230);
     assert.equal(landing?.unreadReply, 230);
@@ -239,6 +250,7 @@ try {
     assert.equal(landing.redirected, true);
     const call = events.find(event => event.kind === "scroll_call" && event.method === "into_view");
     assert.equal(call?.source, "spa");
+    assert.equal(call.toDivider, true);
     assert.equal(call.scrollY, landing.scrollY);
     assert.ok(call.sequence < landing.sequence);
     await firstUnread.evaluate(reply => {
@@ -381,6 +393,15 @@ try {
     await undo.click();
     await expect(first).toBeVisible();
 
+    // New can lack a target even when the response has an unread divider.
+    topics[4].first_unread_cid = null;
+    topics[4].is_new_topic = 1;
+    apiFixtures.message = {
+      message: { id: 104, project_id: forum.id, slug: topics[4].slug, author,
+        subject: topics[4].subject, body: "<p>Private fixture body</p>", created_at: snapshot },
+      last_visit: snapshot - 1,
+      comments: [{ id: 204, author, body: "<p>Unread comment</p>", created_at: snapshot }],
+    };
     apiFixtures.bootstrap.ui_prefs.dcamp_sidebar = JSON.stringify({
       open: true, desc: { kind: "new", label: "New" },
     });
@@ -401,6 +422,22 @@ try {
     await page.getByRole("button", { name: "Go back" }).click();
     await expect(page).toHaveURL(origin + homePath);
     await expect(dock).toBeVisible();
+    await dock.locator('.nfy-row[data-id="t104"] .nfy-a').click();
+    await expect(divider).toBeVisible();
+    await page.waitForFunction(() => window.fixtureDiagnostics.some(event =>
+      event.topic === 104 && event.kind === "scroll_call" && event.toDivider));
+    const trace = await page.evaluate(() => window.fixtureDiagnostics.filter(event => event.topic === 104));
+    const clicked = trace.find(event => event.kind === "new_topic");
+    assert.equal(clicked.reply, null);
+    assert.equal(clicked.feedReply, null);
+    assert.equal(clicked.newTopic, true);
+    assert.equal(trace.find(event => event.kind === "thread_response").unreadReply, 204);
+    assert.ok(!JSON.stringify(trace).includes("Private fixture body"));
+    await divider.evaluate(node => node.remove());
+    await page.waitForFunction(() => window.fixtureDiagnostics.some(event =>
+      event.topic === 104 && event.kind === "divider" && event.dividerPresent === false));
+    await page.getByRole("button", { name: "Go back" }).click();
+    await expect(page).toHaveURL(origin + homePath);
     await dock.locator('.nfy-row[data-id="t100"] .nfy-mark').press("Enter");
     await expect(undo).toBeVisible();
     await sidebarBulk.click();

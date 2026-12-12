@@ -10,6 +10,9 @@ const dcampDiagnostics = (() => {
   let lastPosition;
   let readerAddress;
   let shownThread;
+  let shownDivider;
+  let dividerReply;
+  const feed = new Map();
   const idleMs = 180;
   let input;
   let inputAt;
@@ -45,6 +48,63 @@ const dcampDiagnostics = (() => {
     };
     void invoke({ kind: "record", event })
       .catch(() => { failed = true; });
+  }
+
+  function count(value) {
+    return value === 0 || value === "0" ? 0 : id(value);
+  }
+
+  function observeApi(input, options) {
+    if (!enabled || typeof input !== "string" || (options?.method ?? "GET") !== "GET" ||
+        !input.startsWith(location.origin + "/support/dcamp/api.adp?")) return;
+    const params = new URL(input).searchParams;
+    const action = params.get("action");
+    if (action === "new_for_you" && params.get("limit") !== "1") {
+      return data => {
+        if (!Array.isArray(data?.items)) return;
+        if (!params.has("before")) feed.clear();
+        for (const item of data.items) {
+          const topic = id(item?.mid);
+          if (!topic) continue;
+          feed.set(topic, {
+            feedReply: id(item.first_unread_cid),
+            unreadCount: count(item.unread),
+            newTopic: Boolean(item.is_new_topic),
+          });
+          if (feed.size > 500) feed.delete(feed.keys().next().value);
+        }
+      };
+    }
+    if (action !== "message") return;
+    const topic = id(params.get("id"));
+    if (!topic) return;
+    const reply = id(params.get("c"));
+    const start = performance.now();
+    record("thread_request", { topic, reply });
+    return data => {
+      if (!Array.isArray(data?.comments)) return;
+      const hasVisit = data.last_visit > 0;
+      const first = hasVisit && data.comments.find(comment => comment.created_at > data.last_visit);
+      record("thread_response", {
+        topic, reply, durationMs: Math.round(performance.now() - start),
+        hasVisit, unreadReply: id(first?.id),
+        returnedCount: data.comments.length, totalCount: count(data.total),
+        collapsed: data.collapsed == 1,
+        targetPresent: reply ? data.comments.some(comment => Number(comment.id) === reply) : undefined,
+      });
+    };
+  }
+
+  // Observe the SPA's existing parse without copying large threads or changing
+  // the promise it receives. Only fixed metadata leaves the page.
+  function observeJson(response, inspect) {
+    if (!response.ok || !Object.isExtensible(response)) return;
+    const json = response.json;
+    response.json = function (...args) {
+      const result = json.apply(this, args);
+      result.then(data => { if (enabled) inspect(data); }).catch(() => {});
+      return result;
+    };
   }
 
   function sample(kind, reply = null, details = {}) {
@@ -85,7 +145,8 @@ const dcampDiagnostics = (() => {
     if (stack.includes("dcampImageCorrection")) return "app_image";
     if (stack.includes("dcampScaleCorrection")) return "app_scale";
     if (stack.includes("dcampThreadRefresh")) return "app_refresh";
-    return /\/dcamp\.js[?:]/.test(stack) ? "spa" : "unknown";
+    if (!/\/dcamp\.js[?:]/.test(stack)) return "unknown";
+    return stack.includes("anchorApply") ? "spa_restore" : "spa";
   }
 
   // Installed before the reply alignment wrapper, so this measures the actual
@@ -96,7 +157,10 @@ const dcampDiagnostics = (() => {
       if (!enabled || route() !== "thread") return original.apply(this, args);
       const beforeY = Math.round(scrollY);
       const result = original.apply(this, args);
-      sample("scroll_call", null, { beforeY, source: caller(), method });
+      sample("scroll_call", null, {
+        beforeY, source: caller(), method,
+        toDivider: method === "into_view" ? this.id === "since-last-visit" : undefined,
+      });
       return result;
     };
   }
@@ -196,6 +260,7 @@ const dcampDiagnostics = (() => {
       const choice = toggle.checked;
       await invoke({ kind: "enable", enabled: choice });
       resetMovement();
+      feed.clear();
       enabled = choice;
       record("open");
       status.textContent = t(choice ? "Diagnostic logging enabled." : "Diagnostic logging disabled.");
@@ -240,7 +305,21 @@ const dcampDiagnostics = (() => {
         record("route", route() === "thread" ? { topic: id(window.dcampApp.state().msg_id) } : {});
       }
       const thread = app.querySelector(".comments");
-      if (!thread || thread === shownThread || route() !== "thread") return;
+      if (!thread) {
+        shownThread = shownDivider = undefined;
+        return;
+      }
+      if (thread !== shownThread && route() !== "thread") return;
+      const divider = document.getElementById("since-last-visit");
+      const unreadReply = id(divider?.nextElementSibling?.id.slice(2));
+      if (thread !== shownThread || divider !== shownDivider || unreadReply !== dividerReply) {
+        shownDivider = divider;
+        dividerReply = unreadReply;
+        record("divider", {
+          topic: id(window.dcampApp?.state().msg_id), unreadReply, dividerPresent: !!divider,
+        });
+      }
+      if (thread === shownThread) return;
       shownThread = thread;
       const openedAt = location.href;
       // Avoid forcing synchronous layout inside the SPA's mutation batch.
@@ -267,7 +346,10 @@ const dcampDiagnostics = (() => {
         event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest?.('.nfy-row[data-id^="t"] .nfy-a');
     const target = link?.getAttribute("href")?.match(/^#\/message\/(\d+)(?:\?c=(\d+))?$/);
-    if (target) record("new_topic", { topic: id(target[1]), reply: id(target[2]) });
+    if (target) {
+      const topic = id(target[1]);
+      record("new_topic", { topic, reply: id(target[2]), ...feed.get(topic) });
+    }
     if (event.target.closest?.(".dcamp-prototype-back")) record("back");
   }, true);
 
@@ -295,7 +377,10 @@ const dcampDiagnostics = (() => {
     }
   }, true);
 
-  return { landing(reply, redirected) {
-    if (enabled) sample("landing", reply, { redirected });
-  } };
+  return {
+    observeApi, observeJson,
+    landing(reply, redirected) {
+      if (enabled) sample("landing", reply, { redirected });
+    },
+  };
 })();

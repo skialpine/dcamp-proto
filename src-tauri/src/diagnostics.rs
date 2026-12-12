@@ -29,6 +29,9 @@ enum Route {
 enum EventKind {
     Open,
     NewTopic,
+    ThreadRequest,
+    ThreadResponse,
+    Divider,
     Back,
     History,
     Route,
@@ -49,6 +52,7 @@ enum EventKind {
 #[serde(rename_all = "snake_case")]
 enum Source {
     Spa,
+    SpaRestore,
     AppImage,
     AppScale,
     AppRefresh,
@@ -106,6 +110,28 @@ struct Event {
     method: Option<ScrollMethod>,
     #[serde(skip_serializing_if = "Option::is_none")]
     redirected: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    feed_reply: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unread_count: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    new_topic: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    duration_ms: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    has_visit: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    returned_count: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    total_count: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    collapsed: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target_present: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    divider_present: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    to_divider: Option<bool>,
 }
 
 #[derive(Deserialize)]
