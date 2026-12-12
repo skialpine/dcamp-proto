@@ -82,6 +82,8 @@ In `viewMessage` → `landOnComment`, use `scrollIntoView({ behavior: "auto", bl
 
 On December 12, selecting a second topic from docked New moved the first topic from 759 pixels to zero. Its divider remained in the document during the transition. The next thread mounted about 1.47 seconds after the scroll call. This is separate from the repeated jumps after landing, which were reproduced in the prototype's font measurement code. The trace does not establish whether the old topic was visible throughout the wait.
 
+A later December 12 Mac trace showed a 12.34-second wait from choosing topic 7335 until its comments mounted. The SPA reset the previous topic to zero 6 ms after selection. Wheel input during the wait still moved the previous divider. The requested reply 181336 then landed with its matching divider 74 pixels from the top. Show a loading indicator during the wait and keep navigation responsive. Separately, topic 15116 opened at zero with neither a requested reply nor a rendered divider. The trace cannot establish whether that topic had unread replies.
+
 #### Proposed code change
 
 In v430 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
