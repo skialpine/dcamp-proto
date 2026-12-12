@@ -194,6 +194,14 @@ In `dcamp.js`, change the Email address label in `viewSettings()` to `<label for
 
 ## SPA issues
 
+### Reduce the cost of opening a single unread reply in a long topic
+
+On December 12, New reported one unread reply in topic 5796. The Mac trace showed that v430 requested a specific comment and received all 1,348 replies. Fetching and parsing took 3,413 ms, followed by 614 ms until the first landing. The other six requests took 332–441 ms through parsing. This sample does not separate server time from transfer or parsing.
+
+#### Proposed code change
+
+In `viewMessage`, let focused `api("message", { id, c })` requests opt into a bounded range around the target when the backend supports it. Return the unread boundary and earlier/later cursors. Preserve exact links, the divider, and access to the full history. Compare request-to-parse and click-to-landing times on the same long thread with one unread reply, then verify navigation to older and newer replies.
+
 ### Make the conversation list easy to reach on phones
 
 Opening Direct Messages on a phone can restore the last conversation. The compact picker then shows the selected person's name, which gives little indication that it switches conversations. The original iPhone app opens the searchable list first.
