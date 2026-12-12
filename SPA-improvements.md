@@ -6,6 +6,16 @@ The version notes distinguish the first confirmed bad snapshot from the introduc
 
 ## SPA bugs
 
+### Clear the selected DM count after a successful read
+
+In an intercepted WebKit session with the pinned v430 SPA, opening a conversation with three unread messages briefly cleared the badge. When the conversation list returned before the thread read completed, the selected row displayed 3 even after the messages rendered and the aggregate unread count reflected the read. Reversing that order cleared the badge. The other conversation retained its 2 in both cases. The prototype produced the same results. The earliest available snapshot (v406) already has this request ordering in source. The introduction version is unknown.
+
+#### Proposed code change
+
+In `dcamp.js` → `viewPings.select`, keep `markActive(id)` for immediate selection. Move the parallel `loadConversations()` into the successful `openThread` path after `dm_thread` has advanced the read marker and the `openSeq` and connected-thread checks pass. Reuse `convSeq` to discard older list responses. On failure, restore the unread display for the still-current selection. Avoid a second list refresh at other `openThread` call sites. Do not suppress every active-row badge, since new messages may arrive after a read.
+
+Verify the wide conversation list and compact picker with three unread messages in A and two in B. Delay the thread read, then delay the list instead. After A opens, only B should show 2. Also check failed reads, switching quickly from A to B, and a newer arrival after the read. Preserve the search filter, loaded pages and list position.
+
 ### Keep the reading position and toolbar steady in compact DMs
 
 In `viewPings` → `loadOlder`, the SPA saves the scroll position before requesting earlier messages. If the reader scrolls down while the request is pending, the response places them near the old request position. On iPhone, the delayed DM composer autofocus can also move the page, and the toolbar can appear below the top of the visible area.
