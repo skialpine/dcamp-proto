@@ -60,7 +60,7 @@
     const result = scrollIntoView.call(target, options);
     if (options?.block === "start" && (this.id === "since-last-visit" || linked) &&
         typeof dcampDiagnostics !== "undefined") {
-      dcampDiagnostics?.landing(linked ? this : this.nextElementSibling);
+      dcampDiagnostics?.landing(linked ? this : this.nextElementSibling, target !== this);
     }
     return result;
   };
@@ -80,7 +80,7 @@
         !(image.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
 
     // Correct for a late image above the target until the reader takes over.
-    requestAnimationFrame(() => {
+    requestAnimationFrame(function dcampImageCorrection() {
       if (reply.isConnected && currentReply() === id && !readerTookControl) {
         reply.scrollIntoView({ block: "center", behavior: "instant" });
       }

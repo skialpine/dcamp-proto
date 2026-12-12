@@ -156,7 +156,9 @@ The offline New fixture reliably reports `ResizeObserver loop completed with und
 
 #### Proposed code change
 
-Trace which observer in the pinned `dcamp.js` schedules another layout change during its callback. If it is the topic action cluster's `fit` callback, skip writes that leave its measured state unchanged and defer layout-changing writes to the next animation frame. Verify New → topic → Back in WebKit with both default and larger text, preserving action placement, reply alignment, and list restoration. The fixture should continue reporting unexpected page errors.
+On December 12, a WebKit fixture recorded the warning intermittently on the docked New → Commons discussion route. The last observer callback before the warning was `fit` in `fitHeadToCluster`, observing both `.react-cluster` and `.head`. This narrows the investigation but does not establish that the warning caused a reading jump.
+
+In `dcamp.js` check whether resetting the header margin and padding inside `fit` resizes an observed element. If confirmed, skip writes that leave its measured state unchanged and defer layout-changing writes to the next animation frame. Verify New → topic → Back in WebKit with both default and larger text, preserving action placement, reply alignment, and list restoration. The fixture should continue reporting unexpected page errors.
 
 ### Keep new reaction markers when opening a roundup from Activity
 

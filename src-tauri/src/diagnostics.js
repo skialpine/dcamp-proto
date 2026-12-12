@@ -9,6 +9,14 @@ const dcampDiagnostics = (() => {
   let failed = false;
   let lastPosition;
   let readerAddress;
+  let shownThread;
+  const idleMs = 180;
+  let input;
+  let inputAt;
+  let idle;
+  let resizeTimer;
+  let previousY;
+  let lastJump = -Infinity;
   const ready = invoke({ kind: "status" }).then(value => {
     enabled = value === true;
   }, () => { failed = true; });
@@ -31,15 +39,20 @@ const dcampDiagnostics = (() => {
 
   function record(kind, fields = {}) {
     if (!enabled) return;
-    void invoke({ kind: "record", event: { kind, route: route(), session, sequence: ++sequence, ...fields } })
+    const event = {
+      kind, route: route(), session, sequence: ++sequence,
+      elapsedMs: Math.round(performance.now()), ...fields,
+    };
+    void invoke({ kind: "record", event })
       .catch(() => { failed = true; });
   }
 
-  function sample(kind, reply = null) {
+  function sample(kind, reply = null, details = {}) {
     if (!enabled) return;
     const divider = document.getElementById("since-last-visit");
     const current = reply ?? document.querySelector("#app .comment.flash");
-    if (!divider && !current) return;
+    const comments = document.querySelector("#app .comments");
+    if (!divider && !current && !comments) return;
 
     const top = element => element ? Math.round(element.getBoundingClientRect().top) : null;
     const fields = {
@@ -47,15 +60,85 @@ const dcampDiagnostics = (() => {
       reply: id(current?.id.slice(2)),
       unreadReply: id(divider?.nextElementSibling?.id.slice(2)),
       scrollY: Math.round(window.scrollY),
+      documentHeight: document.scrollingElement?.scrollHeight,
+      viewportHeight: innerHeight,
       replyTop: top(current),
       dividerTop: top(divider),
       toolbarBottom: Math.round(document.getElementById("topbar")?.getBoundingClientRect().bottom ?? 0),
     };
     const position = JSON.stringify(fields);
-    if (position === lastPosition && kind !== "reader_scroll") return;
+    if (position === lastPosition && (kind === "image" || kind === "settled")) return;
     lastPosition = position;
-    record(kind, fields);
+    const column = comments?.getBoundingClientRect();
+    const visible = column && document.elementFromPoint(column.left + column.width / 2,
+      (fields.toolbarBottom ?? 0) + 24)?.closest(".comment");
+    record(kind, {
+      ...fields, ...details,
+      visibleReply: id(visible?.id.slice(2)),
+      input, inputAgeMs: input && Math.round(performance.now() - inputAt),
+    });
   }
+
+  // Retain only a fixed label. A stack may contain private URLs or query strings.
+  function caller() {
+    const stack = new Error().stack ?? "";
+    if (stack.includes("dcampImageCorrection")) return "app_image";
+    if (stack.includes("dcampScaleCorrection")) return "app_scale";
+    if (stack.includes("dcampThreadRefresh")) return "app_refresh";
+    return /\/dcamp\.js[?:]/.test(stack) ? "spa" : "unknown";
+  }
+
+  // Installed before the reply alignment wrapper, so this measures the actual
+  // native call, even when the app redirects a SPA request to the divider.
+  function traceScroll(owner, name, method) {
+    const original = owner[name];
+    owner[name] = function (...args) {
+      if (!enabled || route() !== "thread") return original.apply(this, args);
+      const beforeY = Math.round(scrollY);
+      const result = original.apply(this, args);
+      sample("scroll_call", null, { beforeY, source: caller(), method });
+      return result;
+    };
+  }
+  traceScroll(Element.prototype, "scrollIntoView", "into_view");
+  traceScroll(window, "scrollTo", "to");
+  traceScroll(window, "scroll", "to");
+  traceScroll(window, "scrollBy", "by");
+
+  function resetMovement() {
+    clearTimeout(resizeTimer);
+    clearTimeout(idle);
+    idle = undefined;
+    previousY = undefined;
+    input = undefined;
+    readerAddress = undefined;
+    lastPosition = undefined;
+    lastJump = -Infinity;
+  }
+
+  window.addEventListener("scroll", () => {
+    if (!enabled || !shownThread?.isConnected) return;
+    const y = Math.round(scrollY);
+    const now = performance.now();
+    if (Math.abs(y - previousY) >= innerHeight / 2 && now - lastJump >= idleMs) {
+      lastJump = now;
+      sample("scroll_jump", null, { beforeY: previousY });
+    } else if (!idle) {
+      sample("scroll_start", null, { beforeY: previousY });
+    }
+    previousY = y;
+    clearTimeout(idle);
+    idle = setTimeout(() => {
+      idle = undefined;
+      if (enabled && route() === "thread") sample("scroll_idle");
+    }, idleMs);
+  }, { passive: true });
+
+  window.addEventListener("resize", () => {
+    if (!enabled || !shownThread?.isConnected) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => sample("resize"), idleMs);
+  });
 
   function mountSettings() {
     const settings = document.querySelector("#app .set-page");
@@ -112,6 +195,7 @@ const dcampDiagnostics = (() => {
     toggle.addEventListener("change", () => run(async () => {
       const choice = toggle.checked;
       await invoke({ kind: "enable", enabled: choice });
+      resetMovement();
       enabled = choice;
       record("open");
       status.textContent = t(choice ? "Diagnostic logging enabled." : "Diagnostic logging disabled.");
@@ -147,20 +231,24 @@ const dcampDiagnostics = (() => {
     const app = document.getElementById("app");
     if (!app) return;
     let address = location.href;
-    let shownThread;
     const observer = new MutationObserver(() => {
       mountSettings();
       if (!enabled) return;
       if (address !== location.href) {
         address = location.href;
-        lastPosition = undefined;
-        readerAddress = undefined;
-        record("route");
+        resetMovement();
+        record("route", route() === "thread" ? { topic: id(window.dcampApp.state().msg_id) } : {});
       }
       const thread = app.querySelector(".comments");
-      if (!thread || thread === shownThread) return;
+      if (!thread || thread === shownThread || route() !== "thread") return;
       shownThread = thread;
       const openedAt = location.href;
+      // Avoid forcing synchronous layout inside the SPA's mutation batch.
+      requestAnimationFrame(() => {
+        if (!enabled || location.href !== openedAt || !thread.isConnected) return;
+        previousY = Math.round(scrollY);
+        sample("thread_ready");
+      });
       for (const delay of [250, 2200]) {
         setTimeout(() => {
           if (location.href === openedAt && thread.isConnected && readerAddress !== openedAt) {
@@ -184,12 +272,19 @@ const dcampDiagnostics = (() => {
   }, true);
 
   window.addEventListener("popstate", () => record("history"));
-  for (const type of ["wheel", "touchmove"]) {
+  for (const [type, label] of Object.entries({
+    wheel: "wheel", touchmove: "touch", keydown: "key", pointerdown: "pointer",
+  })) {
     window.addEventListener(type, event => {
-      if (!enabled || !event.isTrusted || readerAddress === location.href ||
-          !event.target.closest?.("#app .comments")) return;
-      readerAddress = location.href;
-      sample("reader_scroll");
+      if (!enabled || !event.isTrusted || !shownThread?.isConnected) return;
+      if (type === "keydown" && (event.target.closest?.("input, textarea, [contenteditable]") ||
+          !["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key))) return;
+      const now = performance.now();
+      const first = input !== label || now - inputAt > idleMs;
+      input = label;
+      inputAt = now;
+      if (label !== "pointer") readerAddress = location.href;
+      if (first) sample(label === "pointer" ? "pointer" : "reader_scroll");
     }, { capture: true, passive: true });
   }
 
@@ -200,5 +295,7 @@ const dcampDiagnostics = (() => {
     }
   }, true);
 
-  return { landing(reply) { if (enabled) sample("landing", reply); } };
+  return { landing(reply, redirected) {
+    if (enabled) sample("landing", reply, { redirected });
+  } };
 })();

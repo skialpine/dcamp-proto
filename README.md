@@ -106,3 +106,13 @@ Run **Native desktop smoke** with the run ID of a completed **Release build** to
 Native jobs use disk-backed sccache for Rust compilation, with one GitHub Actions cache archive per platform. Android also caches Gradle dependencies. The first run populates the archives, and later runs can reuse compatible outputs. Review the sccache post-job statistics for hits and misses. The separate Compiler cache diagnostic workflow checks the per-object backend without affecting releases.
 
 The workflow uploads a universal Mac DMG, iPhone/iPad device archive, Android APK and AAB, Windows x64 installer, Linux x64 Debian package, browser SPA output, and release notes. It also puts the notes in the run summary. A successful version-tag run attaches all packages and a zipped SPA to a draft GitHub Release with the changelog notes. Review the draft to publish it. Manual runs upload Actions artifacts. The iOS archive and Android release packages require distribution signing. The Mac prototype in the DMG uses an ad hoc signature and is unnotarized.
+
+## Diagnose a topic jump
+
+Turn on **Diagnostic logging** in dcamp Settings before opening New. After a jump, open Settings and choose **View log**. Logging persists across launches and keeps up to 1 MiB locally. Use **Clear log** to erase it. The log includes numeric topic and reply IDs, so review it before sharing.
+
+Within a session, use `sequence` for order and `elapsedMs` for timing. Compare the requested `new_topic` reply with `landing.reply` and `unreadReply`. A true `redirected` means the app aligned the matching divider. Compare `dividerTop` or `replyTop` with `toolbarBottom`. When available, `visibleReply` identifies the comment just under the toolbar.
+
+- `scroll_call` captures the offset before and immediately after a scripted scroll. `source` identifies a recognized SPA script or named app correction for images, scaling or refresh. Unrecognized callers remain unknown. Smooth scrolling may continue after the call.
+- `scroll_start`, `scroll_jump` (at least half a viewport between events, rate limited) and `scroll_idle` capture movement even without a recognized call. `inputAgeMs` shows how recently the last trusted input occurred. A pointer press alone does not establish that the reader scrolled.
+- Compare `scrollY + dividerTop` on either side of a jump. A stable sum means the divider stayed in place in the document. A changing sum indicates layout movement or a replaced divider. Check image, resize and thread events nearby. A missing call alone cannot prove a WebView bug. History restoration, focus, direct scroll position assignments and browser anchoring can move the viewport without a traced call.

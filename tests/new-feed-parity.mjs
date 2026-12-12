@@ -236,6 +236,30 @@ try {
     assert.equal(landing?.unreadReply, 230);
     assert.ok(landing.dividerTop >= landing.toolbarBottom && landing.dividerTop <= landing.toolbarBottom + 20);
     assert.ok(landing.sequence > selection.sequence);
+    assert.equal(landing.redirected, true);
+    const call = events.find(event => event.kind === "scroll_call" && event.method === "into_view");
+    assert.equal(call?.source, "spa");
+    assert.equal(call.scrollY, landing.scrollY);
+    assert.ok(call.sequence < landing.sequence);
+    await firstUnread.evaluate(reply => {
+      const image = document.createElement("img");
+      image.hidden = true;
+      reply.parentNode.prepend(image);
+      image.dispatchEvent(new Event("load"));
+    });
+    await page.waitForFunction(() => window.fixtureDiagnostics.some(event => event.source === "app_image"));
+    await page.mouse.move(450, 350);
+    await page.mouse.wheel(0, 160);
+    await page.waitForFunction(() => window.fixtureDiagnostics.some(event =>
+      event.kind === "scroll_idle" && event.input === "wheel"));
+    const movement = await page.evaluate(() => {
+      window.scrollBy(0, -100);
+      return window.fixtureDiagnostics.at(-1);
+    });
+    assert.equal(movement.source, "unknown");
+    assert.equal(movement.method, "by");
+    assert.equal(movement.beforeY - movement.scrollY, 100);
+    assert.ok(movement.inputAgeMs >= 0);
     assert.ok(!JSON.stringify(events).includes("Long unread reply paragraph"));
   }
   if (android) {

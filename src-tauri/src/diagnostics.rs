@@ -36,6 +36,40 @@ enum EventKind {
     Settled,
     Image,
     ReaderScroll,
+    Pointer,
+    ScrollStart,
+    ScrollJump,
+    ScrollIdle,
+    ScrollCall,
+    ThreadReady,
+    Resize,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Source {
+    Spa,
+    AppImage,
+    AppScale,
+    AppRefresh,
+    Unknown,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum ScrollMethod {
+    IntoView,
+    To,
+    By,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Input {
+    Wheel,
+    Touch,
+    Key,
+    Pointer,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -52,6 +86,26 @@ struct Event {
     reply_top: Option<i32>,
     divider_top: Option<i32>,
     toolbar_bottom: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    elapsed_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    before_y: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    document_height: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    viewport_height: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    visible_reply: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    input: Option<Input>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    input_age_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source: Option<Source>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    method: Option<ScrollMethod>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    redirected: Option<bool>,
 }
 
 #[derive(Deserialize)]

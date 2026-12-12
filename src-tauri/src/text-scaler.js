@@ -32,7 +32,7 @@ function createTextScaler(readScale) {
     }
   }
 
-  function apply() {
+  function dcampScaleCorrection() {
     frame = undefined;
     if (!document.body) return;
 
@@ -127,7 +127,7 @@ function createTextScaler(readScale) {
   }
 
   function schedule() {
-    if (frame === undefined) frame = requestAnimationFrame(apply);
+    if (frame === undefined) frame = requestAnimationFrame(dcampScaleCorrection);
   }
 
   window.addEventListener("resize", schedule);

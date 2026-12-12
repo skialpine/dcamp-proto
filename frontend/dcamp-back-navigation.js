@@ -245,7 +245,7 @@
       update();
     };
   }
-  addEventListener("dcamp-refresh-thread", event => {
+  addEventListener("dcamp-refresh-thread", function dcampThreadRefresh(event) {
     const app = window.dcampApp;
     const token = app?.state().token;
     if (!/^\/message\/\d+(?:\?|$)/.test(token ?? "") ||
