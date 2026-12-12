@@ -1,11 +1,44 @@
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { launchOfflineBrowser } from "./helpers/offline-browser.mjs";
 import { expect } from "playwright/test";
 
-const browser = await chromium.launch({ executablePath: process.env.DCAMP_TEST_CHROMIUM });
+const browser = await launchOfflineBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 600, height: 480 } });
   const scaler = readFileSync("src-tauri/src/text-scaler.js", "utf8");
+  // A container query in the docked sidebar makes WebKit lay out the
+  // temporarily unscaled thread while the scaler reads computed font sizes.
+  for (const rows of [70, 6500]) {
+    const thread = await browser.newPage({ viewport: { width: 1100, height: 748 } });
+    await thread.setContent(`<!doctype html>
+      <style>
+        #dc-sidebar { container-type: inline-size; }
+        p { margin: 0; font: 16px/1.25 sans-serif; }
+      </style>
+      <aside id="dc-sidebar"><span>New</span></aside>
+      <main id="app">${"<p>Reply</p>".repeat(rows)}</main>
+      <script>${scaler}
+        observeTextScale(() => 1.2, () => {});
+      </script>`);
+    await thread.waitForSelector("p[data-dcamp-native-font-size]");
+    const offsets = await thread.evaluate(async () => {
+      const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      scrollTo(0, document.documentElement.scrollHeight);
+      await settle();
+      const positions = [scrollY];
+      for (const count of [10, 11]) {
+        document.querySelector("#dc-sidebar span").textContent = String(count);
+        await settle();
+        positions.push(scrollY);
+      }
+      return positions;
+    });
+    expect(offsets[0]).toBeGreaterThan(0);
+    expect(offsets).toEqual(Array(3).fill(offsets[0]));
+    await thread.close();
+  }
+  console.log("Short and long scaled threads held their reading position during sidebar updates.");
+
   await page.setContent(`
     <style>
       @media (max-width: 500px) { p { font-size: 14px; } }

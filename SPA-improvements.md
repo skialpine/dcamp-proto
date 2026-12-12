@@ -78,6 +78,14 @@ On December 12 at 08:59 MST, the updated Mac prototype opened topic 11899 from N
 
 In `viewMessage` → `landOnComment`, use `scrollIntoView({ behavior: "auto", block: "start" })` with `scroll-margin-block-start` set from the toolbar height. Size a trailing spacer only when a final target cannot scroll up to that inset. During late layout shifts, compare the reply's top with the inset and correct the offset while the route still matches and the reader has not scrolled. Apply the path to both reply URL forms and Commons discussion links. For entry from New, use the visible divider as the alignment target when it immediately precedes the requested reply. In the prototype, apply the same rule in `frontend/dcamp-reply-anchor.js` and keep correction active after a plain click. Verify that the entire divider and the start of the reply are below the sticky toolbar, that a late scroll reset recovers, and that deliberate scrolling cancels correction.
 
+### Avoid showing the top of the previous topic during navigation
+
+On December 12, selecting a second topic from docked New moved the first topic from 759 pixels to zero. Its divider remained in the document during the transition. The next thread mounted about 1.47 seconds after the scroll call. This is separate from the repeated jumps after landing, which were reproduced in the prototype's font measurement code. The trace does not establish whether the old topic was visible throughout the wait.
+
+#### Proposed code change
+
+In v430 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
+
 ### Recover thread refresh and session expiry in place
 
 A failed refresh can replace the current thread with an error screen and lose the reader’s position. An expired-session reply request can leave the reader on a warning until they reload. The native overlay provides in-place retry and preserves the reply URL on sign-in.

@@ -246,8 +246,13 @@ try {
       image.hidden = true;
       reply.parentNode.prepend(image);
       image.dispatchEvent(new Event("load"));
+      const second = image.cloneNode();
+      image.after(second);
+      second.dispatchEvent(new Event("load"));
     });
     await page.waitForFunction(() => window.fixtureDiagnostics.some(event => event.source === "app_image"));
+    assert.equal(await page.evaluate(() =>
+      window.fixtureDiagnostics.filter(event => event.source === "app_image").length), 1);
     await page.mouse.move(450, 350);
     await page.mouse.wheel(0, 160);
     await page.waitForFunction(() => window.fixtureDiagnostics.some(event =>

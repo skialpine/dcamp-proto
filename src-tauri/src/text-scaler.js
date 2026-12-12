@@ -83,6 +83,11 @@ function createTextScaler(readScale) {
     // Keep transitions suppressed while unsetting our font override. Otherwise
     // getComputedStyle can return a partially animated size instead of the baseline.
     const root = document.documentElement;
+    // WebKit can clamp scrollY when measuring the shorter, unscaled page.
+    // Keep the scroll range until the scaled styles are back in place.
+    const holdHeight = appliedScale > 1 && window.scrollY > 0;
+    const minHeight = root.style.minHeight;
+    if (holdHeight) root.style.minHeight = root.scrollHeight + "px";
     root.toggleAttribute("data-dcamp-large-text", scale >= 2);
     root.setAttribute(measuring, "");
     const changes = new Map();
@@ -118,6 +123,7 @@ function createTextScaler(readScale) {
       element.style.setProperty(property, size);
     }
     root.removeAttribute(measuring);
+    if (holdHeight) root.style.minHeight = minHeight;
     appliedScale = scale;
     if (anchor?.element.isConnected) {
       const inset = anchor.bar?.getBoundingClientRect().bottom ?? 0;

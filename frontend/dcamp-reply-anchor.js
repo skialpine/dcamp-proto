@@ -71,16 +71,20 @@
     }, { passive: true, capture: true });
   }
 
+  let pendingReply;
   document.addEventListener("load", ({ target: image }) => {
     if (!(image instanceof HTMLImageElement) || !image.closest("#app")) return;
     const id = currentReply();
     if (!id || readerTookControl) return;
     const reply = document.getElementById("c-" + id);
-    if (!reply?.matches(".comment.flash") ||
+    if (reply === pendingReply || !reply?.matches(".comment.flash") ||
         !(image.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
 
     // Correct for a late image above the target until the reader takes over.
+    pendingReply = reply;
     requestAnimationFrame(function dcampImageCorrection() {
+      if (pendingReply !== reply) return;
+      pendingReply = undefined;
       if (reply.isConnected && currentReply() === id && !readerTookControl) {
         reply.scrollIntoView({ block: "center", behavior: "instant" });
       }
