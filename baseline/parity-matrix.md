@@ -297,3 +297,9 @@ All 15 items in the [review](maintainability-review-2026-12-12.md) have implemen
 
 - READ-06 investigation. The intercepted New → reply → Back workflow distinguished a SPA scroll redirected to the matching divider, an app image correction, trusted wheel input through idle and an unattributed 100-pixel scroll in Chromium and WebKit. All 55 browser checks and six Rust tests passed. The wider WebKit fixture intermittently reported the existing Commons header ResizeObserver warning on both the prior and updated sources. See SPA-improvements.md.
 - Both signed Apple builds installed. The Mac relaunched and wrote an event with the new timing field. The locked iPhone prevented remote launch. Verify startup on the phone and review the next real jump with diagnostics enabled. The earlier jump remains unattributed.
+
+### December 12 scaled reading position · 95ae77b
+
+- READ-06. Both recent Mac New opens targeted the matching divider. Before reader input the shorter thread slipped 186 pixels and the longer one repeatedly fell back by 29,063 pixels. In isolated WebKit with the pinned sidebar CSS and 120% text, three sidebar changes each moved the viewport from 155,934 to 130,036 before the fix. Afterward all three held at 155,934. Short and long WebKit regression cases passed along with live resizing and editor selection. Two simultaneous image loads now trigger one correction.
+- All 55 default browser tests passed. The additional WebKit New workflow passed the scroll checks but failed its final page-error assertion with the tracked Commons ResizeObserver warning. The earlier SPA scroll to zero during a topic switch is tracked separately.
+- Both signed builds installed. Mac signature and startup verified. The phone was locked during launch. Still pending on hardware, open short and long topics from New at enlarged text and check that the divider remains stationary before scrolling.
