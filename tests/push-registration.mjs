@@ -240,6 +240,12 @@ test("an inactive Mac leaves its queue for the native check only while device no
   await status("Background notifications are enabled while dcamp is running");
   assert.deepEqual(await checkQueue(false), []);
   assert.deepEqual(await checkQueue(true), [{ id: 3 }]);
+  await page.evaluate(async () => {
+    window.nativePollStatus = 1;
+    window.dispatchEvent(new Event("focus"));
+    await window.pollPush();
+  });
+  assert.deepEqual(await checkQueue(false), []);
   await disable.click();
   assert.deepEqual(await checkQueue(false), [{ id: 3 }]);
 }, "mac-poll"));
@@ -294,3 +300,67 @@ test("Android does not repeat a device notification in the foreground toast queu
   assert.deepEqual(items, []);
   assert.deepEqual(writes, []);
 }, "android-poll"));
+
+for (const platform of ["poll", "mac-poll"]) {
+  test(`${platform} rechecks revoked and restored permission without prompting`, () => fixture(async ({
+    page, enable, status, writes,
+  }) => {
+    const resume = (state) => page.evaluate(({ state, platform }) => {
+      window.nativePollStatus = state;
+      if (platform === "mac-poll") window.dispatchEvent(new Event("focus"));
+      else document.dispatchEvent(new Event("visibilitychange"));
+    }, { state, platform });
+    await page.evaluate(() => { window.nativePollStatus = 2; });
+    await enable.click();
+    await status("Background notifications are enabled");
+    await resume(3);
+    await status("Allow notifications in system settings");
+    await resume(2);
+    await status("Background notifications are enabled");
+    assert.deepEqual(await page.evaluate(() => window.pollConfiguration.slice(-3)), [
+      { member: "17", ask: true },
+      { member: "17", ask: false },
+      { member: "17", ask: false },
+    ]);
+    assert.deepEqual(writes, []);
+  }, platform));
+}
+
+test("FCM rotates immediately after confirmation, backs off on failure and stops on opt-out", () => fixture(async ({
+  page, enable, disable, status, writes, rejectRegistration, acceptRegistration, retry,
+}) => {
+  const rotate = token => page.evaluate(token => {
+    window.pushToken = token;
+    return window.pollPush();
+  }, token);
+  const start = Date.now();
+  await page.clock.setFixedTime(new Date(start));
+  await rotate("first");
+  assert.deepEqual(writes, []);
+  await enable.click();
+  await status("Device notifications are enabled");
+  rejectRegistration();
+  await rotate("second");
+  await status("Couldn’t save device notification registration");
+  assert.deepEqual(writes, [
+    ["push_register", { platform: "fcm", token: "first" }],
+    ["push_unregister", { token: "first" }],
+    ["push_register", { platform: "fcm", token: "second" }],
+  ]);
+  acceptRegistration();
+  await rotate("third");
+  assert.equal(await retry.isVisible(), true);
+  assert.equal(writes.length, 3);
+  await page.clock.setFixedTime(new Date(start + 30000));
+  await page.evaluate(() => window.pollPush());
+  await status("Device notifications are enabled");
+  assert.deepEqual(writes.slice(3), [
+    ["push_unregister", { token: "second" }],
+    ["push_register", { platform: "fcm", token: "third" }],
+  ]);
+  assert.equal(await page.evaluate(() => window.pushStarts), 1);
+  await disable.click();
+  await enable.waitFor();
+  await rotate("fourth");
+  assert.deepEqual(writes.slice(5), [["push_unregister", { token: "third" }]]);
+}, "fcm"));

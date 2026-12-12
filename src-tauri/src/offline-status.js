@@ -1,6 +1,7 @@
 (() => {
-  if (location.origin !== "https://decentespresso.com" ||
-      !/^\/dcamp(?:\/|$)/.test(location.pathname)) return;
+  const forum = typeof dcampForumPage === "boolean" ? dcampForumPage :
+    location.origin === "https://decentespresso.com";
+  if (!forum || !/^\/(?:support\/)?dcamp(?:\/|$)/.test(location.pathname)) return;
 
   function install() {
     const notice = document.createElement("div");

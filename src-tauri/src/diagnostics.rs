@@ -30,6 +30,7 @@ enum EventKind {
     Open,
     NewTopic,
     Back,
+    History,
     Route,
     Landing,
     Settled,

@@ -67,6 +67,7 @@ const apiFixtures = {
   chat_unread: { unread: 0 },
   activity_feed: { items: [] },
   dm_conversations: { conversations: [] },
+  commons_item: { item: { kind: "app", slug: "fixture", title: "Fixture app", images: [] }, thread_id: 102 },
 };
 
 const android = await connectAndroidFixture();
@@ -134,8 +135,13 @@ try {
         action === "message" && dockTopic ? {
           message: { id: dockTopic.mid, project_id: forum.id, slug: dockTopic.slug, author,
             subject: dockTopic.subject, body: "<p>Docked topic body</p>", created_at: snapshot },
-          comments: [{ id: dockTopic.first_unread_cid, author, body: "<p>Docked unread reply</p>",
-            created_at: snapshot }],
+          commons: dockTopic.mid === 102 ? { kind: "app", slug: "fixture" } : null,
+          last_visit: snapshot - 1,
+          comments: [
+            { id: 99, author, body: "<p>Earlier reply</p>".repeat(20),
+              created_at: dockTopic.mid === 102 ? snapshot - 2 : snapshot },
+            { id: dockTopic.first_unread_cid, author, body: "<p>Docked unread reply</p>", created_at: snapshot + 1 },
+          ],
         } :
         action === "message" && params.id === "130" && params.c === "230" ? {
           message: { id: 130, project_id: forum.id, slug: topics[30].slug, author,
@@ -212,9 +218,13 @@ try {
   await expect(page).toHaveURL(`${origin}/dcamp/${forum.slug}/${topics[30].slug}/230`);
   const firstUnread = page.locator("#c-230.flash");
   await expect(firstUnread).toBeInViewport();
-  await expect.poll(() => firstUnread.evaluate(reply => Math.abs(
-    reply.getBoundingClientRect().top - parseFloat(getComputedStyle(reply).scrollMarginTop)
-  ))).toBeLessThanOrEqual(2);
+  const expectAligned = locator => expect.poll(() => locator.evaluate(target => {
+    const margin = parseFloat(getComputedStyle(target).scrollMarginTop);
+    const toolbar = document.getElementById("topbar").getBoundingClientRect().bottom;
+    return Math.abs(target.getBoundingClientRect().top - Math.max(margin, toolbar));
+  })).toBeLessThanOrEqual(2);
+  const divider = page.locator("#since-last-visit");
+  await expectAligned(divider);
   if (!native) {
     const events = await page.evaluate(() => window.fixtureDiagnostics);
     const selection = events.find(event => event.kind === "new_topic");
@@ -224,7 +234,7 @@ try {
     assert.equal(landing?.topic, 130);
     assert.equal(landing?.reply, 230);
     assert.equal(landing?.unreadReply, 230);
-    assert.ok(Math.abs(landing.replyTop - landing.toolbarBottom) <= 20);
+    assert.ok(landing.dividerTop >= landing.toolbarBottom && landing.dividerTop <= landing.toolbarBottom + 20);
     assert.ok(landing.sequence > selection.sequence);
     assert.ok(!JSON.stringify(events).includes("Long unread reply paragraph"));
   }
@@ -265,6 +275,11 @@ try {
   await expect(newButton).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#app")).not.toHaveClass(/dcamp-prototype-back-pending/);
   await expect.poll(async () => Math.abs(await top() - previousTop)).toBeLessThanOrEqual(12);
+  if (!native) {
+    assert.equal(await page.evaluate(() => history.state.dcampPrototypeListPosition.rows), topics.length);
+    assert.deepEqual(await page.evaluate(() => window.fixtureDiagnostics.map(event => event.kind)
+      .filter(kind => kind === "back" || kind === "history")), ["back", "history"]);
+  }
   await expect(panel.locator('.nfy-row[data-id="t130"]')).toHaveCount(0);
   if (!android) {
     const focusedRow = panel.locator(".nfy-a:focus");
@@ -344,7 +359,15 @@ try {
     const dock = page.locator("#dc-sidebar .nfy-docked");
     for (const topic of topics.slice(2, 4)) {
       await dock.locator(`.nfy-row[data-id="t${topic.mid}"] .nfy-a`).click();
-      await expect(page.locator("#app h1")).toHaveText(topic.subject);
+      const reply = page.locator("#c-" + topic.first_unread_cid + ".flash");
+      await expect(reply).toBeInViewport();
+      if (topic.mid === 102) {
+        await expect(page).toHaveURL(origin + "/dcamp/commons/apps/fixture?c=202");
+        await expectAligned(divider);
+      } else {
+        // The thread boundary disagrees with New. Keep the exact reply.
+        await expectAligned(reply);
+      }
     }
     await page.getByRole("button", { name: "Go back" }).click();
     await expect(page).toHaveURL(origin + homePath);

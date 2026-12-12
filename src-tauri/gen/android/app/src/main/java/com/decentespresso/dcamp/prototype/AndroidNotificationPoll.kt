@@ -44,8 +44,7 @@ internal object AndroidNotificationPoll {
   private const val GENERATION = "generation"
   private const val DELIVERED = "delivered"
   private val validMember = Regex("[0-9]{1,20}")
-  private val origins = listOf("", "ar.", "de.", "es.", "fr.", "kr.", "zh-hans.", "zh-hant.")
-    .map { "https://${it}decentespresso.com" }.toSet()
+  private val origins = DCAMP_HOSTS.map { "https://$it" }.toSet()
   @Volatile var foreground = false
   private var requestingPermission = false
   private var scheduling = false
@@ -97,7 +96,7 @@ internal object AndroidNotificationPoll {
     }
     if (next == null) return
 
-    createChannel(activity)
+    createChannels(activity)
     if (ask && Build.VERSION.SDK_INT >= 33 && !hasRuntimePermission(activity)) {
       if (!requestingPermission) {
         requestingPermission = true
@@ -139,14 +138,21 @@ internal object AndroidNotificationPoll {
   fun allowed(context: Context): Boolean =
     hasRuntimePermission(context) && NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-  private fun channelFor(kind: String): String = when (kind) {
-    "dm" -> DMS
-    "mention" -> MENTIONS
-    "comment_own", "comment_followed" -> REPLIES
-    else -> ACTIVITY
+  fun enabledChannel(context: Context, kind: String?): String? {
+    val channel = when (kind) {
+      "dm" -> DMS
+      "mention" -> MENTIONS
+      "comment_own", "comment_followed" -> REPLIES
+      else -> ACTIVITY
+    }
+    if (Build.VERSION.SDK_INT >= 26 &&
+      context.getSystemService(NotificationManager::class.java).getNotificationChannel(channel)?.importance ==
+        NotificationManager.IMPORTANCE_NONE
+    ) return null
+    return channel
   }
 
-  private fun createChannel(context: Context) {
+  fun createChannels(context: Context) {
     if (Build.VERSION.SDK_INT >= 26) {
       val names = listOf(
         DMS to R.string.notification_poll_dm,
@@ -206,7 +212,7 @@ internal object AndroidNotificationPoll {
     val cutoff = System.currentTimeMillis() / 1000 - TimeUnit.DAYS.toSeconds(1)
     delivered.keys().asSequence().filter { delivered.optLong(it) < cutoff }.toList()
       .forEach { delivered.remove(it) }
-    createChannel(context)
+    createChannels(context)
     val manager = NotificationManagerCompat.from(context)
     for (index in 0 until items.length()) {
       val item = items.optJSONObject(index) ?: continue
@@ -215,16 +221,13 @@ internal object AndroidNotificationPoll {
       if (created < cutoff || delivered.has(id)) continue
       val route = item.optString("route").takeIf { it.length <= 512 && isNotificationRoute(it) }
         ?: ACTIVITY_ROUTE
+      val channel = enabledChannel(context, item.optString("kind")) ?: continue
       val tag = "$TAG${started.member}.$id"
       val tap = Intent(context, DcampNotificationPollTapActivity::class.java)
         .setAction(tag)
         .putExtra(MEMBER, started.member)
         .putExtra("route", route)
       val pending = PendingIntent.getActivity(context, 0, tap, PendingIntent.FLAG_IMMUTABLE)
-      val channel = channelFor(item.optString("kind"))
-      if (Build.VERSION.SDK_INT >= 26 &&
-          context.getSystemService(NotificationManager::class.java).getNotificationChannel(channel)?.importance ==
-            NotificationManager.IMPORTANCE_NONE) continue
       val notification = NotificationCompat.Builder(context, channel)
         .setSmallIcon(R.drawable.ic_notification_poll)
         .setContentTitle(context.getString(R.string.app_name))

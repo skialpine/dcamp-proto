@@ -31,6 +31,7 @@
     }
   }
   let pollingEnabled = false;
+  let refreshPermission = false;
   const enabledFor = (id) => !!id && (backgroundPolling
     ? nativeMember === id && pollingEnabled
     : localStorage.getItem(preferenceKey) === id);
@@ -88,12 +89,19 @@
   }
 
   async function syncPolling(id) {
-    if (nativeMember !== id) await configurePolling(id, false);
+    const sameMember = nativeMember === id;
+    const configure = !sameMember || (refreshPermission && pollingEnabled);
+    refreshPermission = false;
+    if (configure) await configurePolling(id, false);
     const state = await invoke("poll_status");
     if (member() !== id || loggingOut) return;
     pollingEnabled = state !== 0;
-    registrationStatus = ["", "pending", "enabled", "permission_denied", "native_failed"][state]
-      ?? "native_failed";
+    // A passive Mac permission recheck must not release the native queue
+    // to the SPA if the window loses focus while authorization is pending.
+    if (!(macPolling && sameMember && state === 1 && registrationStatus === "enabled")) {
+      registrationStatus = ["", "pending", "enabled", "permission_denied", "native_failed"][state]
+        ?? "native_failed";
+    }
     if (!pollingEnabled) return;
     const route = await invoke("take_route");
     if (member() === id && enabledFor(id) && !loggingOut) openRoute(route, id);
@@ -104,8 +112,8 @@
       member: id || null,
       ask,
     });
+    if (nativeMember !== id || ask) pollingEnabled = !!id && ask;
     nativeMember = id;
-    pollingEnabled = !!id && ask;
   }
 
   async function sync(id) {
@@ -155,6 +163,7 @@
     }
     if (!token || loggingOut || member() !== id || !enabledFor(id)) return;
     if (saved?.token === token && saved.confirmed) {
+      retryAfter = 0;
       registrationStatus = "enabled";
       return;
     }
@@ -171,6 +180,7 @@
       localStorage.setItem(bindingKey, JSON.stringify({ member: id, token }));
       await post("push_register", { platform: dcampPushPlatform, token });
       localStorage.setItem(bindingKey, JSON.stringify({ member: id, token, confirmed: true }));
+      retryAfter = 0;
       registrationStatus = "enabled";
     } catch {
       registrationStatus = "server_failed";
@@ -180,7 +190,8 @@
   function poll() {
     const id = member();
     const needsMigration = !backgroundPolling && !migrationChecked;
-    if (!id || loggingOut || running || document.hidden) return;
+    if (running) return running;
+    if (!id || loggingOut || document.hidden) return;
     if (!backgroundPolling) {
       const saved = binding();
       if (saved === undefined || (!needsMigration && !enabledFor(id) && !saved)) {
@@ -194,6 +205,7 @@
       running = undefined;
       paintSetting();
     });
+    return running;
   }
 
   window.fetch = async (input, options) => {
@@ -360,7 +372,15 @@
       void configurePolling("", false).catch(() => {});
     }
     new MutationObserver(mountSetting).observe(document.body, { childList: true, subtree: true });
-    document.addEventListener("visibilitychange", poll);
+    function foreground() {
+      if (document.hidden) return;
+      // Keep the refresh queued if another poll is still finishing.
+      refreshPermission = true;
+      poll();
+    }
+    const applePolling = backgroundPolling && !androidPolling;
+    document.addEventListener("visibilitychange", applePolling ? foreground : poll);
+    if (macPolling) window.addEventListener("focus", foreground);
     window.setInterval(poll, 2000);
     mountSetting();
     poll();

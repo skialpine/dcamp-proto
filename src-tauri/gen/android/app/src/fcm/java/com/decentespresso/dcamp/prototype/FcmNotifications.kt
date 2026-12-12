@@ -1,24 +1,17 @@
 package com.decentespresso.dcamp.prototype
 
-import android.Manifest
 import android.app.Activity
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import java.util.UUID
 import org.json.JSONObject
 
-private const val CHANNEL_ID = "dcamp_activity"
 private const val ENVELOPE_EXTRA = "dcamp_notification_envelope"
 private val personIdPattern = Regex("[0-9]{1,128}")
 
@@ -28,6 +21,11 @@ private fun validatedRoute(value: String?): String? {
 }
 
 class FcmNotificationService : FirebaseMessagingService() {
+  override fun onNewToken(token: String) {
+    FcmBridge.tokenChanged(applicationContext, token)
+  }
+
+  @android.annotation.SuppressLint("MissingPermission") // allowed() checks runtime and app permissions.
   override fun onMessageReceived(message: RemoteMessage) {
     if (message.notification != null) return
     val personId = message.data["person_id"]?.takeIf(personIdPattern::matches) ?: return
@@ -37,20 +35,9 @@ class FcmNotificationService : FirebaseMessagingService() {
       .put("route", route)
       .toString()
     if (envelope.length > 2048) return
-    val notifications = NotificationManagerCompat.from(this)
-    if (!notifications.areNotificationsEnabled()) return
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-      ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
-      PackageManager.PERMISSION_GRANTED
-    ) return
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      notifications.createNotificationChannel(
-        NotificationChannel(
-          CHANNEL_ID, getString(R.string.fcm_channel_name), NotificationManager.IMPORTANCE_DEFAULT
-        )
-      )
-    }
+    if (!AndroidNotificationPoll.allowed(this)) return
+    AndroidNotificationPoll.createChannels(this)
+    val channel = AndroidNotificationPoll.enabledChannel(this, message.data["kind"]) ?: return
 
     val tag = UUID.randomUUID().toString()
     val tap = Intent(this, FcmNotificationTapActivity::class.java)
@@ -59,7 +46,7 @@ class FcmNotificationService : FirebaseMessagingService() {
     val pendingTap = PendingIntent.getActivity(
       this, 0, tap, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT
     )
-    val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+    val notification = NotificationCompat.Builder(this, channel)
       .setSmallIcon(android.R.drawable.ic_dialog_info)
       .setContentTitle(getString(R.string.app_name))
       .setContentText(getString(R.string.fcm_notification_text))
@@ -68,7 +55,7 @@ class FcmNotificationService : FirebaseMessagingService() {
       .build()
 
     try {
-      notifications.notify(tag, 0, notification)
+      NotificationManagerCompat.from(this).notify(tag, 0, notification)
     } catch (_: SecurityException) {
       // Permission can be revoked after the initial check.
       pendingTap.cancel()

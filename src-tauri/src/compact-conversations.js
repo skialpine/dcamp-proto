@@ -1,11 +1,15 @@
+function dcampConversationRoute() {
+  const match = /^\/(?:support\/)?dcamp\/(?:dm|pings)(?:\/(\d+)(?:\/\d+)?)?\/?$/.exec(location.pathname);
+  if (!match) return null;
+  return match[1] ? "thread" : "list";
+}
+
 (() => {
   if (typeof dcampForumPage === "boolean" ? !dcampForumPage :
       location.origin !== "https://decentespresso.com") return;
 
   const compact = matchMedia("(max-width: 640px)");
-  const listPath = /^\/(?:support\/)?dcamp\/(?:dm|pings)\/?$/;
-  const threadPath = /^\/(?:support\/)?dcamp\/(?:dm|pings)\/\d+(?:\/\d+)?\/?$/;
-  const showingList = () => listPath.test(location.pathname) &&
+  const showingList = () => dcampConversationRoute() === "list" &&
     (!location.hash.startsWith("#/") || /^#\/pings\/?$/.test(location.hash));
 
   // The SPA reads this preference when it opens the list. On compact screens
@@ -29,7 +33,7 @@
     const root = document.documentElement;
     if (!root) return;
     root.toggleAttribute("data-dcamp-compact-dm-list", compact.matches && showingList());
-    root.toggleAttribute("data-dcamp-compact-dm-thread", compact.matches && threadPath.test(location.pathname));
+    root.toggleAttribute("data-dcamp-compact-dm-thread", compact.matches && dcampConversationRoute() === "thread");
   }
 
   for (const method of ["pushState", "replaceState"]) {

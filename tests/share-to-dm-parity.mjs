@@ -85,7 +85,7 @@ try {
             }
             case "ping_recipients":
               data = { recipients: target.searchParams.get("q") === "Fixture New" ?
-                [newPerson, { name: "Unregistered owner", email: "owner@example.test" }] : [] };
+                [newPerson, { name: "Unregistered owner", email: "owner@example.test" }] : [me] };
               break;
             case "dm_thread": {
               const conversation = available.find(c => c.id === id);
@@ -203,9 +203,14 @@ try {
       const nextURL = "https://example.test/new";
       assert.equal(await accept({ url: nextURL }), true, "the recipient picker acknowledges the queued link");
       assert.equal(await accept({ url }), false, "an open picker keeps the next native link queued");
+      const status = dialog.getByRole("status");
+      await search("Fixture Member");
+      await status.getByText("No matching conversations.").waitFor();
+      assert.equal(await dialog.getByRole("button", { name: /Start conversation/ }).count(), 0);
       await search("Fixture New");
       const start = dialog.getByRole("button", { name: "Start conversation with Fixture New" });
       await start.waitFor();
+      assert.equal(await status.textContent(), "");
       assert.equal(await dialog.getByText("Unregistered owner").count(), 0);
       assert.deepEqual(writes, []);
       allowCreate = true;

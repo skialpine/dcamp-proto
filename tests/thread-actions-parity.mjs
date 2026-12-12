@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
 import { html, assets } from "./helpers/pinned-spa.mjs";
@@ -92,11 +91,6 @@ try {
   });
 
   const page = await context.newPage();
-  const overlay = readFileSync("src-tauri/src/reaction-accessibility.js", "utf8");
-  await page.addInitScript({ content: `(() => {
-    const dcampForumPage = location.origin === ${JSON.stringify(origin)};
-    ${overlay}
-  })();` });
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const check = expect.configure({ timeout: 5000 });
   const detail = page.locator(".msg-detail");

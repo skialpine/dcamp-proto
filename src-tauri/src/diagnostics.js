@@ -183,7 +183,7 @@ const dcampDiagnostics = (() => {
     if (event.target.closest?.(".dcamp-prototype-back")) record("back");
   }, true);
 
-  window.addEventListener("popstate", () => record("back"));
+  window.addEventListener("popstate", () => record("history"));
   for (const type of ["wheel", "touchmove"]) {
     window.addEventListener(type, event => {
       if (!enabled || !event.isTrusted || readerAddress === location.href ||

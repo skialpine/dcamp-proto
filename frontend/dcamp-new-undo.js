@@ -144,9 +144,14 @@
     document.head.appendChild(css);
     document.body.appendChild(notice);
     new MutationObserver(() => {
-      for (const [id, item] of pending) {
-        if (member() !== item.member) clear(id, false);
-        else for (const row of rowsFor(id)) row.setAttribute("data-dcamp-read-pending", "");
+      if (pending.size) {
+        const currentMember = member();
+        for (const [id, item] of pending) {
+          if (currentMember !== item.member) clear(id, false);
+        }
+        for (const row of document.querySelectorAll(".nfy-row[data-id]:not([data-dcamp-read-pending])")) {
+          if (pending.has(row.dataset.id)) row.setAttribute("data-dcamp-read-pending", "");
+        }
       }
       syncSystemUndo();
     }).observe(document.body, { childList: true, subtree: true });

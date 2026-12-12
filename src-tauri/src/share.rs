@@ -162,8 +162,14 @@ mod tests {
             ("https://fr.decentespresso.com/dcamp/forum/topic/18", true),
             ("https://fr.decentespresso.com/downloads", false),
             ("https://de.decentespresso.com/dcamp/forum/topic/18", false),
-            ("https://fr.decentespresso.com:8443/dcamp/forum/topic/18", false),
-            ("https://user@fr.decentespresso.com/dcamp/forum/topic/18", false),
+            (
+                "https://fr.decentespresso.com:8443/dcamp/forum/topic/18",
+                false,
+            ),
+            (
+                "https://user@fr.decentespresso.com/dcamp/forum/topic/18",
+                false,
+            ),
         ] {
             let url = Url::parse(destination).unwrap();
             assert_eq!(is_shareable_link(&current, &url), allowed, "{destination}");

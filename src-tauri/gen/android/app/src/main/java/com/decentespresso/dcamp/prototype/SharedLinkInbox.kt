@@ -8,6 +8,17 @@ import android.webkit.WebView
 import java.net.URI
 import org.json.JSONObject
 
+internal val DCAMP_HOSTS = setOf(
+  "decentespresso.com",
+  "ar.decentespresso.com",
+  "de.decentespresso.com",
+  "es.decentespresso.com",
+  "fr.decentespresso.com",
+  "kr.decentespresso.com",
+  "zh-hans.decentespresso.com",
+  "zh-hant.decentespresso.com",
+)
+
 internal class SharedLinkInbox {
   private val pending = ArrayDeque<String>()
   private val handler = Handler(Looper.getMainLooper())
@@ -125,16 +136,6 @@ internal class SharedLinkInbox {
     const val MAX_TEXT_LENGTH = 8_192
     const val MAX_TITLE_LENGTH = 512
     const val RETRY_MILLIS = 500L
-    val DCAMP_HOSTS = setOf(
-      "decentespresso.com",
-      "ar.decentespresso.com",
-      "de.decentespresso.com",
-      "es.decentespresso.com",
-      "fr.decentespresso.com",
-      "kr.decentespresso.com",
-      "zh-hans.decentespresso.com",
-      "zh-hant.decentespresso.com",
-    )
     val DCAMP_PATH = Regex("^/(?:support/)?dcamp(?:/|$)")
     val WEB_URL = Regex("""\bhttps?://[^\s<>"\u201c\u201d]+""", RegexOption.IGNORE_CASE)
 

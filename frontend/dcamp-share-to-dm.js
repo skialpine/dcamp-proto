@@ -165,8 +165,6 @@
         seen.add(id);
         addChoice(names.join(", "), () => stageLink(names, () => id));
       }
-      status.textContent = seen.size ? t("Choose a conversation to add the link to its draft.") :
-        t("No matching conversations.");
       if (data.has_more && conversations.length) {
         const more = addChoice(t("Show more"), () => {
           more.remove();
@@ -193,6 +191,11 @@
               return created.id;
             }));
         }
+      }
+      if (seen.size) {
+        status.textContent = t("Choose a conversation to add the link to its draft.");
+      } else {
+        status.textContent = results.childElementCount ? "" : t("No matching conversations.");
       }
     } catch {
       if (!signal.aborted) status.textContent = t("Couldn’t load conversations. Search again to retry.");

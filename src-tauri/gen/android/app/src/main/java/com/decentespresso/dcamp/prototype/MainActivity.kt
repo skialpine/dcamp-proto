@@ -181,7 +181,7 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  fun startPush(): Boolean = fcmBridge.start(::nativeOnFcmToken)
+  fun startPush(): Boolean = fcmBridge.start(Companion::nativeOnFcmToken)
 
   companion object {
     private val textZoomChoices = mapOf(

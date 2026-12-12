@@ -7,6 +7,8 @@ const browser = await chromium.launch({
   executablePath: process.env.DCAMP_TEST_CHROMIUM,
 });
 const origin = "https://decentespresso.com";
+const frenchOrigin = "https://fr.decentespresso.com";
+const forumOrigins = [origin, frenchOrigin];
 const author = { id: 1, name: "Fixture Member" };
 const forum = {
   id: 8,
@@ -45,6 +47,14 @@ const page = await browser.newPage({
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_4 like Mac OS X) AppleWebKit/605.1.15",
   serviceWorkers: "block",
 });
+async function checkOfflineNotice() {
+  const notice = page.locator("#dcamp-prototype-offline");
+  await page.context().setOffline(true);
+  await notice.waitFor({ state: "visible" });
+  await page.context().setOffline(false);
+  await notice.waitFor({ state: "hidden" });
+}
+
 page.setDefaultTimeout(5000);
 const pageErrors = [];
 page.on("pageerror", (error) => pageErrors.push(error.stack));
@@ -56,7 +66,16 @@ try {
     content: readFileSync("src-tauri/src/compact-home.js", "utf8"),
   });
   await page.addInitScript({
-    content: readFileSync("src-tauri/src/offline-status.js", "utf8"),
+    content: `(() => {
+      const dcampForumPage = ${JSON.stringify(forumOrigins)}.includes(location.origin);
+      const dcampMobileBrowser = true;
+      window.fixtureOpens = [];
+      window.__TAURI_INTERNALS__ = {
+        invoke: async (command, args) => window.fixtureOpens.push({ command, ...args })
+      };
+      ${readFileSync("src-tauri/src/popup-links.js", "utf8")}
+      ${readFileSync("src-tauri/src/offline-status.js", "utf8")}
+    })();`,
   });
   await page.addInitScript({
     content: `Object.defineProperty(navigator, "share", {
@@ -71,11 +90,15 @@ try {
       ${readFileSync("src-tauri/src/desktop-text-size.js", "utf8")}
     })();`,
   });
-  await page.route("**/*", async (route) => {
+  const popups = [];
+  page.context().on("page", popup => popups.push(popup.url()));
+  await page.context().routeWebSocket("**/*", socket => socket.close());
+  await page.context().route("**/*", async (route) => {
     const request = route.request(),
       url = new URL(request.url());
     const file = url.pathname.split("/").at(-1);
-    if (file === "api.adp" && url.origin === origin) {
+    const forumHost = forumOrigins.includes(url.origin);
+    if (file === "api.adp" && forumHost) {
       const body = request.postData() || "";
       const action =
         url.searchParams.get("action") ||
@@ -215,7 +238,7 @@ try {
       return route.fulfill(assets.get(file));
     }
     if (
-      url.origin === origin &&
+      forumHost &&
       url.pathname.startsWith("/dcamp") &&
       request.isNavigationRequest()
     ) {
@@ -281,10 +304,7 @@ try {
   assert.ok(await shareDialog.isVisible());
   await shareDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.locator("trix-editor").fill("Fixture reply");
-  await page.context().setOffline(true);
-  await page.locator("#dcamp-prototype-offline").waitFor({ state: "visible" });
-  await page.context().setOffline(false);
-  await page.locator("#dcamp-prototype-offline").waitFor({ state: "hidden" });
+  await checkOfflineNotice();
   assert.match(await page.locator("trix-editor").innerText(), /Fixture reply/);
   await page.evaluate(pullToRefresh);
   assert.match(await page.locator("trix-editor").innerText(), /Fixture reply/);
@@ -440,6 +460,31 @@ try {
   await refreshInline;
   assert.equal(await page.evaluate(() => performance.timeOrigin), homeNavigationCount);
   assert.equal(await page.locator(".home-summary .nfy-go").getAttribute("aria-expanded"), "true");
+
+  await page.goto(frenchOrigin + "/dcamp/");
+  await page.locator(".home-summary .sum-go").waitFor();
+  await checkOfflineNotice();
+
+  const menu = page.locator("#me-dropdown");
+  const home = page.url();
+  const accountPaths = ["/support/", "/"];
+  for (const path of accountPaths) {
+    await page.locator("#me-chip").click();
+    const link = menu.locator(`a[href="${path}"]`);
+    await link.evaluate(anchor => anchor.click());
+    assert.equal(await menu.isVisible(), true);
+    await link.click();
+    await menu.waitFor({ state: "hidden" });
+    assert.equal(page.url(), home);
+  }
+  assert.deepEqual(await page.evaluate(() => window.fixtureOpens), accountPaths.map(path => ({
+    command: "plugin:opener|open_url", url: frenchOrigin + path, with: "inAppBrowser",
+  })));
+  await page.locator("#me-chip").click();
+  await menu.getByRole("button", { name: "My settings" }).click();
+  await page.waitForURL(frenchOrigin + "/dcamp/settings");
+  assert.deepEqual(popups, [], "Unexpected browser popups");
+
   const startup = await browser.newPage({ serviceWorkers: "block" });
   let startupStatus = 200;
   await startup.exposeFunction("fixtureStartupReachable", command => {

@@ -106,8 +106,6 @@ fn navigation_script() -> String {
         "\n",
         include_str!("offline-status.js"),
         "\n",
-        include_str!("reaction-accessibility.js"),
-        "\n",
         include_str!("forum-membership.js"),
         "\n",
         include_str!("thread-load-retry.js"),
@@ -141,10 +139,13 @@ fn navigation_script() -> String {
         "\n",
         include_str!("ios-compact-dm.js"),
         "\n",
-        include_str!("ios-composer-controls.js"),
-        "\n",
-        include_str!("share-inbox.js")
+        include_str!("ios-composer-controls.js")
     );
+    #[cfg(target_os = "ios")]
+    let share_inbox = ios_share_inbox::initialization_script();
+    #[cfg(not(target_os = "ios"))]
+    let share_inbox = "";
+
     #[cfg(target_os = "android")]
     let platform = concat!(
         "(() => { const refreshDcamp = () => {\n",
@@ -176,12 +177,17 @@ const dcampInstalledVersion = {version:?};
 {release_check}
 {text_size_setting}
 {platform}
+{share_inbox}
 {share_link}
 }})();",
         forum_page = dcamp_forum_page_guard(),
         mobile = cfg!(mobile),
         ios = cfg!(target_os = "ios"),
-        native_share = cfg!(any(target_os = "ios", target_os = "macos", target_os = "android")),
+        native_share = cfg!(any(
+            target_os = "ios",
+            target_os = "macos",
+            target_os = "android"
+        )),
         os = std::env::consts::OS,
         version = env!("CARGO_PKG_VERSION"),
         popup_links = include_str!("popup-links.js"),
@@ -297,7 +303,11 @@ mod tests {
             ("tauri://localhost:5000/", false),
             ("http://localhost/", false),
         ] {
-            assert_eq!(is_startup_page(&Url::parse(input).unwrap()), allowed, "{input}");
+            assert_eq!(
+                is_startup_page(&Url::parse(input).unwrap()),
+                allowed,
+                "{input}"
+            );
         }
     }
 

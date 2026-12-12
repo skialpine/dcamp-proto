@@ -203,6 +203,21 @@ try {
       }
       page.setDefaultTimeout(5000);
       page.on("pageerror", (error) => pageErrors.push(error.message));
+
+      async function installOverlay() {
+        await context.addInitScript({
+          content: "const dcampForumPage = true;\n" + [
+            "../src-tauri/src/compact-conversations.js",
+            "../frontend/dcamp-back-navigation.js",
+            "../src-tauri/src/ios-compact-dm.js",
+            "../src-tauri/src/ios-composer-controls.js",
+            "../src-tauri/src/dm-history.js",
+            "../src-tauri/src/composer-caret.js",
+          ].map(path => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n"),
+        });
+      }
+      const wide = width > 960;
+      if (!native && wide) await installOverlay();
       await page.goto(origin + dmPath);
       await page.getByRole("heading", { name: "Direct Messages" }).waitFor();
 
@@ -239,6 +254,8 @@ try {
         conversation.last, { exact: true },
       );
 
+      const toolbarBack = page.getByRole("button", { name: "Go back", exact: true });
+
       async function checkWideConversations() {
         const firstLink = list.getByRole("link", { name: /Fixture Ada/ });
         const secondLink = list.getByRole("link", { name: /Fixture Lin/ });
@@ -254,10 +271,14 @@ try {
             "The conversation list must remain beside the open thread");
           assert.equal(await picker.isVisible(), false);
         }
-        console.log("Wide view: both conversations stayed visible beside each selected thread.");
+        await toolbarBack.click();
+        await expect(message(first)).toBeVisible({ timeout: 1500 });
+        await expect(page).toHaveURL(`${origin}${dmPath}/${me.id}/${first.id}`);
+        await expect(list).toBeVisible();
+        console.log("Wide view: toolbar Back restored the first thread beside the conversation list.");
       }
 
-      if (width > 960) {
+      if (wide) {
         const firstLink = list.getByRole("link", { name: /Fixture Ada/ });
         await firstLink.locator(".pip").getByText(String(first.unread), { exact: true }).waitFor();
         await checkWideConversations();
@@ -288,18 +309,7 @@ try {
       }
 
       const simulateIphone = !native && width <= 640;
-      if (!native) {
-        await context.addInitScript({
-          content: "const dcampForumPage = true;\n" + [
-            "../src-tauri/src/compact-conversations.js",
-            "../frontend/dcamp-back-navigation.js",
-            "../src-tauri/src/ios-compact-dm.js",
-            "../src-tauri/src/ios-composer-controls.js",
-            "../src-tauri/src/dm-history.js",
-            "../src-tauri/src/composer-caret.js",
-          ].map(path => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n"),
-        });
-      }
+      if (!native && !wide) await installOverlay();
       await page.goto(`${origin}${dmPath}/${me.id}/${historyId}`);
       const rowIds = () => scroll.locator(".dm-row").evaluateAll((rows) => rows.map((row) => row.id));
       const ids = (messages) => messages.map(({ id }) => `dm-${id}`);
@@ -322,7 +332,7 @@ try {
       assert.deepEqual(await rowIds(), ids(historyThread.messages));
       for (const [index, messages] of olderPages.entries()) {
         const previousFirst = index === 0 ? historyThread.messages[0] : olderPages[index - 1][0];
-        const moveWhileLoading = !native && width > 960 && index === 0;
+        const moveWhileLoading = !native && wide && index === 0;
         holdOlder = moveWhileLoading;
         let previous = await row(previousFirst).evaluate((element) => {
           const viewport = element.closest(".ping-scroll");
@@ -346,7 +356,7 @@ try {
       }
 
       const reading = historyThread.messages[5];
-      if (!native && width > 960) {
+      if (!native && wide) {
         const editor = thread.locator(".ping-compose trix-editor");
         await editor.click();
         await expect(editor).toBeFocused();
@@ -503,7 +513,7 @@ try {
           }
           android.back();
         } else {
-          await page.getByRole("button", { name: "Go back", exact: true }).click();
+          await toolbarBack.click();
         }
         await expect(page).toHaveURL(origin + dmPath);
         await secondLink.click();
@@ -528,7 +538,7 @@ try {
         assert.ok(previousListScroll > 0);
         await firstLink.click();
         await expect(editor).toHaveText(draft);
-        await page.getByRole("button", { name: "Go back", exact: true }).click();
+        await toolbarBack.click();
         await expect(filter).toHaveValue("fixture");
         await expect(list.locator(".conv")).toHaveCount(34);
         await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeCloseTo(previousListScroll, 0);

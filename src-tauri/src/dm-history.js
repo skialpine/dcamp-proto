@@ -7,7 +7,7 @@
 
     let boundScroll;
     const threadChanges = new MutationObserver(() => {
-      if (!/^\/(?:support\/)?dcamp\/(?:dm|pings)(?:\/|$)/.test(location.pathname)) return;
+      if (!dcampConversationRoute()) return;
       const scroll = app.querySelector(".ping-scroll");
       if (!scroll || scroll === boundScroll) return;
       boundScroll = scroll;

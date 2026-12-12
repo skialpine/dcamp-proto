@@ -347,11 +347,16 @@ async fn poll_delivered<R: Runtime>(
     member: String,
 ) -> Result<Vec<String>, String> {
     check_origin(&webview)?;
-    webview.state::<AndroidPollBridge<R>>().0
+    webview
+        .state::<AndroidPollBridge<R>>()
+        .0
         .run_mobile_plugin_with_webview_async(
-            &webview, "pollDelivered", std::collections::BTreeMap::from([("member", member)])
+            &webview,
+            "pollDelivered",
+            std::collections::BTreeMap::from([("member", member)]),
         )
-        .await.map_err(|error| error.to_string())
+        .await
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(all(target_os = "android", feature = "remote-notifications"))]
@@ -394,7 +399,10 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     ));
     #[cfg(all(target_os = "android", not(feature = "remote-notifications")))]
     let builder = builder.invoke_handler(tauri::generate_handler![
-        configure_poll, poll_status, poll_delivered, take_route
+        configure_poll,
+        poll_status,
+        poll_delivered,
+        take_route
     ]);
     #[cfg(all(not(target_os = "android"), not(feature = "remote-notifications")))]
     let builder = builder.invoke_handler(tauri::generate_handler![

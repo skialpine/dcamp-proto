@@ -183,7 +183,9 @@ static void refresh(void (^completed)(BOOL), void (^onExpire)(dispatch_block_t))
     UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
     [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (!valid() || settings.authorizationStatus != UNAuthorizationStatusAuthorized) {
+            if (!valid()) { finish(YES); return; }
+            if (settings.authorizationStatus != UNAuthorizationStatusAuthorized) {
+                status = 3;
                 finish(YES);
                 return;
             }

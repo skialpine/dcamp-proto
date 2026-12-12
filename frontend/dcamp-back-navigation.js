@@ -18,7 +18,6 @@
   let receivedBackEntry = false;
   let previousDepth = depth();
   let openingNew;
-  let openingDockPath;
   let refreshingThread = false;
 
   function listPosition() {
@@ -50,17 +49,20 @@
 
   document.addEventListener("click", event => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const dockLink = event.target.closest?.("#dc-sidebar .nfy-docked .nfy-a");
-    if (dockLink) {
-      openingDockPath = window.dcampApp?.path(dockLink.getAttribute("href"));
-      // Keep the path until the SPA's own click listener has run.
-      setTimeout(() => { openingDockPath = undefined; }, 0);
-      return;
-    }
-    if (!event.target.closest?.("#app .home-summary .nfy-a")) return;
-    // New removes the opened row before its router writes history.
-    openingNew = listPosition();
-    queueMicrotask(() => { openingNew = undefined; });
+    const link = event.target.closest?.("#dc-sidebar .nfy-docked .nfy-a, #app .home-summary .nfy-a");
+    if (!link) return;
+    const href = link.getAttribute("href");
+    if (!href) return;
+    const docked = !!link.closest("#dc-sidebar");
+    // Capture before New removes the row. Trusted clicks can drain microtasks
+    // between capture and the SPA's own click handler.
+    openingNew = {
+      path: window.dcampApp?.path?.(href),
+      docked,
+      position: docked ? null : listPosition(),
+      reply: href.match(/^#\/message\/\d+\?c=(\d+)$/)?.[1],
+    };
+    setTimeout(() => { openingNew = undefined; }, 0);
   }, true);
 
   function waitForDestination(restoreFocus = false) {
@@ -205,15 +207,16 @@
   for (const [method, write, step] of [["pushState", push, 1], ["replaceState", replace, 0]]) {
     history[method] = (state, title, url) => {
       const destination = new URL(url ?? location.href, location.href);
-      const fromDock = step && openingDockPath && isDcamp(destination) &&
-        openingDockPath === destination.pathname + destination.search;
+      const fromNew = step && isDcamp(destination) &&
+        openingNew?.path === destination.pathname + destination.search;
+      const fromDock = fromNew && openingNew.docked;
       const replaceDock = fromDock && history.state?.[dockKey] === location.href;
       if (step && refreshingThread && destination.href === location.href) {
         replace(history.state, title, url);
         return;
       }
       if (step && isDcamp(destination) && !replaceDock) {
-        const saved = openingNew ?? listPosition();
+        const saved = openingNew?.position ?? listPosition();
         if (saved || history.state?.[listKey]) {
           const previousState = { ...history.state };
           if (saved) previousState[listKey] = saved;
@@ -222,7 +225,16 @@
         }
       }
       const nextState = { ...state, [depthKey]: depth() + (replaceDock ? 0 : step) };
-      if (fromDock || (!step && destination.href === location.href && history.state?.[dockKey] === location.href)) {
+      // The SPA canonicalizes a Commons reply with replaceState and ?c=.
+      // Keep both its unread target and its place in the dock's history.
+      const previousReply = history.state?.dcampPrototypeNewReply;
+      const sameEntry = !step && (destination.href === location.href ||
+        (previousReply && destination.pathname.startsWith("/dcamp/commons/") &&
+          destination.searchParams.get("c") === previousReply));
+      const reply = fromNew ? openingNew.reply : sameEntry && previousReply;
+      if (reply) nextState.dcampPrototypeNewReply = reply;
+      else delete nextState.dcampPrototypeNewReply;
+      if (fromDock || (sameEntry && history.state?.[dockKey] === location.href)) {
         nextState[dockKey] = destination.href;
       }
       if (!step && destination.pathname === location.pathname && history.state?.[listKey]) {
@@ -254,7 +266,7 @@
   addEventListener("popstate", () => {
     // Native swipes and browser history shortcuts bypass the toolbar click.
     if (!backPending && depth() < previousDepth && history.state?.[listKey]) {
-      waitForDestination();
+      waitForDestination(button?.matches(":focus-visible"));
     }
     previousDepth = depth();
     receivedBackEntry = true;
@@ -275,8 +287,8 @@
     button.style.cssText = "flex:none;width:44px;height:44px;padding:0;margin-inline-start:-8px;";
     button.addEventListener("click", (event) => {
       if (backPending) return;
-      // Compact native DMs reuse the same mounted layout on return to the list.
-      if (!document.documentElement.hasAttribute("data-dcamp-compact-dm-thread")) {
+      // Switching DM threads and returning to their list both reuse the layout.
+      if (!document.querySelector("#app .pings-layout")) {
         waitForDestination(event.detail === 0);
       }
       if (depth() > 0) history.back();

@@ -45,17 +45,22 @@
 
   const scrollIntoView = Element.prototype.scrollIntoView;
   Element.prototype.scrollIntoView = function (options) {
-    if (options?.block === "center" && this.matches(".comment") &&
-        this.id === "c-" + currentReply()) {
-      allowTopAlignment(this);
+    let target = this;
+    const linked = this.matches(".comment") && this.id === "c-" + currentReply();
+    if (options?.block === "center" && linked) {
+      // New may have an unread boundary. Exact links and mismatched boundaries
+      // still land on the requested comment, including after late image loads.
+      if (history.state?.dcampPrototypeNewReply === replyId &&
+          this.previousElementSibling?.id === "since-last-visit") {
+        target = this.previousElementSibling;
+      }
+      allowTopAlignment(target);
       options = { ...options, block: "start" };
     }
-    const result = scrollIntoView.call(this, options);
-    if (options?.block === "start" && (this.id === "since-last-visit" ||
-        (this.matches(".comment") && this.id === "c-" + currentReply()))) {
-      if (typeof dcampDiagnostics !== "undefined") {
-        dcampDiagnostics?.landing(this.matches(".comment") ? this : this.nextElementSibling);
-      }
+    const result = scrollIntoView.call(target, options);
+    if (options?.block === "start" && (this.id === "since-last-visit" || linked) &&
+        typeof dcampDiagnostics !== "undefined") {
+      dcampDiagnostics?.landing(linked ? this : this.nextElementSibling);
     }
     return result;
   };

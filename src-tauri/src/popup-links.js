@@ -58,14 +58,8 @@
   document.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0) return;
     const systemBrowser = Boolean(event.target.closest?.(basecampControls));
-    const accountItem = event.target.closest?.("#me-dropdown button");
-    let url = systemBrowser ? "/dcamp/settings" : undefined;
-    if (accountItem) {
-      const label = accountItem.textContent.trim();
-      const translate = text => window.dcampApp?.t?.(text) ?? text;
-      if (label === translate("Go back to /support")) url = "/support/";
-      else if (label === translate("Decent Website")) url = "/";
-    }
+    const accountItem = event.target.closest?.('#me-dropdown a[href="/support/"], #me-dropdown a[href="/"]');
+    const url = systemBrowser ? "/dcamp/settings" : accountItem?.href;
     if (!url) return;
     event.preventDefault();
     event.stopPropagation();

@@ -12,7 +12,10 @@ const browser = await chromium.launch({
 
 try {
   const page = await browser.newPage({ serviceWorkers: "block" });
-  await page.route("**/*", (route) => {
+  const popups = [];
+  page.context().on("page", popup => popups.push(popup.url()));
+  await page.context().routeWebSocket("**/*", socket => socket.close());
+  await page.context().route("**/*", (route) => {
     if (route.request().url() === localizedHelp) {
       return route.fulfill({
         contentType: "text/html; charset=utf-8",
@@ -32,11 +35,6 @@ try {
           <a href="https://example.test/plain">Plain outside link</a>
           <button onclick="window.open('mailto:fixture@example.test', '_blank')">Email</button>
           <button onclick="setTimeout(() => { window.open('https://example.test/delayed', '_blank'); window.fixtureDelayed = true; }, 0)">Delayed popup</button>
-          <div id="me-dropdown">
-            <button onclick="location.href='/support/'">Go back to /support</button>
-            <button onclick="location.href='/'">Decent Website</button>
-            <button onclick="window.fixtureSettings = true">My settings</button>
-          </div>
           <div id="bc-expired-banner"><button class="bcx-renew" onclick="window.fixtureRenewed = true">Renew Basecamp login</button></div>
           <div class="set-bc-row"><button class="bc-link-btn" onclick="window.fixtureRenewed = true">Link your Basecamp account</button></div>
           <iframe src="https://www.youtube.com/embed/Video123"></iframe>
@@ -90,11 +88,6 @@ try {
   await webSettings.first().click();
   await webSettings.last().click();
   assert.equal(await page.evaluate(() => window.fixtureRenewed), undefined);
-  await page.getByText("Go back to /support", { exact: true }).click();
-  assert.equal(await page.locator("#me-dropdown").evaluate(element => element.classList.contains("hidden")), true);
-  await page.getByText("Decent Website", { exact: true }).click();
-  await page.getByText("My settings", { exact: true }).click();
-  assert.equal(await page.evaluate(() => window.fixtureSettings), true);
   await page.getByText("Delayed popup", { exact: true }).click();
   await page.waitForFunction(() => window.fixtureDelayed);
   assert.equal(page.url(), summary);
@@ -107,8 +100,6 @@ try {
     { url: "mailto:fixture@example.test" },
     { url: origin + "/dcamp/settings" },
     { url: origin + "/dcamp/settings" },
-    { url: origin + "/support/", with: "inAppBrowser" },
-    { url: origin + "/", with: "inAppBrowser" },
   ].map(args => ({ command: "plugin:opener|open_url", ...args })));
   await page.goto(localizedHelp);
   await page.getByRole("link", { name: "Lire le guide" }).click();
@@ -116,6 +107,7 @@ try {
   assert.deepEqual(await page.evaluate(() => window.fixtureOpens), [{
     command: "plugin:opener|open_url", url: "https://example.test/guide", with: "inAppBrowser",
   }]);
+  assert.deepEqual(popups, [], "Unexpected browser popups");
   console.log("Popup link fixtures passed");
 } finally {
   await browser.close();

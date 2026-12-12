@@ -12,13 +12,25 @@ struct SharedLink {
     title: Option<String>,
 }
 
+fn bridge() -> Option<&'static AnyClass> {
+    AnyClass::get(c"DcampShareInboxBridge")
+}
+
+pub fn initialization_script() -> &'static str {
+    if bridge().is_some() {
+        include_str!("share-inbox.js")
+    } else {
+        ""
+    }
+}
+
 fn bridge_for<R: Runtime>(webview: &Webview<R>) -> Result<Option<&'static AnyClass>, String> {
     let current = webview.url().map_err(|error| error.to_string())?;
     if !crate::is_dcamp_command_page(&current) {
         return Ok(None);
     }
 
-    Ok(AnyClass::get(c"DcampShareInboxBridge"))
+    Ok(bridge())
 }
 
 #[tauri::command]
