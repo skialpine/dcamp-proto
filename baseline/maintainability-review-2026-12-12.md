@@ -1,5 +1,7 @@
 # dcamp maintainability and bug review · 2026-12-12 · ea9e827
 
+All 15 findings have been addressed in code. See the [verification record and remaining device checks](parity-matrix.md#december-12-maintainability-review-follow-up). The findings below describe the original revision.
+
 **3 High, 7 Medium, 5 Low.** Fix wide DM Back and account navigation first. The biggest simplification is deleting work the current SPA already does, followed by sharing the few navigation rules that have actually drifted.
 
 Reviewed tracked application sources, native bridges, platform project text, scripts, workflows and all 36 test and helper files. Checked package and lock metadata. Treated binary assets, dependency internals and the nine pinned SPA files as inputs. Traced relevant SPA callers against v430. This supersedes the recommendations in the [earlier review](source-quality-review.md) for current planning.
