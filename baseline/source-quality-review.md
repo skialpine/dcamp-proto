@@ -1,5 +1,7 @@
 # Source quality and simplification review
 
+For the current findings, see the [December 12 maintainability and bug review](maintainability-review-2026-12-12.md).
+
 Reviewed commit `822e76faaa4e43fd3b253b4bd14489223798286c` with both repository skills. The largest opportunities are sharing Android and iOS share acceptance, consolidating equivalent native command checks, and centralizing the pinned asset setup used by the offline tests.
 
 ## Reviewed files

@@ -170,6 +170,12 @@ The prototype's `frontend/dcamp-back-navigation.js` saves visible bookmark links
 
 Store the visible bookmark and offset in the Bookmarks history entry. In `viewBookmarks`, restore it after the list renders and focus the matching row with `preventScroll`. Verify browser and in-app Back from a reply opened several screens down. Repeat after removing the saved row and verify that a nearby bookmark is visible.
 
+### Associate the email label with its input
+
+In My settings the visible Email address label does not name the text field. The pinned Settings fixture without the shell fallback found zero textboxes named “Email address” in all three account scenarios. The markup is present in every saved snapshot from v406 through v430. The introduction version is unknown.
+
+In `dcamp.js`, change the Email address label in `viewSettings()` to `<label for="set-email">`. Keep the Change email button separate. Verify that clicking the label focuses the input and that the textbox has the translated accessible name without the prototype overlay, including after reload. No email change is needed.
+
 ## SPA issues
 
 ### Make the conversation list easy to reach on phones
