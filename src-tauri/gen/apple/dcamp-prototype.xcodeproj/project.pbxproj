@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0DCA00000000000000000001 /* BackgroundTasks.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0DCA00000000000000000002 /* BackgroundTasks.framework */; };
+		0DCA00000000000000000003 /* BackgroundTasks.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0DCA00000000000000000002 /* BackgroundTasks.framework */; };
 		22918F40A540CA797F9B6A61 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B5C944B17BD48D59FD96892 /* UIKit.framework */; };
 		26DE9CC76453865BBD0FC919 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B5C944B17BD48D59FD96892 /* UIKit.framework */; };
 		283A91483671BE25655476F0 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79655356670E13704A177648 /* ShareViewController.swift */; };
@@ -129,6 +130,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9604D1500BD93A0D849D5FD5 /* libapp.a in Frameworks */,
+				0DCA00000000000000000003 /* BackgroundTasks.framework in Frameworks */,
 				AA727C9C5DC2ED0EDFCA40FC /* CoreGraphics.framework in Frameworks */,
 				51CF057CB24E294FF5735C05 /* Metal.framework in Frameworks */,
 				E9A5F220B5B569FD674B71B9 /* MetalKit.framework in Frameworks */,
