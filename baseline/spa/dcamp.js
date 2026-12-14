@@ -2082,6 +2082,8 @@
   }
   // hide the filename/size caption Trix adds under image previews (best-effort)
   try { Trix.config.attachments.preview.caption = { name: false, size: false }; } catch (e) {}
+  // Trix previews only gif/png/webp/jpeg inline; add AVIF (incl. animated) so it shows as a picture, not a file chip
+  try { Trix.models.Attachment.previewablePattern = /^image(\/(gif|png|webp|avif|jpe?g)|$)/; } catch (e) {}
 
   // Text colour + highlight: register two custom Trix text attributes that map
   // to inline color / background-color.  activateAttribute(name, value) applies

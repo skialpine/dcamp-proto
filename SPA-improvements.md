@@ -1,6 +1,8 @@
 # dcamp SPA improvements
 
-The proposed code changes describe work for the shared SPA. The backlog was reviewed against JavaScript v430, CSS v257 and the corresponding entry document. All nine published assets were compared by content. The HTML and the two dcamp assets changed. This backlog tracks open SPA work. Completed changes are recorded in Git history. See the [pinned SPA snapshot](baseline/README.md#spa-source-snapshot).
+The proposed code changes describe work for the shared SPA. On December 13, 2026, all 26 entries were reviewed against the [pinned snapshot](baseline/README.md#spa-source-snapshot) of JavaScript v431 and CSS v257. SHA-256 comparison found changes only in the entry document and `dcamp.js`. The HTML adds Open Graph metadata and references v431. The script adds AVIF to Trix's inline preview formats. WebKit and Chromium recognized AVIF as previewable in v431 and as a file in v430. Animated playback and link previews in external clients remain unverified.
+
+No tracked fix was confirmed upstream. The DM read race, unread divider logic and reaction roundup are unchanged. The editor change affects attachment previews only. Existing verification notes and proposed changes still apply. Completed changes are recorded in Git history.
 
 The version notes distinguish the first confirmed bad snapshot from the introduction version. Where earlier snapshots were skipped, the notes give the known range. Items with no verified introduction version omit it.
 
@@ -98,7 +100,7 @@ A later December 12 Mac trace showed a 12.34-second wait from choosing topic 733
 
 #### Proposed code change
 
-In v430 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
+In v431 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
 
 ### Recover thread refresh and session expiry in place
 
@@ -232,7 +234,7 @@ Update `nfySetPip` to use `n > 999 ? "999+" : String(n)`. Keep the exact count i
 
 ### Start at the oldest unread message across threads
 
-The live `dcamp.js` v430 sends forum topics from New to `first_unread_cid` through `nfyHref`. On a normal topic open, `viewMessage` can also use the first reply after the last-visit divider. Ordinary opens in `viewPings.openThread` and `viewChat` scroll to the newest message. With several unread messages, the reader has to scroll back to find where to start.
+The live `dcamp.js` v431 sends forum topics from New to `first_unread_cid` through `nfyHref`. On a normal topic open, `viewMessage` can also use the first reply after the last-visit divider. Ordinary opens in `viewPings.openThread` and `viewChat` scroll to the newest message. With several unread messages, the reader has to scroll back to find where to start.
 
 #### Proposed code change
 
