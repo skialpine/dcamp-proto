@@ -2031,6 +2031,8 @@ body.login-mode #topbar{display:none}
 .msg-detail.cmn-item .content > p.cmn-lead{margin:4px 0 16px}
 .msg-detail.cmn-item .content > p.cmn-btns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
 .msg-detail.cmn-item .content > p.cmn-btns a.btn{text-decoration:none}
+.msg-detail.cmn-item .content > p.cmn-btns .cmn-todo.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.msg-detail.cmn-item .content > p.cmn-installs{margin:-12px 0 18px;font-size:13px;color:var(--muted)}
 .msg-detail.cmn-item .content > p.cmn-foot{margin:22px 0 0}
 .cmn-facts{display:grid;grid-template-columns:max-content 1fr;align-items:baseline;gap:8px 16px;margin:18px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:10px}
 .cmn-facts dt{color:var(--muted);font-size:13px;font-weight:700}

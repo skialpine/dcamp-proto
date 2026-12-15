@@ -1,8 +1,8 @@
 # dcamp SPA improvements
 
-The proposed code changes describe work for the shared SPA. On December 13, 2026, all 26 entries were reviewed against the [pinned snapshot](baseline/README.md#spa-source-snapshot) of JavaScript v431 and CSS v257. SHA-256 comparison found changes only in the entry document and `dcamp.js`. The HTML adds Open Graph metadata and references v431. The script adds AVIF to Trix's inline preview formats. WebKit and Chromium recognized AVIF as previewable in v431 and as a file in v430. Animated playback and link previews in external clients remain unverified.
+On December 15, 2026, all 26 existing entries were reviewed against the [pinned snapshot](baseline/README.md#spa-source-snapshot). The version labels stayed at JavaScript v431 and CSS v257. SHA-256 comparison with December 13 found changes only in `dcamp.js` and `dcamp.css`, limited to Commons item actions, installation instructions and styling. The other seven files matched.
 
-No tracked fix was confirmed upstream. The DM read race, unread divider logic and reaction roundup are unchanged. The editor change affects attachment previews only. Existing verification notes and proposed changes still apply. Completed changes are recorded in Git history.
+No existing backlog fix was confirmed upstream. The DM read race, unread divider logic and reaction roundup are unchanged. Existing proposals and verification notes still apply. An offline compact-width fixture verified adding and removing a to-do, both installation queues' pending labels and instructions, and the My to-do list link destination. Live queue persistence, plugin handoff and installation remain unverified. One new wording issue is recorded below.
 
 The version notes distinguish the first confirmed bad snapshot from the introduction version. Where earlier snapshots were skipped, the notes give the known range. Items with no verified introduction version omit it.
 
@@ -205,6 +205,12 @@ In My settings the visible Email address label does not name the text field. The
 In `dcamp.js`, change the Email address label in `viewSettings()` to `<label for="set-email">`. Keep the Change email button separate. Verify that clicking the label focuses the input and that the textbox has the translated accessible name without the prototype overlay, including after reload. No email change is needed.
 
 ## SPA issues
+
+### Match the de1app installation instructions to the skin count
+
+First observed in the December 15 JavaScript v431 snapshot. The December 13 v431 snapshot lacked these controls. With `de1app_skins: 2`, the button offers multiple skins but the pending note promises to install “this skin” and switch to “it”.
+
+Pass `d.de1app_skins` from `commonsItemParts` to `commonsDe1appNote` in `dcamp.js`. Use localized plural instructions for multiple skins and describe switching only when supported. Verify the note after queuing and reloading single and multiple skins, and confirm that removing the item clears it.
 
 ### Reduce the cost of opening a single unread reply in a long topic
 

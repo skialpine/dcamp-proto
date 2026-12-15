@@ -10424,6 +10424,21 @@
     setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Commons"), href: "#/commons" },
       { label: commonsKindLabel(it.kind), href: "#/commons/" + commonsPlural(it.kind) }, { label: it.title }]);
   }
+  function commonsTodoLabel(on, decaid, de1app) {
+    // de1app: how many skins the de1app installs from it (lib/commons_installs.tcl commons_de1app_button)
+    if (de1app) return on ? ic("square-check") + " " + esc(t("Waiting for the de1app")) : ic("download") + " " + esc(t(de1app > 1 ? "Install these skins in the de1app" : "Install this skin in the de1app"));
+    if (decaid) return on ? ic("square-check") + " " + esc(t("Waiting for Decaid")) : ic("download") + " " + esc(t("Install this skin in Decaid"));
+    return on ? ic("square-check") + " " + esc(t("On my to-do list")) : ic("square-plus") + " " + esc(t("To-do"));
+  }
+  // a skin Decaid installs, once it's on the list: what happens next
+  function commonsDecaidNote(d) {
+    return '<p class="cmn-decaid-note" style="margin:8px 0 12px;padding:10px 12px;border-radius:8px;background:var(--bg2,#f6f5f2)">' + esc(t("The next time you start Decaid, this skin will be installed.")) + " " +
+      esc(t("Note: you need to be running the %s in Decaid for that to work.")).replace("%s", '<a href="' + esc(d.decaid_plugin) + '" target="_blank" rel="noopener">' + esc(t("Decent Commons plugin")) + "</a>") + "</p>";
+  }
+  function commonsDe1appNote() {
+    return '<p class="cmn-decaid-note" style="margin:8px 0 12px;padding:10px 12px;border-radius:8px;background:var(--bg2,#f6f5f2)">' + esc(t("The next time you start the de1app, it will ask you to install this skin, and then offer to switch to it.")) + " " +
+      esc(t("Note: the de1app needs to be signed in to your Decent account, and running its Decent Commons extension (built into new versions of the de1app, and turned on by default).")) + "</p>";
+  }
   // A Commons item (commons_item's answer) as page parts: head (icon + title),
   // byline and content.  Used on its own, and by viewMessage as the body of the
   // item's discussion thread.
@@ -10439,9 +10454,16 @@
     var body = '<div class="cmn-photo-slot"></div><p class="cmn-lead">' + esc(it.summary) + "</p>";
     var verbs = { app: "Get the app", web: "Visit the website", skin: "Get the skin", extension: "Get the extension", profile: "Get the profile", shot: "See the shot", print: "Read more", accessory: "Buy from the maker", mod: "See how it's done" };
     // the main link, then the other links (App Store, source code...) as buttons beside it
-    var btns = (it.url ? '<a class="btn primary" href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(t(verbs[it.kind] || "Open")) + " " + ic("arrow-up-right-from-square") + "</a>" : "") +
+    // a skin Decaid installs gets "Install this skin in Decaid" instead of "Get the skin" (lib/commons_installs.tcl)
+    var appskin = d.decaid || d.de1app_skins > 0;
+    var appNote = function () { return d.decaid ? commonsDecaidNote(d) : commonsDe1appNote(); };
+    var btns = (it.url && !appskin ? '<a class="btn primary" href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(t(verbs[it.kind] || "Open")) + " " + ic("arrow-up-right-from-square") + "</a>" : "") +
       (it.links || []).map(function (l) { return '<a class="btn" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + "</a>"; }).join("");
+    // To-do: the member's apps install it next time they start (lib/commons_installs.tcl)
+    if (d.signed_in) btns += '<button type="button" class="btn cmn-todo' + (appskin && d.todo !== "pending" ? " primary" : "") + (d.todo === "pending" ? " on" : "") + '">' + commonsTodoLabel(d.todo === "pending", d.decaid, d.de1app_skins) + "</button>";
     if (btns) body += '<p class="cmn-btns">' + btns + "</p>";
+    if (appskin) body += '<div class="cmn-decaid-slot">' + (d.todo === "pending" ? appNote() : "") + "</div>";
+    if (d.signed_in && it.install && it.install.length) body += '<p class="cmn-installs">' + esc(t("Installs from")) + " " + esc(it.install.map(function (x) { return x.app === "de1app" ? "the de1app" : x.app; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(", ")) + ' · <a href="/commons/todo" target="_blank" rel="noopener">' + esc(t("My to-do list")) + "</a></p>";
     body += d.description_html || "";
     if (it.shot && it.shot.web_url) body += '<p><a href="' + esc(it.shot.web_url) + '" target="_blank">' + esc(t("See the full shot chart")) + " →</a></p>";
     var facts = [];
@@ -10467,6 +10489,16 @@
     body += '<p class="cmn-foot">' + (d.edit_url ? esc(t("Admin")) + ": " : "") + '<a href="' + esc(it.web_url) + '" target="_blank" rel="noopener">' + esc(t("Public page")) + " →</a>" +
       (d.edit_url ? ' · <a href="' + esc(d.edit_url) + '" target="_blank">' + esc(t("Edit")) + "</a>" : "") + "</p>";
     var content = el('<div class="content">' + body + "</div>");
+    var todoBtn = content.querySelector(".cmn-todo");
+    if (todoBtn) todoBtn.addEventListener("click", function () {
+      var on = !todoBtn.classList.contains("on");
+      todoBtn.disabled = true;
+      api("commons_todo", { slug: it.slug, on: on ? 1 : 0 }, "POST").then(function (r) {
+        todoBtn.classList.toggle("on", r.todo === "pending");
+        todoBtn.innerHTML = commonsTodoLabel(r.todo === "pending", d.decaid, d.de1app_skins);
+        if (appskin) { todoBtn.classList.toggle("primary", r.todo !== "pending"); var ns = content.querySelector(".cmn-decaid-slot"); if (ns) ns.innerHTML = r.todo === "pending" ? appNote() : ""; }
+      }).catch(showError).then(function () { todoBtn.disabled = false; });
+    });
     var slot = content.querySelector(".cmn-photo-slot");
     // a video plays in the entry; its own thumbnail (…-video.jpg) isn't repeated as a photo
     if (it.video && it.video.youtube) {
