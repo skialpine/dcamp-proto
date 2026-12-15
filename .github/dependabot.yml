@@ -1,0 +1,39 @@
+version: 2
+# Check every day, including weekends.
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "cron"
+      cronjob: "0 6 * * *"
+      timezone: "America/Denver"
+    groups:
+      npm-updates:
+        patterns: ["*"]
+  - package-ecosystem: "cargo"
+    directory: "/src-tauri"
+    schedule:
+      interval: "cron"
+      cronjob: "0 6 * * *"
+      timezone: "America/Denver"
+    groups:
+      cargo-updates:
+        patterns: ["*"]
+  - package-ecosystem: "gradle"
+    directory: "/src-tauri/gen/android"
+    schedule:
+      interval: "cron"
+      cronjob: "0 6 * * *"
+      timezone: "America/Denver"
+    groups:
+      gradle-updates:
+        patterns: ["*"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "cron"
+      cronjob: "0 6 * * *"
+      timezone: "America/Denver"
+    groups:
+      github-actions-updates:
+        patterns: ["*"]
