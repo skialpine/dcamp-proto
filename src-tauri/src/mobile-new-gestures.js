@@ -175,3 +175,79 @@
     event.stopImmediatePropagation();
   }, true);
 })();
+
+// Keep the SPA's own row actions. They update New and clear linked mentions
+// before routing to the unread reply, even after Home replaces the list.
+function dcampInstallTopicSwipe(prepareNew) {
+  if (!dcampForumPage) return null;
+  const threshold = 75;
+  let topics = [];
+  let swipe;
+  const controls = "input, textarea, select, button, trix-editor, [contenteditable], video, audio, iframe";
+  function nextTopic() {
+    const current = history.state?.dcampPrototypeNewTopic;
+    if (!current || !window.getSelection()?.isCollapsed ||
+        document.activeElement?.matches(controls) ||
+        document.querySelector("dialog[open], #modal-overlay:not(.hidden), #lightbox:not(.hidden), .dc-pop, .am-list:not(.hidden)")) return;
+    const index = topics.findIndex(link => link.hash === current);
+    return index < 0 ? null : topics[index + 1];
+  }
+
+  function reset() {
+    swipe?.hint?.remove();
+    swipe = null;
+  }
+
+  document.addEventListener("touchstart", event => {
+    reset();
+    const touch = event.touches[0];
+    if (event.touches.length !== 1 || touch.clientX < 25 || touch.clientX > innerWidth - 25 ||
+        !event.target.closest?.("#app .msg-detail, #app .comment") ||
+        event.target.closest(controls)) return;
+    const next = nextTopic();
+    if (!next || event.composedPath().some(node => node instanceof HTMLElement &&
+        node.scrollWidth > node.clientWidth && /^(auto|scroll)$/.test(getComputedStyle(node).overflowX))) return;
+    swipe = { next, x: touch.clientX, y: touch.clientY };
+  }, { passive: true });
+
+  document.addEventListener("touchmove", event => {
+    if (!swipe) return;
+    const touch = event.touches[0];
+    if (event.touches.length !== 1) return reset();
+    const dx = swipe.x - touch.clientX;
+    const dy = Math.abs(touch.clientY - swipe.y);
+    if (dx < -10 || dy > 40 || (dy > 10 && dy >= dx)) return reset();
+    if (dx < 10 || dx <= dy) return;
+    if (event.cancelable) event.preventDefault();
+    if (!swipe.hint) {
+      const hint = document.createElement("div");
+      const title = swipe.next.querySelector(".act-title")?.textContent || "";
+      hint.textContent = window.dcampApp.t("Next") + " › " + title;
+      hint.style.cssText = "position:fixed;right:1rem;top:45%;z-index:10000;max-width:75vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.6rem 1rem;background:#245831;color:white;border-radius:1rem;pointer-events:none";
+      document.body.append(hint);
+      swipe.hint = hint;
+    }
+    swipe.hint.style.opacity = dx >= threshold ? "1" : ".65";
+  }, { passive: false });
+  document.addEventListener("touchcancel", reset, { passive: true });
+  document.addEventListener("touchend", event => {
+    const start = swipe;
+    reset();
+    if (!start || event.touches.length || event.changedTouches.length !== 1) return;
+    const touch = event.changedTouches[0];
+    if (start.x - touch.clientX < threshold || Math.abs(touch.clientY - start.y) > 40 ||
+        start.next !== nextTopic()) return;
+    event.preventDefault();
+    prepareNew(start.next);
+    start.next.click();
+  }, { passive: false });
+
+  return link => {
+    if (link.isConnected) {
+      const list = link.closest(".nfy-list");
+      const selector = '.nfy-row[data-id^="t"]:not([data-dcamp-read-pending]) .nfy-a[href^="#/message/"]';
+      topics = list ? [...list.querySelectorAll(selector)] : [];
+    }
+    return topics.includes(link) ? link.hash : null;
+  };
+}

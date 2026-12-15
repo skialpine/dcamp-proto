@@ -50,7 +50,14 @@
   document.addEventListener("click", event => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest?.("#dc-sidebar .nfy-docked .nfy-a, #app .home-summary .nfy-a");
-    if (!link) return;
+    if (link) prepareNew(link);
+  }, true);
+
+  // Only the native mobile bundle supplies this gesture.
+  const captureTopic = typeof dcampInstallTopicSwipe === "function"
+    ? dcampInstallTopicSwipe(prepareNew) : null;
+
+  function prepareNew(link) {
     const href = link.getAttribute("href");
     if (!href) return;
     const docked = !!link.closest("#dc-sidebar");
@@ -59,11 +66,12 @@
     openingNew = {
       path: window.dcampApp?.path?.(href),
       docked,
+      topic: !docked && captureTopic?.(link),
       position: docked ? null : listPosition(),
       reply: href.match(/^#\/message\/\d+\?c=(\d+)$/)?.[1],
     };
     setTimeout(() => { openingNew = undefined; }, 0);
-  }, true);
+  }
 
   function waitForDestination(restoreFocus = false) {
     const app = document.getElementById("app");
@@ -231,6 +239,9 @@
       const sameEntry = !step && (destination.href === location.href ||
         (previousReply && destination.pathname.startsWith("/dcamp/commons/") &&
           destination.searchParams.get("c") === previousReply));
+      const topic = fromNew ? openingNew.topic : sameEntry && history.state?.dcampPrototypeNewTopic;
+      if (topic) nextState.dcampPrototypeNewTopic = topic;
+      else delete nextState.dcampPrototypeNewTopic;
       const reply = fromNew ? openingNew.reply : sameEntry && previousReply;
       if (reply) nextState.dcampPrototypeNewReply = reply;
       else delete nextState.dcampPrototypeNewReply;

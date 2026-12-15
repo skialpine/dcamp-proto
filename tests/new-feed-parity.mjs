@@ -83,7 +83,6 @@ try {
   page.on("pageerror", (error) => pageErrors.push(error.message));
   if (!native) {
     await page.addInitScript({ path: "frontend/dcamp-new-undo.js" });
-    await page.addInitScript({ path: "frontend/dcamp-back-navigation.js" });
     const diagnostics = readFileSync("src-tauri/src/diagnostics.js", "utf8");
     const anchors = readFileSync("frontend/dcamp-reply-anchor.js", "utf8");
     await page.addInitScript({ content: `
@@ -93,6 +92,9 @@ try {
         return true;
       } };
       const dcampForumPage = true;
+      const dcampNewIos = true;
+      ${readFileSync("frontend/dcamp-back-navigation.js", "utf8")}
+      ${readFileSync("src-tauri/src/mobile-new-gestures.js", "utf8")}
       ${diagnostics}
       ${readFileSync("src-tauri/src/thread-load-retry.js", "utf8")}
       ${anchors}
@@ -375,6 +377,41 @@ try {
     `${topic.mid}:${topic.latest_at}`));
   await expect(second).toHaveCount(0);
   if (!native) {
+    await page.setViewportSize({ width: 390, height: 820 });
+    await page.goto(origin + homePath);
+    await newButton.click();
+    await rows.nth(2).locator(".nfy-a").click();
+    await expect(page.locator("#c-202.flash")).toBeInViewport();
+    const swipe = (x, y) => page.locator("#c-202").evaluate((target, [x, y]) => {
+      for (const type of ["touchstart", "touchmove", "touchend"]) {
+        const point = type === "touchstart" ? { clientX: 300, clientY: 180 } : { clientX: x, clientY: y };
+        target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+          touches: type === "touchend" ? [] : [point], changedTouches: [point],
+        }));
+      }
+    }, [x, y]);
+    await swipe(190, 340);
+    await expect(page).toHaveURL(/commons.*fixture/);
+    if (browser.browserType().name() === "chromium") {
+      const input = await page.context().newCDPSession(page);
+      const box = await page.locator("#c-202").boundingBox();
+      const send = (type, x) => input.send("Input.dispatchTouchEvent", {
+        type, touchPoints: x ? [{ x, y: box.y + 20 }] : [],
+      });
+      await send("touchStart", 290);
+      await send("touchMove", 250);
+      await send("touchMove", 130);
+      await expect(page.getByText("Next › " + topics[3].subject)).toBeVisible();
+      await send("touchEnd");
+      await input.detach();
+    } else {
+      await swipe(120, 190);
+    }
+    await expect(page.locator("#c-203.flash")).toBeInViewport();
+    assert.equal(await page.evaluate(() => history.state.dcampPrototypeNewReply), "203");
+    await page.goBack();
+    await expect(page).toHaveURL(/commons.*fixture/);
+
     await page.setViewportSize({ width: 1100, height: 820 });
     apiFixtures.activity_feed.items = [{
       kind: "comment_followed", created_at: snapshot, actor: author, subject: "Fixture activity",
