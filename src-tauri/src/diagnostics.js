@@ -379,6 +379,9 @@ const dcampDiagnostics = (() => {
 
   return {
     observeApi, observeJson,
+    topicSwipe(swipe) {
+      if (enabled) record("topic_swipe", { topic: id(window.dcampApp?.state().msg_id), swipe });
+    },
     landing(reply, redirected) {
       if (enabled) sample("landing", reply, { redirected });
     },

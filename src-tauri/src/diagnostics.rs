@@ -29,6 +29,7 @@ enum Route {
 enum EventKind {
     Open,
     NewTopic,
+    TopicSwipe,
     ThreadRequest,
     ThreadResponse,
     Divider,
@@ -69,6 +70,16 @@ enum ScrollMethod {
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
+enum Swipe {
+    Advance,
+    Short,
+    Cancelled,
+    Changed,
+    Unavailable,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
 enum Input {
     Wheel,
     Touch,
@@ -102,6 +113,8 @@ struct Event {
     visible_reply: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     input: Option<Input>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    swipe: Option<Swipe>,
     #[serde(skip_serializing_if = "Option::is_none")]
     input_age_ms: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]

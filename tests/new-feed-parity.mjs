@@ -132,9 +132,10 @@ try {
       if (action === "new_for_you" && params.limit === "32" && holdReturnRefresh) {
         await returnRefresh.promise;
       }
-      const dockTopic = topics.slice(2, 4).find(topic =>
+      const dockTopic = topics.slice(2, 10).find(topic =>
         params.id === String(topic.mid) && params.c === String(topic.first_unread_cid));
       const data = action === "new_for_you" ? newFeed(params) :
+        action === "resolve_msg" && params.slug === topics[8].slug ? { id: topics[8].mid } :
         action === "message" && dockTopic ? {
           message: { id: dockTopic.mid, project_id: forum.id, slug: dockTopic.slug, author,
             subject: dockTopic.subject, body: "<p>Docked topic body</p>", created_at: snapshot },
@@ -380,9 +381,11 @@ try {
     await page.setViewportSize({ width: 390, height: 820 });
     await page.goto(origin + homePath);
     await newButton.click();
-    await rows.nth(2).locator(".nfy-a").click();
-    await expect(page.locator("#c-202.flash")).toBeInViewport();
-    const swipe = (x, y) => page.locator("#c-202").evaluate((target, [x, y]) => {
+    // Use separate topics so the SPA's saved reading anchors don't affect
+    // the fresh unread landing in the docked fixture below.
+    await rows.nth(6).locator(".nfy-a").click();
+    await expect(page.locator("#c-206.flash")).toBeInViewport();
+    const swipe = (x, y, selector = "#c-206") => page.locator(selector).evaluate((target, [x, y]) => {
       for (const type of ["touchstart", "touchmove", "touchend"]) {
         const point = type === "touchstart" ? { clientX: 300, clientY: 180 } : { clientX: x, clientY: y };
         target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
@@ -394,10 +397,10 @@ try {
     await swipe(250, 180);
     await expect(page.locator(".dcamp-next-topic")).toHaveCount(0);
     await expect(page.locator("#app")).toHaveCSS("translate", "none");
-    await expect(page).toHaveURL(/commons.*fixture/);
+    await expect(page).toHaveURL(/fixture-topic-7\/206$/);
     if (browser.browserType().name() === "chromium") {
       const input = await page.context().newCDPSession(page);
-      const box = await page.locator("#c-202").boundingBox();
+      const box = await page.locator("#c-206").boundingBox();
       const send = (type, x) => input.send("Input.dispatchTouchEvent", {
         type, touchPoints: x ? [{ x, y: box.y + 20 }] : [],
       });
@@ -408,16 +411,24 @@ try {
       await send("touchMove", 130);
       await expect(preview).toHaveCSS("translate", "230px");
       await expect(page.locator("#app")).toHaveCSS("translate", "-40px");
-      await expect(page.getByText("Next › " + topics[3].subject)).toBeVisible();
+      await expect(page.getByText("Next › " + topics[7].subject)).toBeVisible();
       await send("touchEnd");
       await input.detach();
     } else {
       await swipe(120, 190);
     }
-    await expect(page.locator("#c-203.flash")).toBeInViewport();
-    assert.equal(await page.evaluate(() => history.state.dcampPrototypeNewReply), "203");
+    await expect(page.locator("#c-207.flash")).toBeInViewport();
+    assert.equal(await page.evaluate(() => history.state.dcampPrototypeNewReply), "207");
+    // Keep advancing across the divider and the blank reading space below
+    // short replies. A thumb naturally arcs down during a long swipe.
+    await swipe(100, 240, "#since-last-visit");
+    await expect(page.locator("#c-208.flash")).toBeInViewport();
+    await swipe(120, 190, "#app");
+    await expect(page.locator("#c-209.flash")).toBeInViewport();
+    assert.deepEqual(await page.evaluate(() => window.fixtureDiagnostics
+      .filter(e => e.kind === "topic_swipe").map(e => e.swipe)), ["short", "advance", "advance", "advance"]);
     await page.goBack();
-    await expect(page).toHaveURL(/commons.*fixture/);
+    await expect(page.locator("#c-208.flash")).toBeInViewport();
 
     await page.setViewportSize({ width: 1100, height: 820 });
     apiFixtures.activity_feed.items = [{

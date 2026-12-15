@@ -183,11 +183,15 @@ function dcampInstallTopicSwipe(prepareNew) {
   const threshold = 75;
   let topics = [];
   let swipe;
-  const controls = "input, textarea, select, button, trix-editor, [contenteditable], video, audio, iframe";
+  const editors = "input, textarea, select, trix-editor, [contenteditable]";
+  const controls = editors + ", button, video, audio, iframe, .composer, .gutter-handle";
+  function trace(outcome) {
+    if (typeof dcampDiagnostics !== "undefined") dcampDiagnostics?.topicSwipe(outcome);
+  }
   function nextTopic() {
     const current = history.state?.dcampPrototypeNewTopic;
     if (!current || !window.getSelection()?.isCollapsed ||
-        document.activeElement?.matches(controls) ||
+        document.activeElement?.matches(editors) ||
         document.querySelector("dialog[open], #modal-overlay:not(.hidden), #lightbox:not(.hidden), .dc-pop, .am-list:not(.hidden)")) return;
     const index = topics.findIndex(link => link.hash === current);
     return index < 0 ? null : topics[index + 1];
@@ -233,7 +237,9 @@ function dcampInstallTopicSwipe(prepareNew) {
     function finish() {
       settling = false;
       pane?.remove();
-      if (!advance || next !== nextTopic()) return;
+      if (!advance) return;
+      if (next !== nextTopic()) return trace("changed");
+      trace("advance");
       prepareNew(next);
       next.click();
       // Keep the preview in place while the SPA fetches the new thread.
@@ -262,23 +268,33 @@ function dcampInstallTopicSwipe(prepareNew) {
     settle();
     if (settling) return;
     const touch = event.touches[0];
-    if (event.touches.length !== 1 || touch.clientX < 25 || touch.clientX > innerWidth - 25 ||
-        !event.target.closest?.("#app .msg-detail, #app .comment") ||
-        event.target.closest(controls)) return;
-    const next = nextTopic();
-    if (!next || event.composedPath().some(node => node instanceof HTMLElement &&
+    if (event.touches.length !== 1 || touch.clientX < 25 || !history.state?.dcampPrototypeNewTopic) return;
+    // The divider, margins and alignment spacer below a short last reply
+    // are all part of the reading surface. Leave editors and carousels alone.
+    const app = event.target.closest?.("#app");
+    if (!app?.querySelector(".msg-detail") || event.target.closest(controls)) return;
+    if (event.composedPath().some(node => node instanceof HTMLElement &&
         node.scrollWidth > node.clientWidth && /^(auto|scroll)$/.test(getComputedStyle(node).overflowX))) return;
-    swipe = { next, app: document.getElementById("app"), x: touch.clientX, y: touch.clientY };
+    swipe = { next: nextTopic(), app, x: touch.clientX, y: touch.clientY };
   }, { passive: true });
 
   document.addEventListener("touchmove", event => {
     if (!swipe) return;
-    const touch = event.touches[0];
     if (event.touches.length !== 1) return settle();
+    const touch = event.touches[0];
     const dx = swipe.x - touch.clientX;
     const dy = Math.abs(touch.clientY - swipe.y);
-    if (dx < -10 || dy > 40 || (dy > 10 && dy >= dx)) return settle();
-    if (!swipe.pane && (dx < 10 || dx <= dy)) return;
+    // Lock the axis early, before WebKit takes the gesture for scrolling.
+    // Once horizontal, a thumb can travel in an arc without cancelling.
+    if (!swipe.horizontal) {
+      if (Math.max(Math.abs(dx), dy) < 5) return;
+      if (dx <= dy) return settle();
+      if (!swipe.next) {
+        trace("unavailable");
+        return settle();
+      }
+      swipe.horizontal = true;
+    }
     if (event.cancelable) event.preventDefault();
     if (reduced.matches) return;
     swipe.pane ??= preview(swipe.next);
@@ -286,13 +302,19 @@ function dcampInstallTopicSwipe(prepareNew) {
     swipe.pane.style.translate = `${innerWidth - distance}px`;
     swipe.app.style.translate = `${-distance / 4}px`;
   }, { passive: false });
-  document.addEventListener("touchcancel", () => settle(), { passive: true });
+  document.addEventListener("touchcancel", () => {
+    if (swipe) trace("cancelled");
+    settle();
+  }, { passive: true });
   document.addEventListener("touchend", event => {
     if (!swipe) return;
     if (event.touches.length || event.changedTouches.length !== 1) return settle();
     const touch = event.changedTouches[0];
-    const advance = swipe.x - touch.clientX >= threshold && Math.abs(touch.clientY - swipe.y) <= 40;
+    const dx = swipe.x - touch.clientX;
+    const dy = Math.abs(touch.clientY - swipe.y);
+    const advance = !!swipe.next && dx >= threshold && dx > dy * 1.5;
     if (advance) event.preventDefault();
+    else if (swipe.horizontal) trace("short");
     settle(advance);
   }, { passive: false });
 
