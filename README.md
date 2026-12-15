@@ -2,6 +2,40 @@
 
 The first Tauri shell loads the existing dcamp SPA from `https://decentespresso.com/dcamp/`. It uses a distinct bundle identifier and keeps same-origin navigation in the webview. The [baseline](baseline/README.md) contains a readable snapshot and references for the member-facing parity audit.
 
+## Using dcamp on iOS and Android
+
+### Read New one topic at a time
+
+1. Open **Home → New** and tap a topic in the inline list.
+2. Swipe left across the reading area, starting inside the screen edge. The next topic slides in under your finger. Drag back or release early to cancel without marking it read.
+3. Complete the swipe to open the next loaded topic at the unread reply supplied by New. The gesture follows the order you saw in New and skips direct messages and reaction summaries. At the end of the loaded topics, return to New to load more.
+4. Use **Back** to revisit the previous topic. On a phone, opening **Direct Messages** also starts with the conversation list, and Back returns to that list. Wider layouts can show the list beside the conversation.
+
+The topic swipe works across posts, replies, the unread divider and the space below the last reply. Editors, media controls and horizontally scrolling content keep their own gestures. With Reduce Motion enabled, the topic opens without the slide.
+
+### Shared mobile controls
+
+- **Mark read** — Swipe left on a row in **New** to mark it read. Tap **Undo** to restore it. Inside a topic the same swipe advances to the next topic.
+- **Refresh** — Pull down at the top of the page. The app uses the current view’s refresh action where available and avoids reloading over an active editor or unsent draft.
+- **Text size** — Open **My settings → Text size** to follow the system or choose a size for this device. Changes apply without reopening the page.
+- **Sharing** — Use a topic or reply’s Share action to open the system share sheet. When sharing a link into dcamp, choose a conversation and review the draft before tapping **Send**.
+- **Notifications** — Turn on **My settings → Enable device notifications** and grant system permission. Standard builds request background checks about every 15 minutes. The OS controls delivery timing. See [notification setup](REMOTE-NOTIFICATIONS.md) for push deployment requirements.
+- **Updates** — Open the account menu and choose **Check for update**. GitHub’s unsigned mobile packages need signing before installation.
+
+### iPhone and iPad
+
+- Swipe from the left edge for Back or the right edge for Forward when history is available. Pull down to refresh with the iOS refresh control.
+- **Follow iOS** tracks Dynamic Type. A compact iPhone hides the docked sidebar. A wide iPad can keep New beside the current topic.
+- Leave Background App Refresh enabled for notification checks. Incoming shares require the [iOS Share extension](#ios-share-sheet-intake).
+- If the page is blank or stops responding when you return or pull down, choose **Keep waiting** or **Reopen**. Reopening can discard unsaved changes.
+
+### Android
+
+- Use system Back or an edge gesture to close the keyboard or a dialog before navigating back. Android 14 and later can show predictive Back progress. Start a next-topic swipe inside the right edge to avoid system Back.
+- You can also long-press a **New** row and choose **Mark read**.
+- **Follow Android** tracks system font size. Share a link from another app by choosing dcamp in the Android share sheet.
+- WorkManager checks for notifications when connected. Android notification channels let you manage direct messages, mentions, replies and other activity separately.
+
 ## iOS simulator build
 
 Install Node, Rust and its Apple targets, Xcode with an iOS simulator runtime, XcodeGen, and CocoaPods. Ensure `cargo`, `rustc`, and `npm` are on the build environment’s PATH.
@@ -64,13 +98,7 @@ For Android, configure the Android SDK, NDK, JDK, and the Rust Android target, t
 npm run tauri -- android build --debug --apk --target aarch64
 ```
 
-## iOS text size
-
-The installed iOS app follows the effective system preferred text size by default. In **My settings → Text size**, choose a device-local override or return to **Follow iOS**. The bridge adjusts the hosted page without recreating the editor or changing the production SPA.
-
-## Android text size and emulator checks
-
-Android follows the system font size by default. In **My settings → Text size**, choose a size for dcamp or select **Follow Android** to restore system control. This preference stays on the device.
+## Android emulator checks
 
 The Search, New, Bookmarks, forum filter, Settings, attachment, chat, and DM fixtures can also run in an installed debug APK on a dedicated Android emulator. Start dcamp and wait for the hosted sign-in screen. Forward the app's WebView debug socket and run one fixture at a time.
 
@@ -113,6 +141,7 @@ Turn on **Diagnostic logging** in dcamp Settings before opening New. After a jum
 
 Within a session, use `sequence` for order and `elapsedMs` for timing. Compare the requested `new_topic` reply with `landing.reply` and `unreadReply`. A true `redirected` means the app aligned the matching divider. Compare `dividerTop` or `replyTop` with `toolbarBottom`. When available, `visibleReply` identifies the comment just under the toolbar.
 
+- `topic_swipe` records an attempted mobile advance, a short or canceled gesture, a changed destination, or an unavailable next topic. Compare an advance with the following thread request to verify navigation.
 - `scroll_call` captures the offset before and immediately after a scripted scroll. `source` identifies a recognized SPA script or named app correction for images, scaling or refresh. Unrecognized callers remain unknown. Smooth scrolling may continue after the call.
 - `scroll_start`, `scroll_jump` (at least half a viewport between events, rate limited) and `scroll_idle` capture movement even without a recognized call. `inputAgeMs` shows how recently the last trusted input occurred. A pointer press alone does not establish that the reader scrolled.
 - Compare `scrollY + dividerTop` on either side of a jump. A stable sum means the divider stayed in place in the document. A changing sum indicates layout movement or a replaced divider. Check image, resize and thread events nearby. A missing call alone cannot prove a WebView bug. History restoration, focus, direct scroll position assignments and browser anchoring can move the viewport without a traced call.

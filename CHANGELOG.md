@@ -1,5 +1,21 @@
 # dcamp Prototype changelog
 
+## [0.1.0]
+
+### Major changes
+
+- Swipe left inside a topic opened from New on iPhone, iPad and Android to preview the next loaded topic and open its unread reply. Release early to cancel.
+- Swipe left on a New list row to mark it read and tap Undo to restore it. Android also supports long-press.
+- Enable a device-local diagnostic log in Settings to investigate navigation, unread dividers, scroll jumps and swipe outcomes.
+- Refresh the browser export and offline fixtures to the hosted v431 script and v257 stylesheet.
+
+### Bug fixes
+
+- Keep New and linked replies in view while images and scaled text settle.
+- Restore Back to the conversation list on compact screens and improve account navigation and notification refresh.
+- Offer a recovery prompt on iPhone and iPad when the page is empty or stops responding on return or pull-to-refresh.
+- Keep Android notification callbacks compatible with Tauri’s JNI bridge.
+
 ## [0.1.0-beta.5]
 
 ### Major changes

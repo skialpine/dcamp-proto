@@ -310,3 +310,8 @@ All 15 items in the [review](maintainability-review-2026-12-12.md) have implemen
 
 - READ-06. Intercepted New captured a missing feed reply alongside a returned unread boundary, divider insertion, scroll request and divider removal. All 55 standard browser tests and six Rust tests passed. The additional WebKit run passed the new assertions and reported the tracked ResizeObserver warning at the final page-error check.
 - Signed builds installed on Mac and iPhone. Mac startup and signature verified. Live Mac traces for two topics with 1,348 and 110 returned replies agreed across feed, clicked link, thread request, response boundary and mounted divider. Both settled at 74 pixels with the toolbar ending at 65. The locked iPhone prevented launch verification. Still pending, capture a live open where the visible divider is missed.
+
+### December 15 · v0.1.0 mobile gestures
+
+- READ-06 / NAV-01. The user confirmed improved next-topic swiping on iPhone. On an Android API 36 emulator, the installed app with intercepted New data accepted a row swipe and Undo, then three consecutive left swipes to the expected unread replies. System Back returned to the preceding reply. No production messages or read actions were sent.
+- Shared gesture checks cover cancellation and Android long-press. A physical Android check of the gesture near the system Back edge remains pending.

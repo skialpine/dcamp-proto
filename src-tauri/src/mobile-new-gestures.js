@@ -7,29 +7,27 @@
   let menu;
   const finishing = new WeakSet();
 
-  if (dcampNewIos) {
-    document.addEventListener("DOMContentLoaded", () => {
-      const style = document.createElement("style");
-      style.textContent = `
-        .nfy-out .nfy-list { overflow-x: clip; }
-        .nfy-out .nfy-row { position: relative; touch-action: pan-y pinch-zoom; }
-        .dcamp-new-swipe-label {
-          position: absolute;
-          inset-block: 0;
-          inset-inline-start: 100%;
-          inline-size: 100%;
-          display: flex;
-          align-items: center;
-          padding-inline-start: .5rem;
-          color: white;
-          background: #2e713f;
-          font-weight: 600;
-          pointer-events: none;
-        }
-      `;
-      document.head.append(style);
-    }, { once: true });
-  }
+  document.addEventListener("DOMContentLoaded", () => {
+    const style = document.createElement("style");
+    style.textContent = `
+      .nfy-out .nfy-list { overflow-x: clip; }
+      .nfy-out .nfy-row { position: relative; touch-action: pan-y pinch-zoom; }
+      .dcamp-new-swipe-label {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 100%;
+        inline-size: 100%;
+        display: flex;
+        align-items: center;
+        padding-inline-start: .5rem;
+        color: white;
+        background: #2e713f;
+        font-weight: 600;
+        pointer-events: none;
+      }
+    `;
+    document.head.append(style);
+  }, { once: true });
 
   function cancelGesture(event) {
     clearTimeout(hold);
@@ -104,13 +102,13 @@
     const row = event.target.closest?.(".nfy-out .nfy-row");
     if (!row?.querySelector(".nfy-mark:not(:disabled)") || finishing.has(row)) return;
     const control = event.target.closest("button, input, textarea, [contenteditable]");
-    if (control && !(dcampNewIos && control.matches(".nfy-mark"))) return;
+    if (control && !control.matches(".nfy-mark")) return;
     const touch = event.touches[0];
-    const direction = dcampNewIos && getComputedStyle(row).direction === "rtl" ? 1 : -1;
+    const direction = getComputedStyle(row).direction === "rtl" ? 1 : -1;
     const leadingEdge = direction === 1 ? innerWidth - touch.clientX : touch.clientX;
-    if (dcampNewIos && leadingEdge < 25) return;
+    if (leadingEdge < 25) return;
     gesture = { row, direction, x: touch.clientX, y: touch.clientY };
-    if (!dcampNewIos) {
+    if (!dcampNewIos && !control) {
       hold = setTimeout(() => {
         completed = row;
         openAction(row);
@@ -128,10 +126,6 @@
     const touch = event.touches[0];
     const dx = touch.clientX - gesture.x;
     const dy = Math.abs(touch.clientY - gesture.y);
-    if (!dcampNewIos) {
-      if (dy > 20 || Math.abs(dx) > 12) cancelGesture();
-      return;
-    }
     const distance = dx * gesture.direction;
     if (!gesture.dragging) {
       if ((dy > 10 && dy >= Math.abs(dx)) || distance < -10) {
@@ -139,6 +133,7 @@
         return;
       }
       if (distance <= Math.max(10, dy)) return;
+      clearTimeout(hold);
       gesture.dragging = true;
       const label = document.createElement("span");
       label.className = "dcamp-new-swipe-label";
@@ -150,7 +145,7 @@
     event.preventDefault();
     gesture.offset = gesture.direction * Math.max(distance, 0);
     gesture.row.style.translate = `${gesture.offset}px`;
-  }, { passive: !dcampNewIos });
+  }, { passive: false });
 
   document.addEventListener("touchcancel", cancelGesture, { passive: true });
   document.addEventListener("touchend", event => {
