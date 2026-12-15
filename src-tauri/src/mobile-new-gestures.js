@@ -193,13 +193,74 @@ function dcampInstallTopicSwipe(prepareNew) {
     return index < 0 ? null : topics[index + 1];
   }
 
-  function reset() {
-    swipe?.hint?.remove();
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let settling = false;
+
+  // Use only the row snapshot during the drag. Loading a thread would mark
+  // it read even if the reader reversed the gesture.
+  function preview(next) {
+    const pane = document.createElement("div");
+    pane.className = "dcamp-next-topic";
+    pane.setAttribute("aria-hidden", "true");
+    const top = document.getElementById("topbar")?.getBoundingClientRect().bottom ?? 0;
+    pane.style.cssText = `position:fixed;inset:${top}px 0 0;z-index:29;background:var(--bg);
+      padding:1rem;box-shadow:-6px 0 24px #0003;pointer-events:none;overflow:hidden`;
+    const card = document.createElement("div");
+    card.style.cssText = `background:var(--panel);border:1px solid var(--line);
+      border-radius:var(--radius);padding:1rem;overflow-wrap:anywhere`;
+    const title = document.createElement("strong");
+    title.style.fontSize = "1.2em";
+    title.textContent = window.dcampApp.t("Next") + " › " + (next.querySelector(".act-title")?.textContent || "");
+    card.append(title);
+    for (const selector of [".act-sub", ".act-prev"]) {
+      const text = next.querySelector(selector)?.textContent;
+      if (!text) continue;
+      const line = document.createElement("p");
+      line.style.color = "var(--ink-soft)";
+      line.textContent = text;
+      card.append(line);
+    }
+    pane.append(card);
+    document.body.append(pane);
+    return pane;
+  }
+
+  function settle(advance = false) {
+    const start = swipe;
     swipe = null;
+    if (!start) return;
+    const { pane, app, next } = start;
+    function finish() {
+      settling = false;
+      pane?.remove();
+      if (!advance || next !== nextTopic()) return;
+      prepareNew(next);
+      next.click();
+      // Keep the preview in place while the SPA fetches the new thread.
+      if (pane && history.state?.dcampPrototypeNewTopic === next.hash) {
+        const card = pane.firstElementChild;
+        const status = document.createElement("p");
+        status.textContent = window.dcampApp.t("Loading…");
+        card.append(status);
+        app.replaceChildren(card);
+      }
+    }
+    if (!pane) return finish();
+    const options = { duration: 190, easing: "ease-out" };
+    settling = true;
+    app.animate([{ translate: app.style.translate }, { translate: advance ? "-25%" : "0px" }], options);
+    app.style.removeProperty("translate");
+    const slide = pane.animate(
+      [{ translate: pane.style.translate }, { translate: advance ? "0px" : "100%" }],
+      { ...options, fill: "forwards" },
+    );
+    slide.addEventListener("finish", finish, { once: true });
+    slide.addEventListener("cancel", () => { settling = false; pane.remove(); }, { once: true });
   }
 
   document.addEventListener("touchstart", event => {
-    reset();
+    settle();
+    if (settling) return;
     const touch = event.touches[0];
     if (event.touches.length !== 1 || touch.clientX < 25 || touch.clientX > innerWidth - 25 ||
         !event.target.closest?.("#app .msg-detail, #app .comment") ||
@@ -207,39 +268,32 @@ function dcampInstallTopicSwipe(prepareNew) {
     const next = nextTopic();
     if (!next || event.composedPath().some(node => node instanceof HTMLElement &&
         node.scrollWidth > node.clientWidth && /^(auto|scroll)$/.test(getComputedStyle(node).overflowX))) return;
-    swipe = { next, x: touch.clientX, y: touch.clientY };
+    swipe = { next, app: document.getElementById("app"), x: touch.clientX, y: touch.clientY };
   }, { passive: true });
 
   document.addEventListener("touchmove", event => {
     if (!swipe) return;
     const touch = event.touches[0];
-    if (event.touches.length !== 1) return reset();
+    if (event.touches.length !== 1) return settle();
     const dx = swipe.x - touch.clientX;
     const dy = Math.abs(touch.clientY - swipe.y);
-    if (dx < -10 || dy > 40 || (dy > 10 && dy >= dx)) return reset();
-    if (dx < 10 || dx <= dy) return;
+    if (dx < -10 || dy > 40 || (dy > 10 && dy >= dx)) return settle();
+    if (!swipe.pane && (dx < 10 || dx <= dy)) return;
     if (event.cancelable) event.preventDefault();
-    if (!swipe.hint) {
-      const hint = document.createElement("div");
-      const title = swipe.next.querySelector(".act-title")?.textContent || "";
-      hint.textContent = window.dcampApp.t("Next") + " › " + title;
-      hint.style.cssText = "position:fixed;right:1rem;top:45%;z-index:10000;max-width:75vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.6rem 1rem;background:#245831;color:white;border-radius:1rem;pointer-events:none";
-      document.body.append(hint);
-      swipe.hint = hint;
-    }
-    swipe.hint.style.opacity = dx >= threshold ? "1" : ".65";
+    if (reduced.matches) return;
+    swipe.pane ??= preview(swipe.next);
+    const distance = Math.max(0, dx);
+    swipe.pane.style.translate = `${innerWidth - distance}px`;
+    swipe.app.style.translate = `${-distance / 4}px`;
   }, { passive: false });
-  document.addEventListener("touchcancel", reset, { passive: true });
+  document.addEventListener("touchcancel", () => settle(), { passive: true });
   document.addEventListener("touchend", event => {
-    const start = swipe;
-    reset();
-    if (!start || event.touches.length || event.changedTouches.length !== 1) return;
+    if (!swipe) return;
+    if (event.touches.length || event.changedTouches.length !== 1) return settle();
     const touch = event.changedTouches[0];
-    if (start.x - touch.clientX < threshold || Math.abs(touch.clientY - start.y) > 40 ||
-        start.next !== nextTopic()) return;
-    event.preventDefault();
-    prepareNew(start.next);
-    start.next.click();
+    const advance = swipe.x - touch.clientX >= threshold && Math.abs(touch.clientY - swipe.y) <= 40;
+    if (advance) event.preventDefault();
+    settle(advance);
   }, { passive: false });
 
   return link => {

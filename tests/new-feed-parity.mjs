@@ -391,6 +391,9 @@ try {
       }
     }, [x, y]);
     await swipe(190, 340);
+    await swipe(250, 180);
+    await expect(page.locator(".dcamp-next-topic")).toHaveCount(0);
+    await expect(page.locator("#app")).toHaveCSS("translate", "none");
     await expect(page).toHaveURL(/commons.*fixture/);
     if (browser.browserType().name() === "chromium") {
       const input = await page.context().newCDPSession(page);
@@ -400,7 +403,11 @@ try {
       });
       await send("touchStart", 290);
       await send("touchMove", 250);
+      const preview = page.locator(".dcamp-next-topic");
+      await expect(preview).toHaveCSS("translate", "350px");
       await send("touchMove", 130);
+      await expect(preview).toHaveCSS("translate", "230px");
+      await expect(page.locator("#app")).toHaveCSS("translate", "-40px");
       await expect(page.getByText("Next › " + topics[3].subject)).toBeVisible();
       await send("touchEnd");
       await input.detach();
