@@ -29,6 +29,7 @@ fn main() {
     }
     if os == "ios" {
         compile_objcxx("src/ios_new_undo.mm", "dcamp_ios_new_undo");
+        compile_objcxx("src/ios_refresh.mm", "dcamp_ios_refresh");
     }
 
     tauri_build::try_build(
