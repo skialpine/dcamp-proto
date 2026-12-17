@@ -319,3 +319,4 @@ All 15 items in the [review](maintainability-review-2026-12-12.md) have implemen
 ### December 16 · Browser sign-in experiment
 
 - AUTH-01. [iOS 1.42 and Android 0.5.6](ios-oauth-session-handoff.md) use browser OAuth and native bearer requests. The Mac experiment reproduced successful browser sign-in and native bootstrap, but the subsequent website request remained signed out. No change to installed login behavior. Mobile tests of a website handoff remain pending a supported exchange.
+- AUTH-01 follow-up. The isolated Mac WKWebView rendered the pinned SPA's Home and New from live native bearer reads without cookies. Live New had zero unread topics. A populated fixture passed separately. See the [probe results](ios-oauth-session-handoff.md). Installed login, mobile callbacks, session persistence and write paths remain unverified for this approach.

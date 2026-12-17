@@ -92,6 +92,9 @@ func inspect(_ attempt: Attempt, code: String) async throws -> Outcome {
     guard let token = result?["access_token"] as? String, !token.isEmpty else {
         return .inconclusive("The exchange did not return an access token.")
     }
+    if CommandLine.arguments.last == "--live-spa" {
+        return try await SPAProbe(token: token).run()
+    }
     print("Token received. Checking native bootstrap.")
     let exchangeCookies = session.configuration.httpCookieStorage?.cookies?.isEmpty == false
     var native = form("support/dcamp/api.adp", ["action": "bootstrap", "client": "native"])
@@ -151,11 +154,17 @@ final class Probe: NSObject, ASWebAuthenticationPresentationContextProviding {
     }
 }
 
-if CommandLine.arguments.dropFirst() == ["--live"] {
+if CommandLine.arguments.count == 2, ["--live", "--live-spa", "--fixture-spa"].contains(CommandLine.arguments[1]) {
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)
     let probe = Probe()
-    DispatchQueue.main.async { probe.start() }
+    Task { @MainActor in
+        if CommandLine.arguments.last == "--fixture-spa" {
+            do { probe.finish(try await SPAProbe(token: nil).run()) }
+            catch { probe.finish(.inconclusive("Fixture failed.")) }
+        }
+        probe.start()
+    }
     app.run()
 } else {
     let attempt = Attempt()

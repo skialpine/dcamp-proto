@@ -14,6 +14,9 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 </dict></plist>
 PLIST
-swiftc -swift-version 6 "$(dirname "$0")/oauth-session-probe.swift" -o "$app/Contents/MacOS/probe"
+src=$(cd "$(dirname "$0")" && pwd)
+cp -R "$src/../baseline/spa" "$app/Contents/Resources"
+cp "$src/oauth-session-probe.swift" "$work/main.swift"
+swiftc -swift-version 6 "$work/main.swift" "$src/oauth-spa.swift" -o "$app/Contents/MacOS/probe"
 codesign --force --sign - "$app"
 "$app/Contents/MacOS/probe" "$@"
