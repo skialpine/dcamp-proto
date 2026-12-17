@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
-import { html, assets } from "./helpers/pinned-spa.mjs";
+import { html, assets, signedOutHtml } from "./helpers/pinned-spa.mjs";
 import { finishFixture } from "./helpers/fixture-cleanup.mjs";
 
 const englishOrigin = "https://decentespresso.com";
@@ -103,7 +103,7 @@ async function withReply(check, {
       }
       if (url.origin === origin && url.pathname === entryPath && request.isNavigationRequest()) {
         const body = expired && replyRequests
-          ? html.replace("window.DCAMP_AUTHED = 1;", "window.DCAMP_AUTHED = 0;") : html;
+          ? signedOutHtml : html;
         return route.fulfill({ body, contentType: "text/html" });
       }
       if (url.origin === origin && request.resourceType() === "image" && gates.has(url.pathname)) {

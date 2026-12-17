@@ -34,16 +34,21 @@ internal object LoginToken {
     } catch (_: java.security.GeneralSecurityException) {
       return null
     } finally {
-      if (remove) {
-        file.delete()
-        store.deleteEntry(ALIAS)
-      }
+      if (remove) clear(context)
     }
   }
 
   @Synchronized
-  fun clearIfCurrent(context: Context, token: String) {
-    if (read(context) == token) read(context, remove = true)
+  fun isCurrent(context: Context, token: String, remove: Boolean): Boolean {
+    if (read(context) != token) return false
+    if (remove) clear(context)
+    return true
+  }
+
+  @Synchronized
+  fun clear(context: Context) {
+    file(context).delete()
+    store.deleteEntry(ALIAS)
   }
 
   @Synchronized

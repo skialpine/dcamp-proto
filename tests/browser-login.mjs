@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { launchOfflineBrowser } from "./helpers/offline-browser.mjs";
-import { assets, html } from "./helpers/pinned-spa.mjs";
+import { assets, signedOutHtml } from "./helpers/pinned-spa.mjs";
 
 const browser = await launchOfflineBrowser();
 try {
@@ -9,24 +9,37 @@ try {
   const home = "https://decentespresso.com/dcamp/";
   const calls = [];
   let bootError = false;
-  const signedOut = html.replace("window.DCAMP_AUTHED = 1;", "window.DCAMP_AUTHED = 0;");
+  let expired = false;
+  let failLogout = false;
+  let memberId = 1;
+  const modules = [];
   await context.route("**/*", route => {
     const url = new URL(route.request().url());
-    if (url.href === home) return route.fulfill({ contentType: "text/html", body: signedOut });
+    if (url.pathname === "/support/api/page_modules") {
+      modules.push(url.searchParams.get("action"));
+      return route.fulfill({ status: 401, json: { ok: false, error: "authentication required" } });
+    }
+    if (url.pathname === "/langswitch") {
+      return route.fulfill({ status: 204 });
+    }
+    if (url.href === home || url.href === home + "forum/new") return route.fulfill({ contentType: "text/html", body: signedOutHtml });
     const asset = assets.get(url.pathname.split("/").pop());
     return asset ? route.fulfill(asset) : route.abort();
   });
   await context.exposeFunction("nativeLogin", message => {
     calls.push(message);
     if (message === "login") return calls.length > 1;
+    if (message === "forget") return true;
+    if (message.query === "action=auth_logout" && failLogout) return { status: 503, text: "" };
+    if (expired) return { status: 401, text: "" };
     if (bootError && message.query?.startsWith("action=bootstrap")) {
       return { status: 200, text: '{"ok":false,"schema_error":true,"is_admin":1}' };
     }
     if (message.multipart) return { status: 200, text: '{"ok":true,"url":"/fixture"}' };
     const data = message.query.startsWith("action=bootstrap")
-      ? { me: { id: 1, name: "Fixture" }, home: { info: { hours: 24 } },
-          projects: [{ id: 8, name: "Forum" }], lang: "en", categories: [] }
-      : { ok: true, items: [], conversations: [] };
+      ? { me: { id: memberId, name: "Fixture" }, home: { info: { hours: 24 } },
+          projects: [{ id: 8, slug: "forum", kind: "core", name: "Forum" }], can_post: 1, bc_linked: 1, lang: "en", categories: [] }
+      : { ok: true, categories: [], messages: [], total: 0, items: [], conversations: [] };
     return { status: 200, text: JSON.stringify(data) };
   });
   async function open(android = false) {
@@ -35,23 +48,48 @@ try {
       window.dcampLoginAndroid = {
         async postMessage(data) {
           const { id, message } = JSON.parse(data);
+          if (message.multipart) this.onmessage({ data: JSON.stringify({ id, loaded: 3, total: 9 }) });
           const result = await window.nativeLogin(message);
           this.onmessage({ data: JSON.stringify({ id, result }) });
         }
       };
     ` : `
-      window.webkit = { messageHandlers: { dcampLogin: { postMessage: m => window.nativeLogin(m) } } };
+      window.webkit = { messageHandlers: { dcampLogin: { postMessage: m => {
+        if (m.multipart) window.dispatchEvent(new CustomEvent("dcamp-upload-progress", {
+          detail: { id: m.uploadId, loaded: 3, total: 9 },
+        }));
+        return window.nativeLogin(m);
+      } } } };
     `;
-    await page.addInitScript({ content: bridge + readFileSync("src-tauri/src/browser-login.js", "utf8") });
+    await page.addInitScript({ content: bridge + readFileSync("frontend/dcamp-back-navigation.js", "utf8") + readFileSync("src-tauri/src/browser-login.js", "utf8") });
     page.setDefaultTimeout(6000);
     await page.goto(home);
     return page;
   }
+  const attach = page => page.evaluate(() => new Promise((resolve, reject) => {
+    const data = new FormData();
+    data.append("action", "upload");
+    data.append("file", new File([new Uint8Array([0, 13, 255])], "café.png", { type: "image/png" }));
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/support/dcamp/api.adp");
+    setTimeout(() => reject(Error("No upload callback")), 6000);
+    const progress = [];
+    xhr.upload.onprogress = e => progress.push([e.loaded, e.total]);
+    xhr.onload = () => resolve({ text: xhr.responseText, progress });
+    xhr.onerror = () => reject(Error("upload failed"));
+    xhr.send(data);
+  }));
   const initial = await open();
   await initial.locator("#dcamp-browser-login").click();
   await initial.locator("#login-email").waitFor();
   await initial.locator("#dcamp-browser-login").click();
   await initial.locator(".proj-card").first().waitFor();
+  assert.deepEqual((await attach(initial)).progress, [[3, 9]]);
+  await initial.locator("#lang-chip").click();
+  const languageRequest = initial.waitForRequest(request => new URL(request.url()).pathname === "/langswitch");
+  await initial.locator(".lang-item").filter({ hasText: /Français/ }).click();
+  assert.equal(new URL((await languageRequest).url()).searchParams.get("lang"), "fr");
+  assert.ok(modules.includes("dcamp_list"));
   await initial.close();
 
   bootError = true;
@@ -62,31 +100,67 @@ try {
   const page = await open(true);
   await page.locator(".proj-card").first().waitFor();
   assert.equal(calls.filter(m => m === "login").length, 2);
-  const result = await page.evaluate(() => new Promise((resolve, reject) => {
-    const data = new FormData();
-    data.append("action", "upload");
-    data.append("file", new File([new Uint8Array([0, 13, 255])], "café.png", { type: "image/png" }));
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/support/dcamp/api.adp");
-    setTimeout(() => reject(Error("No upload callback")), 6000);
-    xhr.onload = () => resolve(xhr.responseText);
-    xhr.onerror = () => reject(Error("upload failed"));
-    xhr.send(data);
-  }));
-  assert.equal(JSON.parse(result).url, "/fixture");
-  const upload = calls.find(m => m.multipart);
+  const result = await attach(page);
+  assert.equal(JSON.parse(result.text).url, "/fixture");
+  assert.deepEqual(result.progress, [[3, 9]]);
+  const upload = calls.findLast(m => m.multipart);
   const body = await new Response(Buffer.from(upload.multipart, "base64"), {
     headers: { "Content-Type": upload.contentType },
   }).formData();
   assert.equal(body.get("action"), "upload");
   assert.equal(body.get("file").name, "café.png");
   assert.deepEqual([...await body.get("file").bytes()], [0, 13, 255]);
+  await page.goto(home + "forum/new");
+  await page.locator(".dcamp-prototype-back").waitFor();
+  const subject = page.getByPlaceholder("Subject", { exact: true });
+  await subject.fill("Unsent draft");
+  const editor = page.locator("trix-editor");
+  await editor.click();
+  await page.keyboard.type("Keep this text");
+  expired = true;
+  await page.evaluate(() => fetch("/support/dcamp/api.adp?action=notif_poll").catch(() => {}));
+  const reconnect = page.getByRole("dialog").getByRole("button", { name: "Sign in with Decent" });
+  await reconnect.waitFor();
+  await page.keyboard.press("Escape");
+  assert.ok(await reconnect.isVisible());
+  assert.ok(page.url().endsWith("/forum/new"));
+  assert.equal(await page.evaluate(() => localStorage.getItem("dcamp-browser-login")), null);
+  expired = false;
+  memberId = 2;
+  await reconnect.click();
+  await page.getByText(/original account/).waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("dcamp-browser-login")), null);
+  memberId = 1;
+  await reconnect.click();
+  await reconnect.waitFor({ state: "detached" });
+  assert.equal(await subject.inputValue(), "Unsent draft");
+  assert.match(await editor.innerText(), /Keep this text/);
+  expired = true;
+  await assert.rejects(attach(page), /upload failed/);
+  await reconnect.waitFor();
+  expired = false;
+  await reconnect.click();
+  await reconnect.waitFor({ state: "detached" });
+  assert.equal(calls.filter(m => m.multipart).length, 3);
+  assert.equal(calls.filter(m => m === "forget").length, 3);
+  assert.match(await editor.innerText(), /Keep this text/);
+  assert.equal(await subject.inputValue(), "Unsent draft");
+  failLogout = true;
   await page.locator("#me-chip").click();
   await page.locator("#me-dropdown button").filter({ hasText: "Log out" }).click();
+  await page.getByRole("dialog").getByText(/Couldn’t confirm/).waitFor();
+  await page.getByRole("button", { name: "OK", exact: true }).click();
   await page.getByText("Log back in", { exact: true }).click();
   await page.locator("#dcamp-browser-login").waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem("dcamp-browser-login")), null);
-  assert.ok(calls.some(m => m.query === "action=auth_logout"));
+  assert.ok(calls.some(m => m.query === "action=auth_logout" && m.body === "action=auth_logout"));
+
+  // Cold start with an expired saved session should go straight to the login card.
+  expired = true;
+  await page.evaluate(() => localStorage.setItem("dcamp-browser-login", "1"));
+  await page.goto(home, { waitUntil: "commit" });
+  await page.locator("#dcamp-browser-login").waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("dcamp-browser-login")), null);
 } finally {
   await browser.close();
 }

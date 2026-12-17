@@ -4,6 +4,7 @@
 #import <Security/Security.h>
 
 static NSString *const site = @"https://decentespresso.com";
+static NSString *const uploadKey = @"dcampUploadId";
 typedef void (^Reply)(id, NSString *);
 
 static NSString *base64URL(NSData *bytes) {
@@ -81,15 +82,36 @@ API_AVAILABLE(macos(11.0), ios(14.0))
     completion(nil);
 }
 
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task
+ didSendBodyData:(int64_t)bytesSent totalBytesSent:(int64_t)loaded totalBytesExpectedToSend:(int64_t)total {
+    long long uploadId = task.taskDescription.longLongValue;
+    if (uploadId <= 0 || loaded < 0 || loaded > total || total <= 0 ||
+        ![self.view.URL.absoluteString hasPrefix:@"https://decentespresso.com/dcamp/"]) return;
+    NSString *script = [NSString stringWithFormat:
+        @"window.dispatchEvent(new CustomEvent(\"dcamp-upload-progress\",{detail:{id:%lld,loaded:%lld,total:%lld}}))",
+        uploadId, loaded, total];
+    [self.view evaluateJavaScript:script completionHandler:nil];
+}
+
 - (void)send:(NSMutableURLRequest *)request complete:(void (^)(NSData *, NSInteger))complete {
     NSURLSessionConfiguration *config = NSURLSessionConfiguration.ephemeralSessionConfiguration;
     config.HTTPCookieStorage = nil;
     config.URLCredentialStorage = nil;
     config.URLCache = nil;
     NSURLSession *session = [NSURLSession sessionWithConfiguration:config delegate:self delegateQueue:NSOperationQueue.mainQueue];
-    [[session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+    auto finish = ^(NSData *data, NSURLResponse *response, NSError *error) {
         complete(data, error ? 0 : [(NSHTTPURLResponse *)response statusCode]);
-    }] resume];
+    };
+    NSNumber *uploadId = [NSURLProtocol propertyForKey:uploadKey inRequest:request];
+    if (uploadId) {
+        NSData *bytes = request.HTTPBody;
+        request.HTTPBody = nil;
+        NSURLSessionUploadTask *task = [session uploadTaskWithRequest:request fromData:bytes completionHandler:finish];
+        task.taskDescription = uploadId.stringValue;
+        [task resume];
+    } else {
+        [[session dataTaskWithRequest:request completionHandler:finish] resume];
+    }
     [session finishTasksAndInvalidate];
 }
 
@@ -191,6 +213,13 @@ API_AVAILABLE(macos(11.0), ios(14.0))
     }
     NSString *multipart = message.body[@"multipart"];
     if (multipart) {
+        NSNumber *uploadId = message.body[@"uploadId"];
+        if (![uploadId isKindOfClass:NSNumber.class] ||
+            CFGetTypeID((__bridge CFTypeRef)uploadId) == CFBooleanGetTypeID() ||
+            uploadId.longLongValue <= 0 || uploadId.longLongValue > 9007199254740991LL ||
+            ![uploadId isEqualToNumber:@(uploadId.longLongValue)])
+            return reply(nil, @"Invalid attachment");
+        [NSURLProtocol setProperty:@(uploadId.longLongValue) forKey:uploadKey inRequest:req];
         NSString *type = message.body[@"contentType"];
         NSString *prefix = @"multipart/form-data; boundary=";
         if (body || query.length || ![multipart isKindOfClass:NSString.class] ||
@@ -211,13 +240,15 @@ API_AVAILABLE(macos(11.0), ios(14.0))
     [req setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
     [self send:req complete:^(NSData *data, NSInteger status) {
         if (!deleted) return reply(nil, @"Could not delete saved sign-in");
-        if (logout) return reply(@{@"status":@200, @"text":@"{\"ok\":true}"}, nil);
-        if (self.token != token || !data || !status) return reply(nil, @"Request failed");
+        if ((!logout && self.token != token) || !status) return reply(nil, @"Request failed");
         if (status == 401) {
-            self.token = nil;
-            storeToken(nil);
+            if (!logout) {
+                self.token = nil;
+                storeToken(nil);
+            }
+            return reply(@{@"status":@401, @"text":@""}, nil);
         }
-        NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+        NSString *text = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"";
         if (!text || [text containsString:token]) return reply(nil, @"Invalid response");
         reply(@{@"status":@(status), @"text":text}, nil);
     }];

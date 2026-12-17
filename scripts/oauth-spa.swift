@@ -49,8 +49,8 @@ final class SPAProbe: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDel
             guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                   json["ok"] as? Bool != false, let body = String(data: data, encoding: .utf8),
                   !body.contains(token ?? "fixture-secret") else { throw URLError(.cannotParseResponse) }
-            if query.hasPrefix("action=bootstrap") {
-                guard let me = json["me"] as? [String: Any], me["id"] != nil else { throw URLError(.userAuthenticationRequired) }
+            if query.hasPrefix("action=bootstrap"), memberID(json) == nil {
+                throw URLError(.userAuthenticationRequired)
             }
             if query == "action=new_for_you&limit=30" {
                 guard let rows = json["items"] as? [Any] else { throw URLError(.cannotParseResponse) }

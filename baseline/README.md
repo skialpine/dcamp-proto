@@ -2,15 +2,26 @@
 
 See the [native parity audit log](native-audits.md) for reviewed commits, candidate gaps, and the checkpoint for the next iOS and Android sweep.
 
-## iOS and iPadOS
+## Native source references · December 16, 2026
 
-Current shipped reference: [dcamp iOS v1.41](https://github.com/johnbuckman/dcamp-ios/releases/tag/v1.41), commit `e0091bad5b2a2be46f6aa26b1e8316009bde29b2`. Its source adds Search filters, Mac text size in My settings, and a revised reaction display since the pinned test run. Use the shipped release for new comparisons. The current reference source built on the iOS 26.4 simulator. All 150 unit tests and the seven selected Search and Reactions UI tests passed.
+The [browser sign-in review](ios-oauth-session-handoff.md) covered these revisions. The [December 10 audit](native-audits.md) remains the starting point for a full parity comparison.
+
+| Client | Reviewed source | Revision verification |
+| --- | --- | --- |
+| iOS and iPadOS | [v1.42, build 43](https://github.com/johnbuckman/dcamp-ios/tree/a39db273a8666aff348e634687168d935a765d0b) | Sibling Git tag `v1.42` resolves to `a39db273a8666aff348e634687168d935a765d0b`. |
+| Android | [v0.5.6](https://github.com/johnbuckman/dcamp-android/tree/9f46a8f4b833adc72d98ab6385d6a5d706350c0b) | Upstream Git tag `v0.5.6` resolves to `9f46a8f4b833adc72d98ab6385d6a5d706350c0b`. |
+
+## Native reference runs
+
+### iOS and iPadOS
+
+[dcamp iOS v1.41](https://github.com/johnbuckman/dcamp-ios/releases/tag/v1.41), commit `e0091bad5b2a2be46f6aa26b1e8316009bde29b2`. Its source adds Search filters, Mac text size in My settings, and a revised reaction display since the earlier SwiftUI revision. Version 1.41 built on the iOS 26.4 simulator. All 150 unit tests and the seven selected Search and Reactions UI tests passed.
 
 Previously tested SwiftUI revision: `ef647bd0e865a13a9be4d702ad338324ccc69edb` in the sibling `dcamp-ios` checkout. XcodeGen input: `project.yml` and its included configurations at that revision. Scheme: `Dcamp` for iOS and Mac Catalyst. Installed Xcode: 27.2 (27B52).
 
-## Android
+### Android
 
-Current shipped reference: [dcamp Android v0.5.5](https://github.com/johnbuckman/dcamp-android/releases/tag/v0.5.5), commit `e83e9590bbc67010d966dd7be8de9364f947aa89`, version code 21. The APK linked by [Decent's download page](https://decentespresso.com/downloads) matched its GitHub SHA-256 digest. It installed and cold-launched on the API 36 emulator as `com.decentespresso.dcamp`, alongside the prototype. Signed-in comparisons are pending.
+[dcamp Android v0.5.5](https://github.com/johnbuckman/dcamp-android/releases/tag/v0.5.5), commit `e83e9590bbc67010d966dd7be8de9364f947aa89`, version code 21. The APK linked by [Decent's download page](https://decentespresso.com/downloads) matched its GitHub SHA-256 digest. It installed and cold-launched on the API 36 emulator as `com.decentespresso.dcamp`, alongside the prototype. Signed-in comparisons are pending.
 
 ## SPA source snapshot
 

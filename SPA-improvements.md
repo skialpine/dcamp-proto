@@ -8,6 +8,12 @@ The version notes distinguish the first confirmed bad snapshot from the introduc
 
 ## SPA bugs
 
+### Isolate saved drafts by member
+
+In v434, the new-topic, reply, chat and DM draft keys include a destination but no member ID. Signing out leaves them in the same browser storage. Two people using the same browser profile and forum can therefore address the same draft. The introduction version is unknown.
+
+In `dcamp.js`, include the authenticated member ID in each key passed to `draftLoad`, `draftWire` and `draftClear`. Avoid assigning existing unowned drafts to the next person who signs in. Verify with two fixture accounts in one browser profile. A draft in a shared forum should reappear only for its author.
+
 ### Clear stale topic choices when a moderator changes the search
 
 The existing-topic picker was absent in v431 and present by v434. In the pinned v434 source, changing the search leaves old destinations clickable during the 250 ms delay and until the next request finishes. A previous response can also arrive during that delay and repopulate the list.

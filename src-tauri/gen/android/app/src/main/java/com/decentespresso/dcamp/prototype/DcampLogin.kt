@@ -25,6 +25,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
 import org.json.JSONObject
 
 private const val SITE = "https://decentespresso.com"
@@ -40,6 +41,12 @@ private val http = OkHttpClient.Builder()
   .build()
 
 private class Failure(val reason: String) : Exception()
+private fun JSONObject.positiveId(key: String): Long? = when (val value = opt(key)) {
+  is Int -> value.toLong().takeIf { it > 0 }
+  is Long -> value.takeIf { it > 0 }
+  else -> null
+}
+
 private fun base64Url(bytes: ByteArray) =
   Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
 
@@ -58,19 +65,27 @@ internal class DcampLogin(private val activity: MainActivity) {
         message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener
 
       val envelope = runCatching { JSONObject(message.data ?: "") }.getOrNull() ?: return@addWebMessageListener
-      val id = envelope.opt("id")
-      if (id !is Int && id !is Long) return@addWebMessageListener
+      val id = envelope.positiveId("id") ?: return@addWebMessageListener
+      fun send(message: JSONObject) {
+        if (webView.url?.startsWith("$SITE/dcamp/") == true) proxy.postMessage(message.put("id", id).toString())
+      }
       val input = envelope.opt("message")
       activity.lifecycleScope.launch {
-        val reply = JSONObject().put("id", id).put("result", JSONObject.NULL)
+        val reply = JSONObject().put("result", JSONObject.NULL)
         try {
           val result = when {
             input == "login" -> login()
             input == "forget" -> withContext(Dispatchers.IO) {
-              LoginToken.read(activity, remove = true)
+              LoginToken.clear(activity)
               true
             }
-            input is JSONObject -> withContext(Dispatchers.IO) { request(input) }
+            input is JSONObject -> withContext(Dispatchers.IO) {
+              request(input) { loaded, total ->
+                launch(Dispatchers.Main) {
+                  send(JSONObject().put("loaded", loaded).put("total", total))
+                }
+              }
+            }
             else -> throw Failure("Invalid request")
           }
           reply.put("result", result)
@@ -80,7 +95,7 @@ internal class DcampLogin(private val activity: MainActivity) {
           val fallback = if (input == "login") "Sign-in failed" else "Request failed"
           reply.put("error", (e as? Failure)?.reason ?: fallback)
         }
-        if (webView.url?.startsWith("$SITE/dcamp/") == true) proxy.postMessage(reply.toString())
+        send(reply)
       }
     }
   }
@@ -142,40 +157,52 @@ internal class DcampLogin(private val activity: MainActivity) {
     }
   }
 
-  private fun request(input: JSONObject): JSONObject {
+  private fun request(input: JSONObject, progress: (Int, Int) -> Unit): JSONObject {
     val query = input.opt("query") as? String ?: throw Failure("Invalid request")
     if (Regex("""[?#\p{Cntrl}]|%(?![0-9a-fA-F]{2})""").containsMatchIn(query)) throw Failure("Invalid query")
-    val body = requestBody(input, query)
+    val body = requestBody(input, query, progress)
     val logout = query == "action=auth_logout" && body != null
     val token = LoginToken.read(activity, remove = logout) ?: throw Failure("Signed out")
     val request = Request.Builder().header("Authorization", "Bearer $token")
     if (logout) {
       val revoke = FormBody.Builder().add("action", "token_revoke").add("client", "native").build()
-      val call = http.newCall(request.url(API).post(revoke).build())
-      call.timeout().timeout(5, TimeUnit.SECONDS)
-      try {
-        call.execute().close()
-      } catch (_: java.io.IOException) {
-        // Local logout is complete even when revocation is unreachable.
-      }
-      return JSONObject().put("status", 200).put("text", """{"ok":true}""")
+      request.url(API).post(revoke)
+    } else {
+      request.url(API.toHttpUrl().newBuilder().encodedQuery(query.ifEmpty { null }).build())
+      if (body != null) request.post(body)
     }
-    request.url(API.toHttpUrl().newBuilder().encodedQuery(query.ifEmpty { null }).build())
-    if (body != null) request.post(body)
-    return http.newCall(request.build()).execute().use { response ->
-      val text = response.body!!.bytes().decodeToString(throwOnInvalidSequence = true)
-      if (text.contains(token) || LoginToken.read(activity) != token) throw Failure("Invalid response")
-      if (response.code == 401) LoginToken.clearIfCurrent(activity, token)
+    val call = http.newCall(request.build())
+    if (logout) call.timeout().timeout(5, TimeUnit.SECONDS)
+    return call.execute().use { response ->
+      val text = if (response.code == 401) "" else response.body!!.bytes().decodeToString(throwOnInvalidSequence = true)
+      if (text.contains(token)) throw Failure("Invalid response")
+      if (!logout && !LoginToken.isCurrent(activity, token, remove = response.code == 401)) {
+        throw Failure("Invalid response")
+      }
       JSONObject().put("status", response.code).put("text", text)
     }
   }
 
-  private fun requestBody(input: JSONObject, query: String): RequestBody? {
-    if (input.has("multipart") || input.has("contentType")) {
+  private fun requestBody(input: JSONObject, query: String, progress: (Int, Int) -> Unit): RequestBody? {
+    if (input.has("multipart") || input.has("contentType") || input.has("uploadId")) {
+      if (input.positiveId("uploadId") == null) throw Failure("Invalid upload")
       val data = input.opt("multipart") as? String ?: throw Failure("Invalid upload")
       val type = input.opt("contentType") as? String ?: throw Failure("Invalid upload")
       if (query.isNotEmpty() || input.has("body") || !multipartType.matches(type)) throw Failure("Invalid upload")
-      return Base64.decode(data, Base64.NO_WRAP).toRequestBody(type.toMediaType())
+      val bytes = Base64.decode(data, Base64.NO_WRAP)
+      return object : RequestBody() {
+        override fun contentType() = type.toMediaType()
+        override fun contentLength() = bytes.size.toLong()
+        override fun writeTo(sink: BufferedSink) {
+          var loaded = 0
+          while (loaded < bytes.size) {
+            val count = minOf(64 * 1024, bytes.size - loaded)
+            sink.write(bytes, loaded, count)
+            loaded += count
+            progress(loaded, bytes.size)
+          }
+        }
+      }
     }
     if (!input.has("body")) return null
     val body = input.opt("body") as? String ?: throw Failure("Invalid request")

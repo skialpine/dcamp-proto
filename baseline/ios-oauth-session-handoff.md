@@ -1,24 +1,29 @@
 # iOS browser sign-in and the hosted dcamp session
 
-Reviewed shipped iOS commit `e0091ba` and prototype commit `17fc4c1`. The OAuth service, API exchange, and configuration files were also unchanged at the local iOS checkout `ef647bd`.
+## Prototype status · December 16, 2026
 
-## Existing contracts
+Browser sign-in works without a website cookie exchange. In `98a95b2`, `browser-login.js` selects the signed-in SPA startup path and routes API requests through `apple_login.mm` or `DcampLogin.kt`. Native code holds the bearer token and handles HTTP 401. Existing website sessions and email sign-in remain available. Android uses Auth Tab to keep the callback in the prototype when the original app is installed.
+
+The member confirmed sign-in and persistence across restart on Mac and physical iPhone. The Android emulator showed an existing website session and email fallback. Browser sign-in and restart on a supported Android browser remain unverified. See [AUTH-01](parity-matrix.md#december-16--browser-sign-in-experiment) for fixture coverage and pending checks.
+
+### Language and module checks
+
+On December 16 the pinned SPA sent the French menu selection to `/langswitch` and module discovery to `/support/api/page_modules`. Both requests use website cookies. The native bridge only attaches credentials to the canonical dcamp API.
+
+Read-only requests without website cookies confirmed that French redirects to a signed-out page and module discovery returns HTTP 401. Browser-only members may need to sign in again on the French host or use email sign-in for modules. These checks did not test bearer support on either endpoint. Keep tokens off redirects and localized hosts.
+
+## Reference contracts
+
+The initial review compared iOS v1.41 with prototype `17fc4c1`. The [December 16 source pins](README.md#native-source-references--december-16-2026) cover the follow-up on both mobile apps.
 
 - Shipped iOS uses a non-ephemeral `ASWebAuthenticationSession` for Safari-backed sign-in. `Sources/API/OAuthService.swift` sends an authorization-code request with state and S256 PKCE to `/support/oauth2/authorize`. The existing `dcamp-ios` registration uses `dcamp://auth`. The callback supplies the authorization code and state.
 - `Sources/API/DcampAPI.swift` exchanges the code and verifier at `POST /support/oauth2/token`, stores the returned access token in Keychain, and sends it as an Authorization bearer header on native API requests. Its URL session disables cookies. The documented bearer adapter in `NATIVE_PLAN.md` supplies identity within a native API request.
-- The prototype starts at `https://decentespresso.com/dcamp/` from `src-tauri/startup/startup.js`. In the pinned SPA, the server-rendered `DCAMP_AUTHED` flag selects the startup flow, normal API calls send same-origin credentials, and `auth_login` reloads the page after the server sets login cookies. The iOS authentication session returns a callback URL to the app. The prototype's WKWebView requires its own authenticated website session. [Apple authentication session documentation](https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession)
+- The prototype at `17fc4c1` started at `https://decentespresso.com/dcamp/` from `src-tauri/startup/startup.js`. In the pinned SPA, the server-rendered `DCAMP_AUTHED` flag selects the startup flow, normal API calls send same-origin credentials, and `auth_login` reloads the page after the server sets login cookies. The iOS authentication session returns a callback URL to the app. The callback does not set WKWebView cookies. [Apple authentication session documentation](https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession)
+- Android opens a Custom Tab in `OAuthManager.kt`, then `DcampApi.kt` exchanges the code and sends bearer-authenticated API requests. Both native apps use the same client and callback.
 
-## Dependency before adding a sign-in control
+## Website session and passkeys
 
-The reviewed contracts provide no supported exchange that establishes the hosted website session in the prototype's WKWebView. The native API bearer alone leaves the hosted page booting as signed out. A prototype callback registration alone would leave the same gap.
-
-Confirm an existing server-supported handoff or add a contract that authorizes the prototype's client and callback and issues a short-lived, single-use grant for its hosted website session. The app must be able to redeem that grant through an HTTPS request from its WKWebView so the server sets its normal login cookies in that WebView and returns the user to an allowed dcamp route. Bind the grant to the login transaction and intended client and origin. Keep authorization codes, bearer tokens, and session cookies out of SPA JavaScript. Test that normal hosted bootstrap, API calls, relaunch, language switching, and sign-out work, and that a canceled or invalid handoff leaves the current session intact.
-
-This review used source and the pinned SPA snapshot. No authenticated production requests, client registrations, or server modifications were performed.
-
-## December 16, 2026 · Passkey follow-up on both mobile apps
-
-Reviewed [iOS 1.42](https://github.com/johnbuckman/dcamp-ios/tree/a39db273a8666aff348e634687168d935a765d0b) and [Android 0.5.6](https://github.com/johnbuckman/dcamp-android/tree/9f46a8f4b833adc72d98ab6385d6a5d706350c0b). Both use the same client and callback above. Android opens a Custom Tab in `OAuthManager.kt`, then `DcampApi.kt` exchanges the code and sends bearer-authenticated API requests. Neither app demonstrates an authenticated SPA in an embedded browser.
+A browser callback alone leaves the hosted page signed out. A cookie-only flow would still need a supported handoff, such as a single-use grant redeemed by the WebView over HTTPS. The installed bridge authenticates API requests independently. Neither browser sign-in nor the probes below establish that passkey entry works.
 
 - A signed-out GET of the authorize page with the shipped PKCE parameters returned an email/password form. The public support login reached from [Sign-in methods](https://decentespresso.com/support/signin/) instead included a passkey button. An existing browser session may allow single sign-on. No form, credential or token exchange was submitted.
 - SPA v434 calls `decent_passkey_login("/dcamp/")` from `renderLogin`. In `passkeys.js` v2 the browser requests the credential and submits it to the website, then navigates in that browser. The standalone browser's login does not establish the prototype's webview cookies. The public [authorization server metadata](https://decentespresso.com/.well-known/oauth-authorization-server) describes MCP endpoints, not a dcamp handoff. An undocumented server capability remains possible.
@@ -29,7 +34,7 @@ Reviewed [iOS 1.42](https://github.com/johnbuckman/dcamp-ios/tree/a39db273a8666a
 
 The standalone Mac probe used the same OAuth client, callback and PKCE flow as both native apps. The browser sheet closed without prompting for credentials, consistent with existing Safari sign-in. Callback validation and token exchange succeeded. Native bootstrap returned a member with the bearer token. The exchange left no cookies in the ephemeral HTTP session. A fresh GET of `/dcamp/` in that session without the bearer returned `window.DCAMP_AUTHED = 0;`.
 
-This confirms the existing exchange alone does not sign the prototype into the website in this flow. It does not exclude another server-supported exchange. The test did not enroll or exercise a passkey, copy Safari cookies, or change the installed apps. Keep the current login until a cookie-only web bootstrap confirms the same member. Ask Decent whether the native client can already redeem a one-time login grant for a website session.
+This confirms the existing exchange alone does not sign the prototype into the website in this flow. It does not exclude another server-supported exchange. The test did not enroll or exercise a passkey, copy Safari cookies, or change the installed apps.
 
 ### Reproduce on macOS
 
@@ -45,4 +50,4 @@ The standalone Mac WebKit experiment succeeded without a server change. It used 
 - `scripts/oauth-session-probe.sh --live-spa` issues a real token as described above. The live run rendered Home and opened New. The server accepted the SPA's ordinary GET parameters for bootstrap, unread count, activity, conversation summaries and New with the native authorization header and no additional client flag. No unread topics were returned. The inline panel finished without a load error and its topic count matched. The first run omitted the two supplementary requests and required a nonempty list, so it could not confirm the empty state.
 - Both modes use the local snapshot with external resources blocked and a one-use allowlist. Only a successful Home render followed by a matching New panel returns 0. The helper never opens an individual topic or conversation. It does not exercise passkey entry or install a login option.
 
-The direct cookie exchange remains unsupported in the tested path. A bearer bridge is a separate viable option for these reads. Before enabling it in the app, verify a production callback that coexists with the original apps, token storage and revocation, fallback on expiry, and the full request inventory including uploads, private media, streams and cookie-only features. Use intercepted fixtures for writes. Restrict privileged requests to trusted top-level dcamp pages and explicit endpoints. Never pass a token to page scripts or forward it through redirects.
+The probe covered reads only. The installed prototype results above are separate. Use intercepted fixtures for writes and check cookie-dependent features separately. Keep privileged requests scoped to trusted top-level dcamp pages and explicit endpoints. Never pass a token to page scripts or forward it through redirects.

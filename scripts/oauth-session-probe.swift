@@ -55,6 +55,21 @@ func form(_ path: String, _ fields: [String: String]) -> URLRequest {
     return request
 }
 
+func memberID(_ result: [String: Any]?) -> UInt64? {
+    guard result?["ok"] as? Bool != false, let me = result?["me"] as? [String: Any] else { return nil }
+    let value = me["id"]
+    let digits: String
+    if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+        digits = number.stringValue
+    } else if let string = value as? String {
+        digits = string
+    } else {
+        return nil
+    }
+    guard digits.wholeMatch(of: /[0-9]+/) != nil, let id = UInt64(digits), id > 0 else { return nil }
+    return id
+}
+
 enum Outcome {
     case confirmed(String)
     case signedOut(String)
@@ -75,11 +90,10 @@ func inspect(_ attempt: Attempt, code: String) async throws -> Outcome {
         return data
     }
 
-    func member(_ request: URLRequest) async throws -> String? {
+    func member(_ request: URLRequest) async throws -> UInt64? {
         let data = try await fetch(request)
         let result = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        guard let me = result?["me"] as? [String: Any], let id = me["id"] else { return nil }
-        return String(describing: id)
+        return memberID(result)
     }
 
     let tokenRequest = form("support/oauth2/token", [
@@ -166,7 +180,13 @@ if CommandLine.arguments.count == 2, ["--live", "--live-spa", "--fixture-spa"].c
         probe.start()
     }
     app.run()
-} else {
+} else if CommandLine.arguments.count == 1 {
+    for invalid in [NSNull(), true, false, 0, -1, 1.5, "", "0", "+1", " 1", "1x", [], [:]] as [Any] {
+        precondition(memberID(["me": ["id": invalid]]) == nil)
+    }
+    precondition(memberID(["ok": false, "me": ["id": 42]]) == nil)
+    precondition(memberID(["me": ["id": 42]]) == 42)
+    precondition(memberID(["me": ["id": "42"]]) == 42)
     let attempt = Attempt()
     let callback = redirect + "?code=fixture&state=" + attempt.state
     precondition(attempt.code(from: URL(string: callback)!) == "fixture")
@@ -175,5 +195,8 @@ if CommandLine.arguments.count == 2, ["--live", "--live-spa", "--fixture-spa"].c
                     callback.replacingOccurrences(of: "://auth", with: "://other")] {
         precondition(attempt.code(from: URL(string: invalid)!) == nil)
     }
-    print("Offline callback checks passed.")
+    print("Offline callback and member ID checks passed.")
+} else {
+    print("Usage: oauth-session-probe.sh [--live | --live-spa | --fixture-spa]")
+    exit(64)
 }

@@ -154,6 +154,17 @@ static NSDictionary *cookieHeaders(NSArray<NSHTTPCookie *> *cookies, NSURL *url)
     return [NSHTTPCookie requestHeaderFieldsWithCookies:matching];
 }
 
+static void pollHeaders(NSString *origin, NSURL *api, void (^ready)(NSDictionary *)) {
+    NSString *token = [origin isEqual:defaultOrigin] ? dcampStoredLoginToken() : nil;
+    if (token.length) {
+        ready(@{@"Authorization":[@"Bearer " stringByAppendingString:token]});
+        return;
+    }
+    [WKWebsiteDataStore.defaultDataStore.httpCookieStore getAllCookies:^(NSArray<NSHTTPCookie *> *cookies) {
+        ready(cookieHeaders(cookies, api));
+    }];
+}
+
 static void refresh(void (^completed)(BOOL), void (^onExpire)(dispatch_block_t)) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSString *member = [defaults stringForKey:memberKey];
@@ -191,12 +202,8 @@ static void refresh(void (^completed)(BOOL), void (^onExpire)(dispatch_block_t))
                 finish(YES);
                 return;
             }
-            [WKWebsiteDataStore.defaultDataStore.httpCookieStore getAllCookies:^(NSArray<NSHTTPCookie *> *cookies) {
+            pollHeaders(origin, api, ^(NSDictionary *headers) {
                 if (!valid()) { finish(YES); return; }
-                NSString *token = [origin isEqual:defaultOrigin] ? dcampStoredLoginToken() : nil;
-                NSDictionary *headers = token.length
-                    ? @{@"Authorization":[@"Bearer " stringByAppendingString:token]}
-                    : cookieHeaders(cookies, api);
                 if (!headers.count) { finish(NO); return; }
                 get(session, headers, api, @"bootstrap", ^(NSDictionary *bootstrap) {
                     id me = bootstrap[@"me"];
@@ -253,7 +260,7 @@ static void refresh(void (^completed)(BOOL), void (^onExpire)(dispatch_block_t))
                         });
                     });
                 });
-            }];
+            });
         });
     }];
 }
