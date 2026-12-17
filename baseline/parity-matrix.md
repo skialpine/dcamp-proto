@@ -315,3 +315,7 @@ All 15 items in the [review](maintainability-review-2026-12-12.md) have implemen
 
 - READ-06 / NAV-01. The user confirmed improved next-topic swiping on iPhone. On an Android API 36 emulator, the installed app with intercepted New data accepted a row swipe and Undo, then three consecutive left swipes to the expected unread replies. System Back returned to the preceding reply. No production messages or read actions were sent.
 - Shared gesture checks cover cancellation and Android long-press. A physical Android check of the gesture near the system Back edge remains pending.
+
+### December 16 · Browser sign-in experiment
+
+- AUTH-01. [iOS 1.42 and Android 0.5.6](ios-oauth-session-handoff.md) use browser OAuth and native bearer requests. The Mac experiment reproduced successful browser sign-in and native bootstrap, but the subsequent website request remained signed out. No change to installed login behavior. Mobile tests of a website handoff remain pending a supported exchange.
