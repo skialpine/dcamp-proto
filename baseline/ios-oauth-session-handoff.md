@@ -8,9 +8,11 @@ The member confirmed sign-in and persistence across restart on Mac and physical 
 
 ### Language and module checks
 
-On December 16 the pinned SPA sent the French menu selection to `/langswitch` and module discovery to `/support/api/page_modules`. Both requests use website cookies. The native bridge only attaches credentials to the canonical dcamp API.
+The SPA uses website cookies for `/langswitch`. Without cookies the French redirect reaches a signed-out page. On December 16, read-only bootstrap requests with the same native token and no cookies returned HTTP 200 for the same member on the English and French APIs. The French response reported `fr`.
 
-Read-only requests without website cookies confirmed that French redirects to a signed-out page and module discovery returns HTTP 401. Browser-only members may need to sign in again on the French host or use email sign-in for modules. These checks did not test bearer support on either endpoint. Keep tokens off redirects and localized hosts.
+The app checks for a native session on first arrival and reloads once to start the signed-in SPA on that origin. The bridge sends credentials only to the current trusted dcamp host’s `/support/dcamp/api.adp`. Sign-in and revocation stay on the main domain. Language redirects receive no bearer token.
+
+Module discovery at `/support/api/page_modules` returned HTTP 401 without website cookies. Bearer support there remains untested. Use email sign-in for website modules.
 
 ## Reference contracts
 

@@ -19,6 +19,8 @@ internal val DCAMP_HOSTS = setOf(
   "zh-hant.decentespresso.com",
 )
 
+internal val DCAMP_ORIGINS = DCAMP_HOSTS.map { "https://$it" }.toSet()
+
 internal class SharedLinkInbox {
   private val pending = ArrayDeque<String>()
   private val handler = Handler(Looper.getMainLooper())

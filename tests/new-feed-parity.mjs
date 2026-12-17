@@ -493,7 +493,14 @@ try {
       event.topic === 104 && event.kind === "divider" && event.dividerPresent === false));
     await page.getByRole("button", { name: "Go back" }).click();
     await expect(page).toHaveURL(origin + homePath);
-    await dock.locator('.nfy-row[data-id="t100"] .nfy-mark').press("Enter");
+    // Back changes the URL before Home renders. nfyRefreshDocked then replaces
+    // the buttons, which can detach a focused mark button before Enter lands.
+    await expect(page.locator("#app .home-summary")).toBeVisible();
+    const dockMark = dock.locator('.nfy-row[data-id="t100"] .nfy-mark');
+    const beforeRefresh = await dockMark.elementHandle();
+    await page.clock.runFor(1500);
+    await expect.poll(() => beforeRefresh.evaluate(node => node.isConnected)).toBe(false);
+    await dockMark.press("Enter");
     await expect(undo).toBeVisible();
     await sidebarBulk.click();
     await expect(undo).toBeHidden();

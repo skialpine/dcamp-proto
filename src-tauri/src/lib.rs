@@ -223,7 +223,11 @@ pub fn run() {
     #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
     let builder = builder.plugin(
         tauri::plugin::Builder::<_, ()>::new("dcamp-browser-login")
-            .js_init_script(include_str!("browser-login.js").to_string())
+            .js_init_script(format!(
+                "if ({}) {{ {} }}",
+                dcamp_forum_page_guard(),
+                include_str!("browser-login.js")
+            ))
             .build(),
     );
     #[cfg(target_os = "android")]
@@ -251,9 +255,13 @@ pub fn run() {
                 }
                 unsafe {
                     extern "C" {
-                        fn dcamp_apple_login(ptr: *mut std::ffi::c_void);
+                        fn dcamp_apple_login(
+                            ptr: *mut std::ffi::c_void,
+                            languages: *const std::ffi::c_char,
+                        );
                     }
-                    dcamp_apple_login(webview.cast());
+                    let languages = std::ffi::CString::new(DCAMP_LANGUAGE_HOSTS.join(",")).unwrap();
+                    dcamp_apple_login(webview.cast(), languages.as_ptr());
                 }
                 #[cfg(target_os = "ios")]
                 if let Some(webview) = unsafe { webview.as_ref() } {

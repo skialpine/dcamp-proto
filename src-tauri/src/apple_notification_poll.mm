@@ -9,6 +9,7 @@
 #import <WebKit/WebKit.h>
 
 extern NSString *dcampStoredLoginToken(void);
+extern BOOL dcampLoginOriginAllowed(NSString *origin);
 
 static NSString *const taskID = @"com.decentespresso.dcamp.prototype.notification-refresh";
 static NSString *const memberKey = @"DcampNotificationPollMember";
@@ -155,7 +156,7 @@ static NSDictionary *cookieHeaders(NSArray<NSHTTPCookie *> *cookies, NSURL *url)
 }
 
 static void pollHeaders(NSString *origin, NSURL *api, void (^ready)(NSDictionary *)) {
-    NSString *token = [origin isEqual:defaultOrigin] ? dcampStoredLoginToken() : nil;
+    NSString *token = dcampLoginOriginAllowed(origin) ? dcampStoredLoginToken() : nil;
     if (token.length) {
         ready(@{@"Authorization":[@"Bearer " stringByAppendingString:token]});
         return;

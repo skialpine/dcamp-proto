@@ -29,7 +29,7 @@ import okio.BufferedSink
 import org.json.JSONObject
 
 private const val SITE = "https://decentespresso.com"
-private const val API = "$SITE/support/dcamp/api.adp"
+private const val API_PATH = "/support/dcamp/api.adp"
 private const val CLIENT = "dcamp-ios"
 private const val REDIRECT = "dcamp://auth"
 private val multipartType = Regex("""multipart/form-data; boundary=[A-Za-z0-9._-]{1,70}""")
@@ -58,29 +58,31 @@ internal class DcampLogin(private val activity: MainActivity) {
 
   fun attach(view: WebView) {
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
-    WebViewCompat.addWebMessageListener(view, "dcampLoginAndroid", setOf(SITE)) {
+    WebViewCompat.addWebMessageListener(view, "dcampLoginAndroid", DCAMP_ORIGINS) {
         webView, message, origin, mainFrame, proxy ->
-      if (!mainFrame || origin.scheme != "https" || origin.host != "decentespresso.com" ||
-        origin.port !in listOf(-1, 443) || webView.url?.startsWith("$SITE/dcamp/") != true ||
+      val pageOrigin = "https://${origin.host}"
+      if (!mainFrame || origin.scheme != "https" || origin.host !in DCAMP_HOSTS ||
+        origin.port !in listOf(-1, 443) || webView.url?.startsWith("$pageOrigin/dcamp/") != true ||
         message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener
 
       val envelope = runCatching { JSONObject(message.data ?: "") }.getOrNull() ?: return@addWebMessageListener
       val id = envelope.positiveId("id") ?: return@addWebMessageListener
       fun send(message: JSONObject) {
-        if (webView.url?.startsWith("$SITE/dcamp/") == true) proxy.postMessage(message.put("id", id).toString())
+        if (webView.url?.startsWith("$pageOrigin/dcamp/") == true) proxy.postMessage(message.put("id", id).toString())
       }
       val input = envelope.opt("message")
       activity.lifecycleScope.launch {
         val reply = JSONObject().put("result", JSONObject.NULL)
         try {
           val result = when {
+            input == "hasSession" -> withContext(Dispatchers.IO) { LoginToken.read(activity) != null }
             input == "login" -> login()
             input == "forget" -> withContext(Dispatchers.IO) {
               LoginToken.clear(activity)
               true
             }
             input is JSONObject -> withContext(Dispatchers.IO) {
-              request(input) { loaded, total ->
+              request(input, pageOrigin) { loaded, total ->
                 launch(Dispatchers.Main) {
                   send(JSONObject().put("loaded", loaded).put("total", total))
                 }
@@ -157,7 +159,7 @@ internal class DcampLogin(private val activity: MainActivity) {
     }
   }
 
-  private fun request(input: JSONObject, progress: (Int, Int) -> Unit): JSONObject {
+  private fun request(input: JSONObject, pageOrigin: String, progress: (Int, Int) -> Unit): JSONObject {
     val query = input.opt("query") as? String ?: throw Failure("Invalid request")
     if (Regex("""[?#\p{Cntrl}]|%(?![0-9a-fA-F]{2})""").containsMatchIn(query)) throw Failure("Invalid query")
     val body = requestBody(input, query, progress)
@@ -166,9 +168,9 @@ internal class DcampLogin(private val activity: MainActivity) {
     val request = Request.Builder().header("Authorization", "Bearer $token")
     if (logout) {
       val revoke = FormBody.Builder().add("action", "token_revoke").add("client", "native").build()
-      request.url(API).post(revoke)
+      request.url(SITE + API_PATH).post(revoke)
     } else {
-      request.url(API.toHttpUrl().newBuilder().encodedQuery(query.ifEmpty { null }).build())
+      request.url((pageOrigin + API_PATH).toHttpUrl().newBuilder().encodedQuery(query.ifEmpty { null }).build())
       if (body != null) request.post(body)
     }
     val call = http.newCall(request.build())

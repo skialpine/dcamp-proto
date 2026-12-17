@@ -44,7 +44,6 @@ internal object AndroidNotificationPoll {
   private const val GENERATION = "generation"
   private const val DELIVERED = "delivered"
   private val validMember = Regex("[0-9]{1,20}")
-  private val origins = DCAMP_HOSTS.map { "https://$it" }.toSet()
   @Volatile var foreground = false
   private var requestingPermission = false
   private var scheduling = false
@@ -61,7 +60,7 @@ internal object AndroidNotificationPoll {
     if (BuildConfig.DCAMP_FCM) return null
     val state = preferences(context)
     val member = state.getString(MEMBER, null)?.takeIf(validMember::matches) ?: return null
-    val origin = state.getString(ORIGIN, null)?.takeIf(origins::contains) ?: return null
+    val origin = state.getString(ORIGIN, null)?.takeIf(DCAMP_ORIGINS::contains) ?: return null
     return Subscription(member, origin, state.getLong(GENERATION, 0))
   }
 
@@ -75,7 +74,7 @@ internal object AndroidNotificationPoll {
   @Synchronized
   fun configure(activity: Activity, member: String?, origin: String, ask: Boolean) {
     require(member == null || validMember.matches(member))
-    require(origin in origins)
+    require(origin in DCAMP_ORIGINS)
     if (BuildConfig.DCAMP_FCM) return
 
     val previous = subscription(activity)
@@ -268,7 +267,7 @@ class DcampNotificationPollWorker(context: Context, parameters: WorkerParameters
     if (AndroidNotificationPoll.foreground || !AndroidNotificationPoll.allowed(context)) return Result.success()
     val api = "${started.origin}/support/dcamp/api.adp"
     return try {
-      val token = if (started.origin == "https://decentespresso.com") LoginToken.read(context) else null
+      val token = LoginToken.read(context)
       val auth = if (token != null) "Authorization" to "Bearer $token" else {
         val cookie = CookieManager.getInstance().getCookie(api)?.takeIf(String::isNotBlank)
           ?: return Result.success()

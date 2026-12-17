@@ -29,8 +29,8 @@
 
   const apple = window.webkit?.messageHandlers?.dcampLogin;
   const login = apple ?? androidLogin(window.dcampLoginAndroid);
-  if (!login || window !== top || location.origin !== "https://decentespresso.com" ||
-      !location.pathname.startsWith("/dcamp/")) return;
+  // Rust restricts injection to the canonical site and its supported language hosts.
+  if (!login || window !== top || !location.pathname.startsWith("/dcamp/")) return;
 
   // Only a sign-in hint belongs in web storage. The native handler owns the credential.
   const key = "dcamp-browser-login";
@@ -234,9 +234,24 @@
     return new Response(text, { status, headers: { "Content-Type": "application/json" } });
   };
 
-  document.addEventListener("DOMContentLoaded", () => {
+  document.addEventListener("DOMContentLoaded", async () => {
     const app = document.getElementById("app");
     if (!app) return;
+    // A language switch lands on a new origin with its own localStorage.
+    // Ask native code once before offering sign-in. Never copy the token into the page.
+    if (window.DCAMP_AUTHED === 0 && !active) {
+      app.hidden = true;
+      try {
+        if (await login.postMessage("hasSession")) {
+          localStorage.setItem(key, "1");
+          location.reload();
+          return;
+        }
+      } catch {
+        // A missing or unavailable native session still permits email sign-in.
+      }
+      app.hidden = false;
+    }
     function addLogin() {
       const email = app.querySelector("#login-email");
       const form = email?.form;

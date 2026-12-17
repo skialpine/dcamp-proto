@@ -8,7 +8,7 @@ Choose **Sign in with Decent** to use Decent’s sign-in page in the system brow
 
 Browser sign-in saves the session in Apple Keychain or encrypts it with Android Keystore. You can reopen the app without signing in again until the session expires or you log out. Logging out of dcamp leaves your browser session alone.
 
-If your session expires while writing, sign back in with the same account to keep editing. Retry the failed send or upload yourself. Switching languages may require another sign-in. Use email sign-in if you need website modules.
+If your session expires while writing, sign back in with the same account to keep editing. Retry the failed send or upload yourself. On iPhone, iPad, Mac and Android, browser sign-in carries over when you switch supported languages. Use email sign-in if you need website modules.
 
 ## Using dcamp on iOS and Android
 

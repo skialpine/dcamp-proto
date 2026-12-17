@@ -4,6 +4,15 @@
 #import <Security/Security.h>
 
 static NSString *const site = @"https://decentespresso.com";
+static NSSet<NSString *> *languageHosts;
+
+BOOL dcampLoginOriginAllowed(NSString *origin) {
+    if ([origin isEqual:site]) return YES;
+    NSURL *url = [NSURL URLWithString:origin];
+    return url.host.length && [languageHosts containsObject:url.host] &&
+        [origin isEqual:[@"https://" stringByAppendingString:url.host]];
+}
+
 static NSString *const uploadKey = @"dcampUploadId";
 typedef void (^Reply)(id, NSString *);
 
@@ -86,7 +95,7 @@ API_AVAILABLE(macos(11.0), ios(14.0))
  didSendBodyData:(int64_t)bytesSent totalBytesSent:(int64_t)loaded totalBytesExpectedToSend:(int64_t)total {
     long long uploadId = task.taskDescription.longLongValue;
     if (uploadId <= 0 || loaded < 0 || loaded > total || total <= 0 ||
-        ![self.view.URL.absoluteString hasPrefix:@"https://decentespresso.com/dcamp/"]) return;
+        ![self.view.URL.absoluteString hasPrefix:[NSString stringWithFormat:@"https://%@/dcamp/", task.originalRequest.URL.host]]) return;
     NSString *script = [NSString stringWithFormat:
         @"window.dispatchEvent(new CustomEvent(\"dcamp-upload-progress\",{detail:{id:%lld,loaded:%lld,total:%lld}}))",
         uploadId, loaded, total];
@@ -175,9 +184,11 @@ API_AVAILABLE(macos(11.0), ios(14.0))
  replyHandler:(Reply)reply {
     WKSecurityOrigin *source = message.frameInfo.securityOrigin;
     NSURL *url = self.view.URL;
-    if (!message.frameInfo.mainFrame || ![source.protocol isEqual:@"https"] || ![source.host isEqual:@"decentespresso.com"] ||
-        (source.port && source.port != 443) || ![url.absoluteString hasPrefix:@"https://decentespresso.com/dcamp/"])
+    NSString *origin = [NSString stringWithFormat:@"https://%@", source.host];
+    if (!message.frameInfo.mainFrame || ![source.protocol isEqual:@"https"] || !dcampLoginOriginAllowed(origin) ||
+        (source.port && source.port != 443) || ![url.absoluteString hasPrefix:[origin stringByAppendingString:@"/dcamp/"]])
         return reply(nil, @"Unavailable");
+    if ([message.body isEqual:@"hasSession"]) return reply(@(dcampStoredLoginToken().length > 0), nil);
     if ([message.body isEqual:@"login"]) return [self authorize:reply];
     if ([message.body isEqual:@"forget"]) {
         self.token = nil;
@@ -193,7 +204,7 @@ API_AVAILABLE(macos(11.0), ios(14.0))
     NSString *query = message.body[@"query"], *body = message.body[@"body"];
     if (![query isKindOfClass:NSString.class] || (body && ![body isKindOfClass:NSString.class]))
         return reply(nil, @"Invalid request");
-    NSURLComponents *target = [NSURLComponents componentsWithString:[site stringByAppendingString:@"/support/dcamp/api.adp"]];
+    NSURLComponents *target = [NSURLComponents componentsWithString:[origin stringByAppendingString:@"/support/dcamp/api.adp"]];
     if (query.length) {
         if ([query containsString:@"#"] || [query containsString:@"?"] || !query.stringByRemovingPercentEncoding)
             return reply(nil, @"Invalid query");
@@ -255,8 +266,9 @@ API_AVAILABLE(macos(11.0), ios(14.0))
 }
 @end
 
-extern "C" void dcamp_apple_login(void *ptr) {
+extern "C" void dcamp_apple_login(void *ptr, const char *languages) {
     if (@available(macOS 11.0, iOS 14.0, *)) {
+        languageHosts = [NSSet setWithArray:[@(languages) componentsSeparatedByString:@","]];
         WKWebView *view = (__bridge WKWebView *)ptr;
         DcampLogin *handler = [DcampLogin new];
         handler.view = view;

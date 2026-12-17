@@ -7,7 +7,9 @@ const browser = await launchOfflineBrowser();
 try {
   const context = await browser.newContext({ serviceWorkers: "block" });
   const home = "https://decentespresso.com/dcamp/";
+  const french = "https://fr.decentespresso.com/dcamp/";
   const calls = [];
+  let hasSession = false;
   let bootError = false;
   let expired = false;
   let failLogout = false;
@@ -20,25 +22,36 @@ try {
       return route.fulfill({ status: 401, json: { ok: false, error: "authentication required" } });
     }
     if (url.pathname === "/langswitch") {
-      return route.fulfill({ status: 204 });
+      const host = url.searchParams.get("lang") === "fr" ? "fr.decentespresso.com" : "decentespresso.com";
+      // Playwright WebKit cannot fulfill a synthetic HTTP redirect.
+      return route.fulfill({ contentType: "text/html", body: `<script>location.replace("https://${host}/dcamp/")</script>` });
     }
-    if (url.href === home || url.href === home + "forum/new") return route.fulfill({ contentType: "text/html", body: signedOutHtml });
+    if ([home, french, home + "forum/new"].includes(url.href)) {
+      return route.fulfill({ contentType: "text/html", body: signedOutHtml });
+    }
     const asset = assets.get(url.pathname.split("/").pop());
     return asset ? route.fulfill(asset) : route.abort();
   });
-  await context.exposeFunction("nativeLogin", message => {
+  await context.exposeBinding("nativeLogin", ({ frame }, message) => {
+    if (message === "hasSession") return hasSession;
     calls.push(message);
-    if (message === "login") return calls.length > 1;
+    if (message === "login") {
+      hasSession = calls.length > 1;
+      return hasSession;
+    }
+    if (message === "forget" || message.query === "action=auth_logout") hasSession = false;
     if (message === "forget") return true;
     if (message.query === "action=auth_logout" && failLogout) return { status: 503, text: "" };
     if (expired) return { status: 401, text: "" };
     if (bootError && message.query?.startsWith("action=bootstrap")) {
       return { status: 200, text: '{"ok":false,"schema_error":true,"is_admin":1}' };
     }
+    if (message.query === "action=tr_prepare") return { status: 200, text: '{"ready":true}' };
     if (message.multipart) return { status: 200, text: '{"ok":true,"url":"/fixture"}' };
     const data = message.query.startsWith("action=bootstrap")
       ? { me: { id: memberId, name: "Fixture" }, home: { info: { hours: 24 } },
-          projects: [{ id: 8, slug: "forum", kind: "core", name: "Forum" }], can_post: 1, bc_linked: 1, lang: "en", categories: [] }
+          projects: [{ id: 8, slug: "forum", kind: "core", name: "Forum" }], can_post: 1, bc_linked: 1,
+          lang: frame.url() === french ? "fr" : "en", categories: [] }
       : { ok: true, categories: [], messages: [], total: 0, items: [], conversations: [] };
     return { status: 200, text: JSON.stringify(data) };
   });
@@ -89,6 +102,14 @@ try {
   const languageRequest = initial.waitForRequest(request => new URL(request.url()).pathname === "/langswitch");
   await initial.locator(".lang-item").filter({ hasText: /Français/ }).click();
   assert.equal(new URL((await languageRequest).url()).searchParams.get("lang"), "fr");
+  await initial.waitForURL(french);
+  await initial.locator(".proj-card").first().waitFor();
+  assert.equal((await initial.locator(".lang-item.current").textContent()).trim(), "Français");
+  await initial.locator("#lang-chip").click();
+  await initial.locator(".lang-item").filter({ hasText: /English/ }).click();
+  await initial.waitForURL(home);
+  await initial.locator(".proj-card").first().waitFor();
+  assert.equal((await initial.locator(".lang-item.current").textContent()).trim(), "English");
   assert.ok(modules.includes("dcamp_list"));
   await initial.close();
 
