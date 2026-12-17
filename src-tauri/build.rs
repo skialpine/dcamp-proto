@@ -1,10 +1,10 @@
 fn main() {
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let remote = std::env::var_os("CARGO_FEATURE_REMOTE_NOTIFICATIONS").is_some();
-    if os == "macos" {
+    if os == "macos" || os == "ios" {
         println!("cargo:rustc-link-lib=framework=AuthenticationServices");
         println!("cargo:rustc-link-lib=framework=Security");
-        compile_objcxx("src/mac_login.mm", "dcamp_mac_login");
+        compile_objcxx("src/apple_login.mm", "dcamp_apple_login");
     }
     if os == "android" {
         println!("cargo:rerun-if-env-changed=DCAMP_GRADLE_FCM");

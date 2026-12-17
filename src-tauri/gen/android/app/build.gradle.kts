@@ -88,6 +88,8 @@ dependencies {
         implementation("com.google.firebase:firebase-messaging:26.0.3")
     }
     implementation("androidx.work:work-runtime:2.12.0")
+    implementation("androidx.browser:browser:1.9.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.activity:activity-ktx:1.10.1")

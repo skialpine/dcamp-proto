@@ -8,6 +8,8 @@
 #import <UserNotifications/UserNotifications.h>
 #import <WebKit/WebKit.h>
 
+extern NSString *dcampStoredLoginToken(void);
+
 static NSString *const taskID = @"com.decentespresso.dcamp.prototype.notification-refresh";
 static NSString *const memberKey = @"DcampNotificationPollMember";
 static NSString *const configuredKey = @"DcampNotificationPollConfigured";
@@ -191,7 +193,10 @@ static void refresh(void (^completed)(BOOL), void (^onExpire)(dispatch_block_t))
             }
             [WKWebsiteDataStore.defaultDataStore.httpCookieStore getAllCookies:^(NSArray<NSHTTPCookie *> *cookies) {
                 if (!valid()) { finish(YES); return; }
-                NSDictionary *headers = cookieHeaders(cookies, api);
+                NSString *token = [origin isEqual:defaultOrigin] ? dcampStoredLoginToken() : nil;
+                NSDictionary *headers = token.length
+                    ? @{@"Authorization":[@"Bearer " stringByAppendingString:token]}
+                    : cookieHeaders(cookies, api);
                 if (!headers.count) { finish(NO); return; }
                 get(session, headers, api, @"bootstrap", ^(NSDictionary *bootstrap) {
                     id me = bootstrap[@"me"];

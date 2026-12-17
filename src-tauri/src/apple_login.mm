@@ -1,6 +1,7 @@
 #import <AuthenticationServices/AuthenticationServices.h>
 #import <CommonCrypto/CommonDigest.h>
 #import <WebKit/WebKit.h>
+#import <Security/Security.h>
 
 static NSString *const site = @"https://decentespresso.com";
 typedef void (^Reply)(id, NSString *);
@@ -21,7 +22,48 @@ static NSString *form(NSDictionary *fields) {
     return [pairs componentsJoinedByString:@"&"];
 }
 
-API_AVAILABLE(macos(11.0))
+static NSMutableDictionary *credentialQuery(void) {
+    return [@{(__bridge id)kSecClass:(__bridge id)kSecClassGenericPassword,
+              (__bridge id)kSecAttrService:NSBundle.mainBundle.bundleIdentifier,
+              (__bridge id)kSecAttrAccount:@"dcamp-browser-login"} mutableCopy];
+}
+
+// A failed Keychain deletion must never revive a signed-out account.
+static NSString *const deletionPending = @"dcampLoginDeletionPending";
+
+static NSString *readToken(OSStatus &status) {
+    status = errSecItemNotFound;
+    if ([NSUserDefaults.standardUserDefaults boolForKey:deletionPending]) return nil;
+    NSMutableDictionary *query = credentialQuery();
+    query[(__bridge id)kSecReturnData] = @YES;
+    CFTypeRef value = nullptr;
+    status = SecItemCopyMatching((__bridge CFDictionaryRef)query, &value);
+    if (status != errSecSuccess) return nil;
+    return [[NSString alloc] initWithData:CFBridgingRelease(value) encoding:NSUTF8StringEncoding];
+}
+
+NSString *dcampStoredLoginToken(void) {
+    OSStatus status;
+    return readToken(status);
+}
+
+static BOOL storeToken(NSString *token) {
+    NSMutableDictionary *query = credentialQuery();
+    if (!token) {
+        OSStatus status = SecItemDelete((__bridge CFDictionaryRef)query);
+        BOOL deleted = status == errSecSuccess || status == errSecItemNotFound;
+        [NSUserDefaults.standardUserDefaults setBool:!deleted forKey:deletionPending];
+        return deleted;
+    }
+    NSDictionary *fields = @{(__bridge id)kSecValueData:[token dataUsingEncoding:NSUTF8StringEncoding],
+                             (__bridge id)kSecAttrAccessible:(__bridge id)kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly};
+    OSStatus status = SecItemUpdate((__bridge CFDictionaryRef)query, (__bridge CFDictionaryRef)fields);
+    if (status != errSecItemNotFound) return status == errSecSuccess;
+    [query addEntriesFromDictionary:fields];
+    return SecItemAdd((__bridge CFDictionaryRef)query, nullptr) == errSecSuccess;
+}
+
+API_AVAILABLE(macos(11.0), ios(14.0))
 @interface DcampLogin : NSObject <WKScriptMessageHandlerWithReply, ASWebAuthenticationPresentationContextProviding, NSURLSessionTaskDelegate>
 @property(nonatomic, weak) WKWebView *view;
 @property(nonatomic, strong) ASWebAuthenticationSession *login;
@@ -96,6 +138,8 @@ API_AVAILABLE(macos(11.0))
                 id result = status == 200 && data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nullptr] : nil;
                 id token = [result isKindOfClass:NSDictionary.class] ? result[@"access_token"] : nil;
                 if (![token isKindOfClass:NSString.class] || ![token length]) return reply(nil, @"Sign-in failed");
+                if (!storeToken(token)) return reply(nil, @"Could not save sign-in");
+                [NSUserDefaults.standardUserDefaults removeObjectForKey:deletionPending];
                 self.token = token;
                 reply(@YES, nil);
             }];
@@ -113,7 +157,16 @@ API_AVAILABLE(macos(11.0))
         (source.port && source.port != 443) || ![url.absoluteString hasPrefix:@"https://decentespresso.com/dcamp/"])
         return reply(nil, @"Unavailable");
     if ([message.body isEqual:@"login"]) return [self authorize:reply];
-    if (!self.token) return reply(nil, @"Signed out");
+    if ([message.body isEqual:@"forget"]) {
+        self.token = nil;
+        return reply(@(storeToken(nil)), nil);
+    }
+    if (!self.token) {
+        OSStatus status;
+        self.token = readToken(status);
+        if (!self.token) return reply(nil, status == errSecItemNotFound
+            ? @"Signed out" : @"Cannot read saved sign-in. Unlock the device and retry.");
+    }
     if (![message.body isKindOfClass:NSDictionary.class]) return reply(nil, @"Invalid request");
     NSString *query = message.body[@"query"], *body = message.body[@"body"];
     if (![query isKindOfClass:NSString.class] || (body && ![body isKindOfClass:NSString.class]))
@@ -128,21 +181,42 @@ API_AVAILABLE(macos(11.0))
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:target.URL];
     BOOL logout = [query isEqual:@"action=auth_logout"] && body;
     NSString *token = self.token;
+    BOOL deleted = YES;
     if (logout) {
+        deleted = storeToken(nil);
         self.token = nil;
         req.URL = [NSURL URLWithString:[site stringByAppendingString:@"/support/dcamp/api.adp"]];
         body = @"action=token_revoke&client=native";
         req.timeoutInterval = 5;
     }
-    if (body) {
+    NSString *multipart = message.body[@"multipart"];
+    if (multipart) {
+        NSString *type = message.body[@"contentType"];
+        NSString *prefix = @"multipart/form-data; boundary=";
+        if (body || query.length || ![multipart isKindOfClass:NSString.class] ||
+            ![type isKindOfClass:NSString.class] || ![type hasPrefix:prefix] ||
+            type.length <= prefix.length || type.length > prefix.length + 70 ||
+            [type rangeOfCharacterFromSet:NSCharacterSet.newlineCharacterSet].location != NSNotFound)
+            return reply(nil, @"Invalid attachment");
+        NSData *bytes = [[NSData alloc] initWithBase64EncodedString:multipart options:0];
+        if (!bytes.length) return reply(nil, @"Invalid attachment");
+        req.HTTPMethod = @"POST";
+        req.HTTPBody = bytes;
+        [req setValue:type forHTTPHeaderField:@"Content-Type"];
+    } else if (body) {
         req.HTTPMethod = @"POST";
         req.HTTPBody = [body dataUsingEncoding:NSUTF8StringEncoding];
         [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
     }
     [req setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
     [self send:req complete:^(NSData *data, NSInteger status) {
+        if (!deleted) return reply(nil, @"Could not delete saved sign-in");
         if (logout) return reply(@{@"status":@200, @"text":@"{\"ok\":true}"}, nil);
         if (self.token != token || !data || !status) return reply(nil, @"Request failed");
+        if (status == 401) {
+            self.token = nil;
+            storeToken(nil);
+        }
         NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
         if (!text || [text containsString:token]) return reply(nil, @"Invalid response");
         reply(@{@"status":@(status), @"text":text}, nil);
@@ -150,8 +224,8 @@ API_AVAILABLE(macos(11.0))
 }
 @end
 
-extern "C" void dcamp_mac_login(void *ptr) {
-    if (@available(macOS 11.0, *)) {
+extern "C" void dcamp_apple_login(void *ptr) {
+    if (@available(macOS 11.0, iOS 14.0, *)) {
         WKWebView *view = (__bridge WKWebView *)ptr;
         DcampLogin *handler = [DcampLogin new];
         handler.view = view;

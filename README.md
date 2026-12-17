@@ -2,6 +2,12 @@
 
 The first Tauri shell loads the existing dcamp SPA from `https://decentespresso.com/dcamp/`. It uses a distinct bundle identifier and keeps same-origin navigation in the webview. The [baseline](baseline/README.md) contains a readable snapshot and references for the member-facing parity audit.
 
+## Signing in on Mac, iPhone, iPad and Android
+
+Choose **Sign in with Decent** to use Decent’s sign-in page in the system browser. If you cancel or your Android browser lacks Auth Tab support, you can use email in the app. Existing website sessions still work.
+
+Browser sign-in saves the session in Apple Keychain or encrypts it with Android Keystore. You can reopen the app without signing in again until the session expires or you log out. Logging out of dcamp leaves your browser session alone.
+
 ## Using dcamp on iOS and Android
 
 ### Read New one topic at a time

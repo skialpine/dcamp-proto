@@ -267,16 +267,20 @@ class DcampNotificationPollWorker(context: Context, parameters: WorkerParameters
     val started = AndroidNotificationPoll.subscription(context) ?: return Result.success()
     if (AndroidNotificationPoll.foreground || !AndroidNotificationPoll.allowed(context)) return Result.success()
     val api = "${started.origin}/support/dcamp/api.adp"
-    val cookie = CookieManager.getInstance().getCookie(api)?.takeIf(String::isNotBlank)
-      ?: return Result.success()
     return try {
-      val bootstrap = read(api, "bootstrap", cookie)
+      val token = if (started.origin == "https://decentespresso.com") LoginToken.read(context) else null
+      val auth = if (token != null) "Authorization" to "Bearer $token" else {
+        val cookie = CookieManager.getInstance().getCookie(api)?.takeIf(String::isNotBlank)
+          ?: return Result.success()
+        "Cookie" to cookie
+      }
+      val bootstrap = read(api, "bootstrap", auth)
       if (bootstrap?.optJSONObject("me")?.optString("id") != started.member ||
           isStopped || AndroidNotificationPoll.foreground ||
           AndroidNotificationPoll.subscription(context) != started) {
         return Result.success()
       }
-      val items = read(api, "notif_poll", cookie)?.optJSONArray("items")
+      val items = read(api, "notif_poll", auth)?.optJSONArray("items")
       if (items != null && !isStopped) AndroidNotificationPoll.deliver(context, started, items)
       Result.success()
     } catch (_: IOException) {
@@ -286,14 +290,14 @@ class DcampNotificationPollWorker(context: Context, parameters: WorkerParameters
     }
   }
 
-  private fun read(api: String, action: String, cookie: String): JSONObject? {
+  private fun read(api: String, action: String, auth: Pair<String, String>): JSONObject? {
     val connection = URL("$api?action=$action").openConnection() as HttpsURLConnection
     try {
       connection.instanceFollowRedirects = false
       connection.useCaches = false
       connection.connectTimeout = 8000
       connection.readTimeout = 8000
-      connection.setRequestProperty("Cookie", cookie)
+      connection.setRequestProperty(auth.first, auth.second)
       connection.setRequestProperty("Accept", "application/json")
       if (connection.responseCode != 200) return null
       val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->

@@ -22,6 +22,7 @@ import kotlin.math.roundToInt
 class MainActivity : TauriActivity() {
   private val fcmBridge = FcmBridge(this)
   private val sharedLinks = SharedLinkInbox()
+  private val login = DcampLogin(this)
   private val textPreferences by lazy { getSharedPreferences("dcamp_text_size", MODE_PRIVATE) }
   private var contentWebView: WebView? = null
   private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
@@ -90,6 +91,7 @@ class MainActivity : TauriActivity() {
     contentWebView = webView
     updateNetworkState()
     updateTextZoom(resources.configuration)
+    login.attach(webView)
     sharedLinks.attach(webView)
     dcampBack.remove()
     onBackPressedDispatcher.addCallback(this, dcampBack)
