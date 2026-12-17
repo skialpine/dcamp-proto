@@ -220,6 +220,12 @@ pub fn run() {
         .build();
 
     let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<_, ()>::new("dcamp-browser-login")
+            .js_init_script(include_str!("mac-login.js").to_string())
+            .build(),
+    );
     #[cfg(target_os = "android")]
     let builder = builder.plugin(android_text_size::plugin());
     #[cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))]
@@ -242,6 +248,13 @@ pub fn run() {
                         webview,
                         setAllowsBackForwardNavigationGestures: objc2::runtime::Bool::YES
                     ];
+                }
+                #[cfg(target_os = "macos")]
+                unsafe {
+                    extern "C" {
+                        fn dcamp_mac_login(ptr: *mut std::ffi::c_void);
+                    }
+                    dcamp_mac_login(webview.cast());
                 }
                 #[cfg(target_os = "ios")]
                 if let Some(webview) = unsafe { webview.as_ref() } {
