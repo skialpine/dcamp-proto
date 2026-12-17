@@ -8,6 +8,12 @@ The version notes distinguish the first confirmed bad snapshot from the introduc
 
 ## SPA bugs
 
+### Clear stale topic choices when a moderator changes the search
+
+The existing-topic picker was absent in v431 and present by v434. In the pinned v434 source, changing the search leaves old destinations clickable during the 250 ms delay and until the next request finishes. A previous response can also arrive during that delay and repopulate the list.
+
+In `dcamp.js`, increment `qSeq` and clear `results` immediately in the `.hoist-q` input handler. Pass the captured sequence to `searchTopics` and ignore obsolete successes and errors. Verify offline by delaying the first search, entering another query and then clearing the field. Only results for the current query should be selectable. No comment needs to be moved.
+
 ### Hide passkey sign-in when the browser cannot use it
 
 First observed in v434 with passkeys.js v2. The December 15 v431 snapshot did not include the passkey button. In an offline Chromium fixture with `PublicKeyCredential` present but `navigator.credentials` unavailable, the button appeared and immediately reported “This browser does not support passkeys.” This simulated partial support has not been confirmed on a physical device.
