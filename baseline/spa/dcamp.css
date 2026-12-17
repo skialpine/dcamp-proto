@@ -334,6 +334,11 @@ trix-toolbar .trix-button-group{border:1px solid var(--line);border-radius:7px;m
 trix-toolbar .trix-button{border-bottom:none;background:transparent;color:var(--ink-soft)}
 trix-toolbar .trix-button:hover{background:var(--surface-2)}
 trix-toolbar .trix-button.trix-active{background:var(--line-strong);color:var(--ink)}
+/* the "insert link" pop-up: trix.css hard-codes a white box and field, but in dark mode the
+   field's text is light, so the address was white on white (Janek, to-do 10471179066) */
+trix-toolbar .trix-dialog{background:var(--panel);color:var(--ink);border-top-color:var(--line-strong);box-shadow:var(--shadow)}
+trix-toolbar .trix-input--dialog{background-color:var(--surface);color:var(--ink);border-color:var(--line-strong)}
+trix-toolbar .trix-input--dialog::placeholder{color:var(--muted)}
 /* FB-12: Trix's built-in icon buttons are dark SVGs — lighten them in dark mode
    so the toolbar is legible.  Invert only the icon (::before), never the button:
    the phone toolbar gives buttons a dark --surface background, and inverting the
@@ -1308,7 +1313,9 @@ mark{background:transparent;color:inherit}
 @keyframes cflash{0%,15%{background:var(--flash)}100%{background:transparent}}
 
 /* inline video player for attached movies (replaces the dc-file download link) */
-.dc-video{margin:10px 0;max-width:480px}
+/* same width as the .yt-embed player, so a video still waiting to move to YouTube isn't
+   a different size from one already there (to-do 10483715675) */
+.dc-video{margin:10px 0;max-width:560px}
 .dc-video video{width:100%;max-height:65vh;border-radius:10px;background:#000;display:block}
 
 /* reactions + the +emoji add button, in a cluster top-right (left of the ⋯ menu) */
@@ -1865,6 +1872,17 @@ body.login-mode #topbar{display:none}
 .hoist-who .when{font-weight:400;color:var(--muted);font-size:12.5px}
 .hoist-ex{color:var(--muted);line-height:1.45}
 .hoist-more{font-size:13px;margin-top:8px}
+.hoist-mode{margin:0 0 14px}
+.hoist-topics{display:grid;max-height:34vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.hoist-topics:empty{display:none}
+.hoist-topic{display:grid;gap:2px;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 12px;font-size:14px;cursor:pointer}
+.hoist-topic:last-child{border-bottom:0}
+.hoist-topic:hover{background:var(--hover)}
+.hoist-topic-t{font-weight:600}
+.hoist-topic .muted,.hoist-chosen .muted{font-size:12.5px}
+.hoist-none{padding:8px 12px;font-size:14px}
+.hoist-chosen{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
+.hoist-chosen-t{margin-right:auto;font-weight:600}
 
 /* #10 FB — refused (no dcamp thread) + after-diff */
 .bcn-card.refused{border-color:#e6c26a;background:#fbf6e8}

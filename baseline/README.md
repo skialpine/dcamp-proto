@@ -18,12 +18,13 @@ These are the deployed entry document and its directly referenced scripts and st
 
 | File | Source | SHA-256 |
 | --- | --- | --- |
-| `index.html` | https://decentespresso.com/dcamp/ | `255c05d4f01fb0532b6c876c8c4f5a0524178965bd63682a16a6342967e47ef7` |
+| `index.html` | https://decentespresso.com/dcamp/ | `541d09205dc378b7f98cbc4115c9c363e8f6635c3c01a4835b62cc907eee591b` |
 | `trix.css` | https://fast.decentespresso.com/support/dcamp/vendor/trix.css?v=1 | `7a35d25d0204a594f9f89a6fef18f74321ee2dae3970da3ac11e22c4305536ac` |
 | `all.min.css` | https://fast.decentespresso.com/css/all.min.css | `6bbba1d003e25eb103dbd53d310af4e6517da1cad3171e04f6d8b232845cb2c9` |
-| `dcamp.css` | https://fast.decentespresso.com/support/dcamp/dcamp.css?v=257 | `57fbdc0873c38561f3558e3220127482ee8c6373275b9f84b28c1cac0310efd4` |
+| `dcamp.css` | https://fast.decentespresso.com/support/dcamp/dcamp.css?v=258 | `624056d5405aa74d2a8f2ecf0615e8cca90f7ab711bf8389dd2e097d963ee459` |
 | `trix.js` | https://fast.decentespresso.com/support/dcamp/vendor/trix.js?v=1 | `5dcaa7c434ae9f3cf1a53651ea74bfad10cd6423c72cb86a8694969aaff67e51` |
 | `emoji.js` | https://fast.decentespresso.com/js/emoji.js?v=3 | `f5248a629d3d44e964d54f22af688c68cec5cfaba8c7592be4a956d3c02e9d26` |
 | `countries.js` | https://fast.decentespresso.com/js/data/countries.js?v=1 | `41db79ad2627d36dd47c47fb127e0f986088010c2d11ec6320d7ed06f3d99b00` |
-| `dcamp.js` | https://fast.decentespresso.com/support/dcamp/dcamp.js?v=431 | `63d93ba12507f7085cf1566164b28f8a97361d640d1fc3ef80a1af8e224bc71e` |
+| `passkeys.js` | https://decentespresso.com/js/passkeys.js?v=2 | `eec5d276b4a127d87257c41ac6bbd5103e4af15faea744c0a4ca23f6118029d4` |
+| `dcamp.js` | https://fast.decentespresso.com/support/dcamp/dcamp.js?v=434 | `b688eb31198ce2fa864cbf92f0095af1c713b08cfdf0289cd8ca640700139d9e` |
 | `agent_tools.js` | https://decentespresso.com/support/dcamp/agent_tools.js?v=26 | `fa541b0c59a4c964c78926569a34569338f5d41531def6466899e94cae8f8b1d` |

@@ -9,7 +9,7 @@ assert.ok(index.includes(signedOut), "Pinned SPA HTML must include the signed-ou
 export const html = index.replace(signedOut, "window.DCAMP_AUTHED = 1;");
 export const assets = new Map([
   "trix.css", "all.min.css", "dcamp.css", "trix.js",
-  "emoji.js", "countries.js", "dcamp.js", "agent_tools.js",
+  "emoji.js", "countries.js", "passkeys.js", "dcamp.js", "agent_tools.js",
 ].map(file => [file, {
   body: readAsset(file),
   contentType: file.endsWith(".css") ? "text/css" : "application/javascript",

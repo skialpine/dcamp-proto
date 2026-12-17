@@ -1,12 +1,18 @@
 # dcamp SPA improvements
 
-On December 15, 2026, all 26 existing entries were reviewed against the [pinned snapshot](baseline/README.md#spa-source-snapshot). The version labels stayed at JavaScript v431 and CSS v257. SHA-256 comparison with December 13 found changes only in `dcamp.js` and `dcamp.css`, limited to Commons item actions, installation instructions and styling. The other seven files matched.
+On December 16, 2026, all 27 existing entries were reviewed against the [pinned snapshot](baseline/README.md#spa-source-snapshot). SHA-256 comparison with December 15 found changes to the HTML, JavaScript (v431 to v434) and CSS (v257 to v258), plus a new passkeys.js v2. Six other assets matched. The update adds passkey sign-in and sign-in settings, links plain web addresses, and lets moderators move comments into existing topics. It also fixes dark-mode link dialog colors and matches attached video width to YouTube embeds.
 
-No existing backlog fix was confirmed upstream. The DM read race, unread divider logic and reaction roundup are unchanged. Existing proposals and verification notes still apply. An offline compact-width fixture verified adding and removing a to-do, both installation queues' pending labels and instructions, and the My to-do list link destination. Live queue persistence, plugin handoff and installation remain unverified. One new wording issue is recorded below.
+No existing entry was resolved. The changes leave the DM read race, unread divider, reaction roundup, navigation, draft handling, counters, settings labels and Commons instructions unchanged. Existing proposals and pending live checks still apply. All 55 offline checks passed. The signed-out fixture showed both the email and passkey controls. Actual passkey enrollment and authentication in native webviews remain unverified.
 
 The version notes distinguish the first confirmed bad snapshot from the introduction version. Where earlier snapshots were skipped, the notes give the known range. Items with no verified introduction version omit it.
 
 ## SPA bugs
+
+### Hide passkey sign-in when the browser cannot use it
+
+First observed in v434 with passkeys.js v2. The December 15 v431 snapshot did not include the passkey button. In an offline Chromium fixture with `PublicKeyCredential` present but `navigator.credentials` unavailable, the button appeared and immediately reported “This browser does not support passkeys.” This simulated partial support has not been confirmed on a physical device.
+
+In `passkeys.js`, expose a shared sign-in capability check for `PublicKeyCredential` and a callable `navigator.credentials?.get`. Use it in both `dcamp.js` → `renderLogin()` and `decent_passkey_login()`. Check `create` separately for registration. Verify that unsupported browsers show only email sign-in, that capable browsers still offer both methods and that canceling leaves email usable.
 
 ### Clear the selected DM count after a successful read
 
@@ -100,7 +106,7 @@ A later December 12 Mac trace showed a 12.34-second wait from choosing topic 733
 
 #### Proposed code change
 
-In v431 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
+In v434 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
 
 ### Recover thread refresh and session expiry in place
 
@@ -240,7 +246,7 @@ Update `nfySetPip` to use `n > 999 ? "999+" : String(n)`. Keep the exact count i
 
 ### Start at the oldest unread message across threads
 
-The live `dcamp.js` v431 sends forum topics from New to `first_unread_cid` through `nfyHref`. On a normal topic open, `viewMessage` can also use the first reply after the last-visit divider. Ordinary opens in `viewPings.openThread` and `viewChat` scroll to the newest message. With several unread messages, the reader has to scroll back to find where to start.
+The live `dcamp.js` v434 sends forum topics from New to `first_unread_cid` through `nfyHref`. On a normal topic open, `viewMessage` can also use the first reply after the last-visit divider. Ordinary opens in `viewPings.openThread` and `viewChat` scroll to the newest message. With several unread messages, the reader has to scroll back to find where to start.
 
 #### Proposed code change
 

@@ -999,13 +999,28 @@
     });
   }
 
+  // Trim what usually ends a sentence, not an address: trailing . , ; : ! ? ' and a
+  // closing ) ] } with no opening partner inside the URL (keeps Wikipedia_(x) links).
+  function bareUrlTrim(u) {
+    for (;;) {
+      var c = u.charAt(u.length - 1);
+      if (/[.,;:!?'*]/.test(c)) { u = u.slice(0, -1); continue; }
+      var pair = { ")": "(", "]": "[", "}": "{" }[c];
+      if (pair && u.split(c).length > u.split(pair).length) { u = u.slice(0, -1); continue; }
+      return u;
+    }
+  }
+
   function embedYouTube(html) {
     if (!html) return html;
     html = bcInlineMentions(html);   // inline Basecamp @mentions first (avoids <figure>-in-<p> block breaks)
     var hasVideo = /\.(mp4|mov|webm|m4v)/i.test(html);
     // "i.ytimg.com" does NOT contain "youtu", so this early-out used to skip every
     // imported video body before anything could look at it.
-    if (html.indexOf("youtu") < 0 && html.indexOf("ytimg") < 0 && !hasVideo) return html;
+    // ...nor a body whose TEXT (outside tags) holds a web address: that gets linked below.
+    // (Tags stripped first, or every body with any <a href>/<img src> would be re-parsed.)
+    var bareUrl = html.indexOf("://") >= 0 && html.replace(/<[^>]*>/g, "").indexOf("://") >= 0;
+    if (html.indexOf("youtu") < 0 && html.indexOf("ytimg") < 0 && !hasVideo && !bareUrl) return html;
     var doc = new DOMParser().parseFromString("<div id='r'>" + html + "</div>", "text/html");
     var root = doc.getElementById("r");
     Array.prototype.forEach.call(root.querySelectorAll("a[href]"), function (a) {
@@ -1048,20 +1063,23 @@
     var walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
     var texts = [], n;
     while ((n = walker.nextNode())) texts.push(n);
-    var re = /https?:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?[^\s<]*\bv=|shorts\/|embed\/)|youtu\.be\/)[\w-]{6,}[^\s<]*/g;
+    // Bare web addresses in text become plain clickable links (to-do 10484069480: they
+    // used to stay text unless they were YouTube).  A bare YouTube URL is its own link
+    // text (text == url) → a plain link too, NOT the player, per the rule above.
+    var re = /https?:\/\/[^\s<>"]+/g;
     texts.forEach(function (t) {
-      if (!t.nodeValue || t.nodeValue.indexOf("youtu") < 0) return;
-      if (t.parentElement && t.parentElement.closest("a")) return;
+      if (!t.nodeValue || t.nodeValue.indexOf("://") < 0) return;
+      if (t.parentElement && t.parentElement.closest("a,pre,code,textarea,script,style")) return;
       re.lastIndex = 0; if (!re.test(t.nodeValue)) return;
       re.lastIndex = 0;
       var frag = doc.createDocumentFragment(), last = 0, mm, s = t.nodeValue;
       while ((mm = re.exec(s))) {
+        var u = bareUrlTrim(mm[0]);
+        if (!/^https?:\/\/[^\/?#.]+\.[^\/?#]/i.test(u) && !/^https?:\/\/localhost\b/i.test(u)) continue;   // "https://" alone, no host
         frag.appendChild(doc.createTextNode(s.slice(last, mm.index)));
-        // a bare YouTube URL in text is its own link text (text == url) → link it
-        // to itself (a plain clickable URL), NOT the player, per the same rule.
-        var au = doc.createElement("a"); au.setAttribute("href", mm[0]); au.textContent = mm[0];
+        var au = doc.createElement("a"); au.setAttribute("href", u); au.textContent = u;
         frag.appendChild(au);
-        last = mm.index + mm[0].length;
+        last = mm.index + u.length;
       }
       frag.appendChild(doc.createTextNode(s.slice(last)));
       t.replaceWith(frag);
@@ -3251,7 +3269,8 @@
   // like part of the tangent; nothing moves until the admin confirms the ticks.
   function hoistComment(c, messageId) {
     var node = el('<div class="hoist"></div>');
-    node.appendChild(el("<h2>" + ic("shuffle") + " " + esc(t("Hoist to a new topic")) + "</h2>"));
+    var heading = el("<h2>" + ic("shuffle") + " <span>" + esc(t("Hoist to a new topic")) + "</span></h2>");
+    node.appendChild(heading);
     var busy = el('<div class="muted">' + esc(t("Reading the conversation…")) + "</div>");
     node.appendChild(busy);
     openModal(node, true);
@@ -3259,6 +3278,15 @@
     api("hoist_scan", { comment_id: c.id }).then(function (d) {
       busy.remove();
       node.appendChild(el('<blockquote class="hoist-head">' + esc(d.excerpt || "") + "</blockquote>"));
+
+      // Where it goes: a NEW topic (title + forum) or an EXISTING one (search by
+      // title, or paste its link).  The follow-up ticks below serve both.
+      var mode = "new", target = null;
+      var seg = el('<div class="seg-filter hoist-mode" role="tablist"></div>');
+      var segNew = el('<button class="seg-btn active">' + ic("plus") + esc(t("New topic")) + "</button>");
+      var segOld = el('<button class="seg-btn">' + ic("right-to-bracket") + esc(t("Existing topic")) + "</button>");
+      seg.appendChild(segNew); seg.appendChild(segOld);
+      node.appendChild(seg);
 
       var form = el('<div class="hoist-form"></div>');
       form.appendChild(el("<label>" + esc(t("Title for the new topic")) + "</label>"));
@@ -3269,6 +3297,47 @@
       var board = el('<select class="hoist-board">' + boardOptions(d.project_id) + "</select>");
       form.appendChild(board);
       node.appendChild(form);
+
+      var pick = el('<div class="hoist-form hidden"></div>');
+      pick.appendChild(el("<label>" + esc(t("Move it into this topic")) + "</label>"));
+      var q = el('<input type="search" class="hoist-q" placeholder="' + esc(t("Search topic titles, or paste a topic link")) + '">');
+      pick.appendChild(q);
+      var chosen = el('<div class="hoist-chosen hidden"></div>');
+      pick.appendChild(chosen);
+      var results = el('<div class="hoist-topics"></div>');
+      pick.appendChild(results);
+      node.appendChild(pick);
+
+      var qTimer = null, qSeq = 0;
+      function showChosen() {
+        clear(chosen);
+        if (!target) { chosen.classList.add("hidden"); q.classList.remove("hidden"); results.classList.remove("hidden"); return; }
+        chosen.classList.remove("hidden"); q.classList.add("hidden"); results.classList.add("hidden");
+        chosen.appendChild(el('<span class="hoist-chosen-t">' + ic("comments") + " " + esc(target.subject) +
+          ' <span class="muted">' + esc(t(target.board)) + "</span></span>"));
+        var change = el('<button class="btn small">' + esc(t("Change")) + "</button>");
+        change.addEventListener("click", function () { target = null; showChosen(); q.focus(); });
+        chosen.appendChild(change);
+      }
+      function searchTopics() {
+        var text = q.value.trim(), seq = ++qSeq;
+        if (text.length < 2) { clear(results); return; }
+        api("hoist_topics", { q: text, exclude: messageId }).then(function (r) {
+          if (seq !== qSeq) return;   // a newer search is on its way
+          clear(results);
+          if (!r.topics || !r.topics.length) {
+            results.appendChild(el('<div class="muted hoist-none">' + esc(t("No topics match")) + "</div>"));
+            return;
+          }
+          r.topics.forEach(function (tp) {
+            var row = el('<button class="hoist-topic"><span class="hoist-topic-t">' + esc(tp.subject) + "</span>" +
+              '<span class="muted">' + esc(t(tp.board)) + " · " + ago(tp.last_activity_at) + "</span></button>");
+            row.addEventListener("click", function () { target = tp; showChosen(); });
+            results.appendChild(row);
+          });
+        }).catch(showError);
+      }
+      q.addEventListener("input", function () { clearTimeout(qTimer); qTimer = setTimeout(searchTopics, 250); });
 
       var boxes = [];
       if (d.followers && d.followers.length) {
@@ -3303,7 +3372,32 @@
       actions.appendChild(cancel); actions.appendChild(move);
       node.appendChild(actions);
       cancel.addEventListener("click", closeModal);
+      function setMode(m2) {
+        mode = m2;
+        segNew.classList.toggle("active", mode === "new");
+        segOld.classList.toggle("active", mode === "existing");
+        form.classList.toggle("hidden", mode !== "new");
+        pick.classList.toggle("hidden", mode !== "existing");
+        move.textContent = mode === "new" ? t("Move to a new topic") : t("Move to this topic");
+        heading.querySelector("span").textContent = mode === "new" ? t("Hoist to a new topic") : t("Hoist into an existing topic");
+        setTimeout(function () { (mode === "new" ? subj : (target ? move : q)).focus(); }, 30);
+      }
+      segNew.addEventListener("click", function () { setMode("new"); });
+      segOld.addEventListener("click", function () { setMode("existing"); });
       move.addEventListener("click", function () {
+        if (mode === "existing") {
+          if (!target) { q.focus(); toast(t("Pick a topic to move it to")); return; }
+          var tids = boxes.filter(function (b) { return b.cb.checked; }).map(function (b) { return b.id; });
+          move.disabled = true; move.textContent = t("Moving…");
+          api("hoist_into", { comment_id: c.id, message_id: target.id, ids: tids.join(",") }, "POST")
+            .then(function (r) {
+              closeModal();
+              toast(r.moved > 0 ? ti("Moved, with {n} comment(s)", { n: r.moved }) : t("Moved to that topic"));
+              go("/message/" + r.message_id + "?c=" + r.comment_id);
+            })
+            .catch(function (e) { move.disabled = false; move.textContent = t("Move to this topic"); showError(e); });
+          return;
+        }
         var title = subj.value.trim();
         if (!title) { subj.focus(); toast(t("Give the new topic a title")); return; }
         var ids = boxes.filter(function (b) { return b.cb.checked; }).map(function (b) { return b.id; });
@@ -3804,7 +3898,7 @@
         // comments, hence admin — the author's own single-comment offer is the
         // "this looks off-topic" card after posting).
         if (IS_ADMIN && !c.streaming) {
-          cItems.push({ icon: "shuffle", label: t("Hoist to a new topic"), fn: function () { hoistComment(c, id); } });
+          cItems.push({ icon: "shuffle", label: t("Hoist to a new or existing topic"), fn: function () { hoistComment(c, id); } });
         }
         node.appendChild(actionMenu(cItems));
         scaleImgs(node);   // inline images -> display-sized .avif (original kept in data-full)
@@ -8810,6 +8904,8 @@
     }
     // real links, so modifier clicks open a tab and the native apps can open them in a
     // browser without leaving dcamp (Jeff's SPA-improvements.md)
+    // passkeys (Face ID / fingerprint) and Google / Apple sign-in, once switched on (lib/signin.tcl)
+    if (window.DCAMP_PASSKEYS) items.push([ic("fingerprint") + " " + esc(t("Sign-in methods")), "/support/signin/"]);
     items.push([ic("arrow-left") + " " + esc(t("Go back to /support")), "/support/"]);
     items.push([ic("mug-hot") + " " + esc(t("Decent Website")), "/"]);   // Clyde, dcamp 11670
     // entries added by the member's dcamp modules
@@ -11509,7 +11605,8 @@
     "Something went wrong. Please try again.", "Check your email",
     "We’ve emailed a password reset link to:",
     "Open it to choose a new password.", "Back to log in",
-    "You’re logged out", "You’ve been signed out of dcamp.", "Log back in"];
+    "You’re logged out", "You’ve been signed out of dcamp.", "Log back in",
+    "Sign in with a passkey"];
 
   // language for the logged-out card: derived from the host subdomain (e.g.
   // fr.decentespresso.com -> "fr"), validated against the known LANGS.
@@ -11577,6 +11674,14 @@
         }).catch(function (err) { LOGIN.error = loginErr(err); setBusy(f, false); renderLogin(); });
       });
       card.appendChild(f);
+      // passkey (Face ID / fingerprint / device PIN) sign-in: js/passkeys.js, lib/signin.tcl;
+      // index.adp loads it and sets DCAMP_PASSKEYS once passkeys are switched on
+      if (window.DCAMP_PASSKEYS && window.decent_passkey_login && window.PublicKeyCredential) {
+        var pkb = el('<button type="button" class="btn login-go login-passkey">' + ic("fingerprint") + " " + esc(t("Sign in with a passkey")) + '</button>');
+        pkb.addEventListener("click", function () { window.decent_passkey_login("/dcamp/"); });
+        card.appendChild(pkb);
+        card.appendChild(el('<p class="login-sub signin-msg" role="status"></p>'));
+      }
 
     } else if (LOGIN.step === "password") {
       card.appendChild(el('<h1 class="login-h">' + esc(t("Welcome back")) + '</h1>'));

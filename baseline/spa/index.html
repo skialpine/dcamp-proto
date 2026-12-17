@@ -97,7 +97,7 @@
 </script>
 <link rel="stylesheet" href="//fast.decentespresso.com/support/dcamp/vendor/trix.css?v=1">
 <link rel="stylesheet" href="//fast.decentespresso.com/css/all.min.css">
-<link rel="stylesheet" href="//fast.decentespresso.com/support/dcamp/dcamp.css?v=257">
+<link rel="stylesheet" href="//fast.decentespresso.com/support/dcamp/dcamp.css?v=258">
 <script src="//fast.decentespresso.com/support/dcamp/vendor/trix.js?v=1" onerror="DCBOOT.scriptFailed('trix')"></script>
 <script src="//fast.decentespresso.com/js/emoji.js?v=3" onerror="DCBOOT.scriptFailed('emoji')"></script>
 <script src="//fast.decentespresso.com/js/data/countries.js?v=1" onerror="DCBOOT.scriptFailed('countries')"></script>
@@ -147,7 +147,15 @@
 <div id="modal-overlay" class="hidden"><div id="modal"></div></div>
 
 <script>window.DCAMP_AUTHED = 0;</script>
-<script src="//fast.decentespresso.com/support/dcamp/dcamp.js?v=431" onerror="DCBOOT.scriptFailed('dcamp.js')"></script>
+<script>window.DCAMP_PASSKEYS = 1;</script><script>window.DECENT_PK_T={
+    "offer"  : "Sign in faster next time with Face ID, your fingerprint or your device PIN.",
+    "add"    : "Add a passkey",
+    "notnow" : "Not now",
+    "added"  : "Passkey added. Next time, choose \"Sign in with a passkey\".",
+    "button" : "Sign in with a passkey"
+};</script><script src="/js/passkeys.js?v=2"></script>
+
+<script src="//fast.decentespresso.com/support/dcamp/dcamp.js?v=434" onerror="DCBOOT.scriptFailed('dcamp.js')"></script>
 <script src="/support/dcamp/agent_tools.js?v=26"></script>
 </body>
 </html>
