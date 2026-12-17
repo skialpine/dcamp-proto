@@ -8,7 +8,7 @@ final class SPAProbe: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDel
     private let session: URLSession
     private var initial = true
     private var loaded = Set<String>()
-    private var expectedTopics: Int?
+    private var expectedTopics: [String]?
     private let queries: Set<String> = [
         "action=bootstrap&home=1", "action=projects", "action=home_summary_info",
         "action=activity_feed&limit=200", "action=dm_conversations&offset=0&limit=50",
@@ -53,8 +53,11 @@ final class SPAProbe: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDel
                 throw URLError(.userAuthenticationRequired)
             }
             if query == "action=new_for_you&limit=30" {
-                guard let rows = json["items"] as? [Any] else { throw URLError(.cannotParseResponse) }
-                expectedTopics = rows.count
+                guard let rows = json["items"] as? [[String: Any]] else { throw URLError(.cannotParseResponse) }
+                expectedTopics = try rows.map { row in
+                    guard let mid = row["mid"] else { throw URLError(.cannotParseResponse) }
+                    return "t" + String(describing: mid)
+                }.sorted()
                 print(rows.isEmpty ? "No unread topics returned." : "Unread topics returned.")
             }
             print("SPA read accepted: " + query)
@@ -122,15 +125,16 @@ final class SPAProbe: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDel
                     """) as? Bool == true
                 if opened { print("SPA rendered Home and opened New.") }
             } else if let expectedTopics {
-                let count = try await web.evaluateJavaScript("""
+                let topics = try await web.evaluateJavaScript("""
                     (() => {
                       const panel = document.querySelector('#app .nfy-out:not(.nfy-docked)');
                       if (!panel || panel.querySelector('.loading, .err, .nfy-err') ||
-                          !panel.querySelector('.nfy-list, .act-empty')) return -1;
-                      return panel.querySelectorAll('.nfy-row[data-id^=t] .act-title').length;
+                          !panel.querySelector('.nfy-list, .act-empty')) return null;
+                      return Array.from(panel.querySelectorAll('.nfy-row[data-id^=t] .act-title'),
+                        title => title.closest('.nfy-row').dataset.id).sort();
                     })()
-                    """) as? Int
-                if count == expectedTopics {
+                    """) as? [String]
+                if topics == expectedTopics {
                     return .confirmed("SPA rendered New matching the topic response.")
                 }
             }

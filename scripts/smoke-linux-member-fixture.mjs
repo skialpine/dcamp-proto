@@ -15,6 +15,7 @@ const routes = new Map([
   [`${staticHost}/js/emoji.js`, "emoji.js"],
   [`${staticHost}/js/data/countries.js`, "countries.js"],
   [`${staticHost}/support/dcamp/dcamp.js`, "dcamp.js"],
+  [`${host}/js/passkeys.js`, "passkeys.js"],
   [`${host}/support/dcamp/agent_tools.js`, "agent_tools.js"],
 ]);
 

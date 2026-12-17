@@ -1,5 +1,26 @@
 # dcamp Prototype changelog
 
+## [0.1.1]
+
+### Major changes
+
+- Sign in with Decent through your system browser on Mac, iPhone, iPad and supported Android browsers. Email sign-in remains available.
+- Stay signed in across restarts and language changes. The app protects your session with Apple Keychain or Android Keystore.
+- See upload progress for attachments when signed in through the browser.
+- Update the browser download to reference dcamp v434 and the hosted passkey helper.
+
+### Bug fixes
+
+- Keep unsent text when a session expires. Sign back in with the same account and retry the send or upload when ready.
+- Warn if the server cannot revoke a session during sign-out.
+- Keep notification polling enabled when switching languages, and open Sign-in methods without leaving the forum.
+- Keep browser sign-in available after an email error.
+- Prevent Android from automatically resending a message or upload after a temporary server error.
+
+### Installation
+
+The iOS archive and Android packages require distribution signing. The universal Mac app is ad hoc signed and unnotarized.
+
 ## [0.1.0]
 
 ### Major changes

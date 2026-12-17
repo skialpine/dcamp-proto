@@ -24,7 +24,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import okio.BufferedSink
 import org.json.JSONObject
 
@@ -65,13 +64,17 @@ internal class DcampLogin(private val activity: MainActivity) {
         origin.port !in listOf(-1, 443) || webView.url?.startsWith("$pageOrigin/dcamp/") != true ||
         message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener
 
-      val envelope = runCatching { JSONObject(message.data ?: "") }.getOrNull() ?: return@addWebMessageListener
-      val id = envelope.positiveId("id") ?: return@addWebMessageListener
-      fun send(message: JSONObject) {
-        if (webView.url?.startsWith("$pageOrigin/dcamp/") == true) proxy.postMessage(message.put("id", id).toString())
-      }
-      val input = envelope.opt("message")
+      val data = message.data ?: return@addWebMessageListener
       activity.lifecycleScope.launch {
+        val envelope = withContext(Dispatchers.Default) {
+          runCatching { JSONObject(data) }.getOrNull()
+        } ?: return@launch
+        if (webView.url?.startsWith("$pageOrigin/dcamp/") != true) return@launch
+        val id = envelope.positiveId("id") ?: return@launch
+        fun send(message: JSONObject) {
+          if (webView.url?.startsWith("$pageOrigin/dcamp/") == true) proxy.postMessage(message.put("id", id).toString())
+        }
+        val input = envelope.opt("message")
         val reply = JSONObject().put("result", JSONObject.NULL)
         try {
           val result = when {
@@ -174,6 +177,7 @@ internal class DcampLogin(private val activity: MainActivity) {
       if (body != null) request.post(body)
     }
     val call = http.newCall(request.build())
+    if (query == "action=push_register" || query == "action=push_unregister") call.timeout().timeout(4, TimeUnit.SECONDS)
     if (logout) call.timeout().timeout(5, TimeUnit.SECONDS)
     return call.execute().use { response ->
       val text = if (response.code == 401) "" else response.body!!.bytes().decodeToString(throwOnInvalidSequence = true)
@@ -191,8 +195,17 @@ internal class DcampLogin(private val activity: MainActivity) {
       val data = input.opt("multipart") as? String ?: throw Failure("Invalid upload")
       val type = input.opt("contentType") as? String ?: throw Failure("Invalid upload")
       if (query.isNotEmpty() || input.has("body") || !multipartType.matches(type)) throw Failure("Invalid upload")
-      val bytes = Base64.decode(data, Base64.NO_WRAP)
-      return object : RequestBody() {
+      return singleUseBody(Base64.decode(data, Base64.NO_WRAP), type, progress)
+    }
+    if (!input.has("body")) return null
+    val body = input.opt("body") as? String ?: throw Failure("Invalid request")
+    return singleUseBody(body.encodeToByteArray(), "application/x-www-form-urlencoded", null)
+  }
+
+  // OkHttp can otherwise replay a send on 503 with Retry-After: 0.
+  private fun singleUseBody(bytes: ByteArray, type: String, progress: ((Int, Int) -> Unit)?) =
+      object : RequestBody() {
+        override fun isOneShot() = true
         override fun contentType() = type.toMediaType()
         override fun contentLength() = bytes.size.toLong()
         override fun writeTo(sink: BufferedSink) {
@@ -201,13 +214,8 @@ internal class DcampLogin(private val activity: MainActivity) {
             val count = minOf(64 * 1024, bytes.size - loaded)
             sink.write(bytes, loaded, count)
             loaded += count
-            progress(loaded, bytes.size)
+            progress?.invoke(loaded, bytes.size)
           }
         }
       }
-    }
-    if (!input.has("body")) return null
-    val body = input.opt("body") as? String ?: throw Failure("Invalid request")
-    return body.encodeToByteArray().toRequestBody("application/x-www-form-urlencoded".toMediaType())
-  }
 }

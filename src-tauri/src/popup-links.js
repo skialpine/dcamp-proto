@@ -58,7 +58,7 @@
   document.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0) return;
     const systemBrowser = Boolean(event.target.closest?.(basecampControls));
-    const accountItem = event.target.closest?.('#me-dropdown a[href="/support/"], #me-dropdown a[href="/"]');
+    const accountItem = event.target.closest?.('#me-dropdown a:is([href="/support/"], [href="/support/signin/"], [href="/"])');
     const url = systemBrowser ? "/dcamp/settings" : accountItem?.href;
     if (!url) return;
     event.preventDefault();

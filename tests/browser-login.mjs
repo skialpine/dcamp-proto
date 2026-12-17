@@ -15,11 +15,20 @@ try {
   let failLogout = false;
   let memberId = 1;
   const modules = [];
+  const cleared = [];
+  await context.exposeBinding("pollCommand", ({ frame }, command, args) => {
+    if (command.endsWith("|configure_poll") && !args.member) cleared.push(frame.url());
+    return 0;
+  });
+  await context.routeWebSocket("**/*", socket => socket.close());
   await context.route("**/*", route => {
     const url = new URL(route.request().url());
     if (url.pathname === "/support/api/page_modules") {
       modules.push(url.searchParams.get("action"));
       return route.fulfill({ status: 401, json: { ok: false, error: "authentication required" } });
+    }
+    if (url.searchParams.get("action") === "auth_email") {
+      return route.fulfill({ json: { ok: false, error: "Fixture email error" } });
     }
     if (url.pathname === "/langswitch") {
       const host = url.searchParams.get("lang") === "fr" ? "fr.decentespresso.com" : "decentespresso.com";
@@ -39,6 +48,7 @@ try {
       hasSession = calls.length > 1;
       return hasSession;
     }
+    if (message !== "forget" && !hasSession) throw Error("Signed out");
     if (message === "forget" || message.query === "action=auth_logout") hasSession = false;
     if (message === "forget") return true;
     if (message.query === "action=auth_logout" && failLogout) return { status: 503, text: "" };
@@ -62,8 +72,10 @@ try {
         async postMessage(data) {
           const { id, message } = JSON.parse(data);
           if (message.multipart) this.onmessage({ data: JSON.stringify({ id, loaded: 3, total: 9 }) });
-          const result = await window.nativeLogin(message);
-          this.onmessage({ data: JSON.stringify({ id, result }) });
+          const reply = await window.nativeLogin(message).then(
+            result => ({ id, result }), error => ({ id, error: error.message }),
+          );
+          this.onmessage({ data: JSON.stringify(reply) });
         }
       };
     ` : `
@@ -74,7 +86,11 @@ try {
         return window.nativeLogin(m);
       } } } };
     `;
-    await page.addInitScript({ content: bridge + readFileSync("frontend/dcamp-back-navigation.js", "utf8") + readFileSync("src-tauri/src/browser-login.js", "utf8") });
+    await page.addInitScript({ content: bridge + readFileSync("frontend/dcamp-back-navigation.js", "utf8") +
+      readFileSync("src-tauri/src/browser-login.js", "utf8") +
+      `window.__TAURI_INTERNALS__ = { invoke: window.pollCommand };
+       const dcampPushPlatform = "poll", dcampForumPage = true;` +
+      readFileSync("src-tauri/src/push.js", "utf8") });
     page.setDefaultTimeout(6000);
     await page.goto(home);
     return page;
@@ -94,7 +110,11 @@ try {
   }));
   const initial = await open();
   await initial.locator("#dcamp-browser-login").click();
-  await initial.locator("#login-email").waitFor();
+  await initial.locator("#login-email").fill("fixture@example.invalid");
+  await initial.locator(".login-form button[type=submit]").click();
+  await initial.locator(".login-error").waitFor();
+  assert.equal(await initial.locator(".login-passkey").count(), 0);
+  assert.deepEqual(cleared, [home]);
   await initial.locator("#dcamp-browser-login").click();
   await initial.locator(".proj-card").first().waitFor();
   assert.deepEqual((await attach(initial)).progress, [[3, 9]]);
@@ -110,6 +130,7 @@ try {
   await initial.waitForURL(home);
   await initial.locator(".proj-card").first().waitFor();
   assert.equal((await initial.locator(".lang-item.current").textContent()).trim(), "English");
+  assert.deepEqual(cleared, [home], "Language handoff must preserve notification opt-in");
   assert.ok(modules.includes("dcamp_list"));
   await initial.close();
 
@@ -176,12 +197,16 @@ try {
   assert.equal(await page.evaluate(() => localStorage.getItem("dcamp-browser-login")), null);
   assert.ok(calls.some(m => m.query === "action=auth_logout" && m.body === "action=auth_logout"));
 
-  // Cold start with an expired saved session should go straight to the login card.
-  expired = true;
-  await page.evaluate(() => localStorage.setItem("dcamp-browser-login", "1"));
-  await page.goto(home, { waitUntil: "commit" });
-  await page.locator("#dcamp-browser-login").waitFor();
-  assert.equal(await page.evaluate(() => localStorage.getItem("dcamp-browser-login")), null);
+  // A stale web hint can outlive the native token, or the server can reject a saved token.
+  for (const saved of [false, true]) {
+    hasSession = saved;
+    expired = saved;
+    await page.evaluate(() => localStorage.setItem("dcamp-browser-login", "1"));
+    await page.goto(home, { waitUntil: "commit" });
+    await page.locator("#dcamp-browser-login").waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem("dcamp-browser-login")), null);
+    assert.equal(hasSession, false);
+  }
 } finally {
   await browser.close();
 }

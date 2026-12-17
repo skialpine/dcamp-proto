@@ -242,7 +242,9 @@
     if (window.DCAMP_AUTHED === 0 && !active) {
       app.hidden = true;
       try {
-        if (await login.postMessage("hasSession")) {
+        // Polling must not clear the device subscription during this handoff.
+        window.dcampRestoringSession = login.postMessage("hasSession");
+        if (await window.dcampRestoringSession) {
           localStorage.setItem(key, "1");
           location.reload();
           return;
@@ -255,7 +257,7 @@
     function addLogin() {
       const email = app.querySelector("#login-email");
       const form = email?.form;
-      if (!form || form.querySelector(".login-error") || app.querySelector("#dcamp-browser-login")) return;
+      if (!form || app.querySelector("#dcamp-browser-login")) return;
       const button = document.createElement("button");
       button.id = "dcamp-browser-login";
       button.className = "btn primary login-go";
@@ -285,9 +287,13 @@
         button.disabled = false;
         showEmail();
       };
+      form.parentElement.querySelector(".login-passkey")?.remove();
+      if (form.querySelector(".login-error")) {
+        form.before(button);
+        return;
+      }
       form.hidden = true;
       form.before(button, fallback);
-      form.parentElement.querySelector(".login-passkey")?.remove();
       button.focus();
     }
     new MutationObserver(addLogin).observe(app, { childList: true });

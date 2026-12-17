@@ -224,6 +224,12 @@ In `dcamp.js`, change the Email address label in `viewSettings()` to `<label for
 
 ## SPA issues
 
+### Avoid repeated scans when trimming a pasted URL
+
+First observed in v434. In `dcamp.js`, `bareUrlTrim` splits the whole remaining address twice for each unmatched trailing bracket. A long string of closing brackets can stall rendering.
+
+Count each type of opening and closing bracket once, then decrement the closing count as unmatched brackets are trimmed. Verify that a balanced Wikipedia link stays intact, trailing punctuation is excluded, and doubling a long suffix of unmatched brackets takes roughly twice as long.
+
 ### Match the de1app installation instructions to the skin count
 
 First observed in the December 15 JavaScript v431 snapshot. The December 13 v431 snapshot lacked these controls. With `de1app_skins: 2`, the button offers multiple skins but the pending note promises to install “this skin” and switch to “it”.

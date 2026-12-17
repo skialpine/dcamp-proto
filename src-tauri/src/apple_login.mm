@@ -104,6 +104,10 @@ API_AVAILABLE(macos(11.0), ios(14.0))
 
 - (void)send:(NSMutableURLRequest *)request complete:(void (^)(NSData *, NSInteger))complete {
     NSURLSessionConfiguration *config = NSURLSessionConfiguration.ephemeralSessionConfiguration;
+    // Match push.js's deadline when the browser transport is bypassed.
+    NSString *query = request.URL.query;
+    if ([query isEqual:@"action=push_register"] || [query isEqual:@"action=push_unregister"])
+        config.timeoutIntervalForResource = 4;
     config.HTTPCookieStorage = nil;
     config.URLCredentialStorage = nil;
     config.URLCache = nil;

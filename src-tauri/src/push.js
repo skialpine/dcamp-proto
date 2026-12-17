@@ -367,8 +367,9 @@
     settings.prepend(field);
   }
 
-  document.addEventListener("DOMContentLoaded", () => {
+  document.addEventListener("DOMContentLoaded", async () => {
     if (backgroundPolling && window.DCAMP_AUTHED === 0) {
+      if (await window.dcampRestoringSession?.catch(() => false)) return;
       void configurePolling("", false).catch(() => {});
     }
     new MutationObserver(mountSetting).observe(document.body, { childList: true, subtree: true });

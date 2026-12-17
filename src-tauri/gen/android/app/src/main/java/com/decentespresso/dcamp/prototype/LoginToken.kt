@@ -75,5 +75,7 @@ internal object LoginToken {
       file.failWrite(output)
       throw e
     }
+    // AtomicFile can log a failed rename without throwing.
+    check(read(context) == token)
   }
 }

@@ -467,7 +467,7 @@ try {
 
   const menu = page.locator("#me-dropdown");
   const home = page.url();
-  const accountPaths = ["/support/", "/"];
+  const accountPaths = ["/support/signin/", "/support/", "/"];
   for (const path of accountPaths) {
     await page.locator("#me-chip").click();
     const link = menu.locator(`a[href="${path}"]`);
