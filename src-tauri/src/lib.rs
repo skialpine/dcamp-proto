@@ -106,6 +106,8 @@ fn navigation_script() -> String {
         "\n",
         include_str!("offline-status.js"),
         "\n",
+        include_str!("spa-update.js"),
+        "\n",
         include_str!("forum-membership.js"),
         "\n",
         include_str!("thread-load-retry.js"),

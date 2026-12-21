@@ -332,3 +332,8 @@ All 15 items in the [review](maintainability-review-2026-12-12.md) have implemen
 
 - Reference. The hosted page adds a Devices category and optional Submit a change link in Commons, new moderation roles and two administrator dashboard reads. The menu placement change still clips the last DM in an isolated WebKit layout. See [the SPA backlog](../SPA-improvements.md#keep-the-reading-position-and-toolbar-steady-in-compact-dms).
 - Prototype. All 56 offline checks passed after adding admin-only responses for `dadmins_list` and `dadmin_log`. An intercepted Devices fixture opened a detail page and routed Submit a change through the mobile browser without losing the detail route. WebKit passed the login and DM checks. No live moderation changes or production submissions were made.
+
+## December 20 · Native checks for hosted updates
+
+- Reference. The hosted entry page names the main script and stylesheet. The public server returned HTTP 304 on repeated Chromium revalidation of the unchanged script.
+- Prototype. Chromium and WebKit fixtures detected a CSS change under the same URL while New was open. They preserved New, refreshed on the next plain Home visit and reloaded on a foreground event with a new script URL. All 57 offline checks passed. Mac and signed iOS development builds succeeded. The physical iPhone was unreachable for installation. Real device resume during a deployment remains unverified.
