@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
-import { html, assets } from "./helpers/pinned-spa.mjs";
+import { html, assets, adminCardReads } from "./helpers/pinned-spa.mjs";
 
 const origin = "https://decentespresso.com";
 const homePath = "/dcamp/";
@@ -83,6 +83,7 @@ async function withFixture({ isAdmin, experts = [expert] }, run) {
         if (action === "search" && url.searchParams.get("q") === "pressure") {
           return reply({ results, people, forums: [], experts: experts.map(({ id }) => id) });
         }
+        if (isAdmin && Object.hasOwn(adminCardReads, action)) return reply(adminCardReads[action]);
         if (Object.hasOwn(reads, action)) return reply(reads[action]);
         unexpectedRequests.push(`GET ${action ?? url.pathname}`);
         return route.abort();

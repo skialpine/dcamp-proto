@@ -14,3 +14,9 @@ export const assets = new Map([
   body: readAsset(file),
   contentType: file.endsWith(".css") ? "text/css" : "application/javascript",
 }]));
+
+// Summary cards fetched only on the full administrator dashboard.
+export const adminCardReads = {
+  dadmins_list: { dadmins: [] },
+  dadmin_log: { entries: [] },
+};

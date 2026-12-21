@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "playwright";
 import { expect } from "playwright/test";
-import { html, assets } from "./helpers/pinned-spa.mjs";
+import { html, assets, adminCardReads } from "./helpers/pinned-spa.mjs";
 
 const origin = "https://decentespresso.com";
 const homePath = "/dcamp/";
@@ -74,6 +74,7 @@ test("WEB-02: Basecamp notices routing, admin permissions, preview and per-messa
                 lang: "en", is_admin: Number(isAdmin), can_post: 1, bc_linked: 1,
               });
             }
+            if (isAdmin && Object.hasOwn(adminCardReads, action)) return reply(adminCardReads[action]);
             if (Object.hasOwn(reads, action)) return reply(reads[action]);
             if (isAdmin && ["adminland_counts", "ai_provider_get", "ai_health", "schema_status", "app_settings_get"].includes(action)) {
               return reply();

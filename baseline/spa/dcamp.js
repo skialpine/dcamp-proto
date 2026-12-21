@@ -13,6 +13,14 @@
     ["kr", "한국어"], ["zh-hans", "简体中文"], ["zh-hant", "繁體中文"], ["ar", "العربية"]];
   var T_MAP = {}, T_PENDING = {}, T_TIMER = null;   // UI-string translation cache (current lang)
   var IS_ADMIN = false;          // is the viewer a Decent admin? (gates Members + emails)
+  // A "dcamp admin" (2026-12-17): the moderation side of Adminland, without /admin/
+  // or the site plumbing.  Full Decent admins are dcamp admins too.  The server
+  // decides; this only picks which controls to show.
+  var IS_DADMIN = false;
+  var BANNED = false;            // banned from posting (can still read)
+  // may the viewer use admin powers on something by this author?  dcamp admins
+  // can't touch Decent staff (the server also refuses other dcamp admins).
+  function canTouch(a) { return IS_ADMIN || (IS_DADMIN && !(a && a.is_decent == 1)); }
   var ADMIN_UNBOUND = false;     // #15: verified admin who hasn't linked their admin login to a dcamp member yet
   var OFFTOPIC_ON = false;       // #9: offer to move off-topic comments to their own thread
   var AI_PROVIDER = "AI";        // display name of the AI provider in use (server decides)
@@ -2455,9 +2463,9 @@
       app.appendChild(el(
         '<div class="page-head"><div><h1>' + esc(t("Home")) + "</h1></div></div>"));
       // Admins: if anything is held by the AI abuse filter, show a notice at the
-      // top of the home page linking to Adminland > Moderators.  Placeholder is
+      // top of the home page linking to Adminland > Moderation.  Placeholder is
       // added synchronously so it keeps its spot; filled only when pending > 0.
-      if (IS_ADMIN) {
+      if (IS_DADMIN) {
         var modNote = el("<div></div>");
         app.appendChild(modNote);
         (bh && bh.mod ? Promise.resolve(bh.mod) : api("mod_counts")).then(function (mc) {
@@ -3801,7 +3809,7 @@
       det.appendChild(head);
       // On the Problems board the author (or an admin) gets an inline status
       // switcher in place of the static status pill.
-      var canSetStatus = isProblemsProject(m.project_id) && (IS_ADMIN || (ME && String(ME.id) === String(m.author.id)));
+      var canSetStatus = isProblemsProject(m.project_id) && (IS_DADMIN || (ME && String(ME.id) === String(m.author.id)));
       var byline = cparts ? cparts.byline : el('<div class="byline"></div>');
       if (cparts) { /* the item's own byline */ }
       else if (canSetStatus) byline.appendChild(problemStatusControl(m));
@@ -3835,14 +3843,14 @@
       if (ME) mItems.push(bookmarkMenuItem(m.id, 0));
       if (ME && d.muted != null) mItems.push(muteMenuItem(m.id, muteState));
       var mineMsg = ME && m.author && String(ME.id) === String(m.author.id);   // your own post?
-      if (IS_ADMIN) {
+      if (IS_DADMIN) {
         mItems.push(
           { icon: "thumbtack", label: (m.pinned == 1 ? t("Unpin") : t("Pin")), fn: function () {
             api("message_pin", { id: m.id, pinned: m.pinned == 1 ? 0 : 1 }, "POST").then(function () { viewMessage(id); }).catch(showError);
           } },
           { icon: "shuffle", label: t("Move to another forum"), fn: function () { moveMessage(m); } });
       }
-      if (IS_ADMIN || mineMsg) {   // edit/delete your own message (admins can edit anyone's)
+      if (canTouch(m.author) || mineMsg) {   // edit/delete your own message (admins and dcamp admins can edit others')
         mItems.push(
           { icon: "pen", label: t("Edit"), fn: function () {
             if (CATS.length === 0) api("categories", { project_id: m.project_id }).then(function (r) { CATS = r.categories; composeMessage(m.project_id, m); });
@@ -3884,7 +3892,7 @@
         var cItems = [{ icon: "link", label: t("Link to this"), fn: function () { copyLink("#/message/" + id + "?c=" + c.id); } }];
         if (ME && !c.streaming) cItems.push(bookmarkMenuItem(id, c.id));
         var mineCmt = ME && c.author && String(ME.id) === String(c.author.id);   // your own comment?
-        if (IS_ADMIN || mineCmt) {   // edit/delete your own comment (admins can edit anyone's)
+        if (canTouch(c.author) || mineCmt) {   // edit/delete your own comment (admins and dcamp admins can edit others')
           var cbody = node.querySelector(".content");
           cItems.push(
             { icon: "pen", label: t("Edit"), fn: function () { editComment(c, cbody, id); } },
@@ -3897,7 +3905,7 @@
         // out, taking the replies that followed it (it moves OTHER people's
         // comments, hence admin — the author's own single-comment offer is the
         // "this looks off-topic" card after posting).
-        if (IS_ADMIN && !c.streaming) {
+        if (IS_DADMIN && !c.streaming) {
           cItems.push({ icon: "shuffle", label: t("Hoist to a new or existing topic"), fn: function () { hoistComment(c, id); } });
         }
         node.appendChild(actionMenu(cItems));
@@ -4381,6 +4389,22 @@
     return pop;
   }
 
+  // Open a dropdown upward when it would run past the bottom of the scrolling pane
+  // it sits in (or the window), e.g. the ⋯ on the last DM above the composer.
+  function menuFit(list) {
+    var r = list.getBoundingClientRect(), bottom = window.innerHeight, top = 0;
+    for (var p = list.parentElement; p && p !== document.body; p = p.parentElement) {
+      var ov = getComputedStyle(p).overflowY;
+      if (ov === "auto" || ov === "scroll" || ov === "hidden") {
+        var pr = p.getBoundingClientRect();
+        bottom = Math.min(bottom, pr.bottom); top = Math.max(top, pr.top);
+        break;
+      }
+    }
+    var btn = list.previousElementSibling, br = btn ? btn.getBoundingClientRect() : r;
+    if (r.bottom > bottom && br.top - top > bottom - br.bottom) list.classList.add("up");
+  }
+
   // a ⋯ dropdown menu (top-right of messages/comments). items: {icon,label,fn,danger}
   // or {dyn,fn} where dyn() -> {icon,label} is re-read each time the menu opens
   // (a toggle such as Bookmark / Remove bookmark).
@@ -4402,7 +4426,9 @@
       Array.prototype.forEach.call(document.querySelectorAll(".am-list"), function (l) { l.classList.add("hidden"); });
       if (willOpen) {
         dyns.forEach(function (d) { d[0].innerHTML = itemHtml(d[1]()); });
+        list.classList.remove("up");
         list.classList.remove("hidden");
+        menuFit(list);
       }
     });
     return wrap;
@@ -4598,11 +4624,14 @@
     var isMe = ME && person.id && String(person.id) === String(ME.id);
     var parts = [];
     if (isMe) parts.push(esc(t("This is you")));
-    if (IS_ADMIN && data.admin_email) parts.push(esc(data.admin_email));
+    if (IS_DADMIN && data.admin_email) parts.push(esc(data.admin_email));
     parts.push(esc(t("dcamp id")) + " " + esc(String(person.id)));
     if (IS_ADMIN && data.decent_id) parts.push(esc(t("decent id")) + ' <a class="em" href="https://decentespresso.com/admin/billing?memberid=' + encodeURIComponent(String(data.decent_id)) + '" target="_blank" rel="noopener">' + esc(String(data.decent_id)) + "</a>");
     else if (isMe && MY_USERID) parts.push(esc(t("decent user id")) + " " + esc(String(MY_USERID)));
     if (person.id) head.appendChild(el('<div class="pc-ids">' + parts.join(" · ") + "</div>"));
+    if (IS_DADMIN && data.banned) head.appendChild(el('<div class="pc-banned">' + ic("ban") + " " + esc(t("Banned from posting")) +
+      (data.ban_reason ? ": " + esc(data.ban_reason) : "") + "</div>"));
+    if (IS_DADMIN && data.is_dadmin) head.appendChild(el('<div class="pc-dadmin">' + ic("shield-halved") + " " + esc(t("dcamp admin")) + "</div>"));
     var cName = (data.country_code && window.countries && window.countries[data.country_code]) ? window.countries[data.country_code] : (data.country_code || "");
     var where = [data.city, cName].filter(Boolean).join(", ");
     if (where) head.appendChild(el('<div class="pc-loc">' + ic("location-dot") + " " + esc(where) + "</div>"));
@@ -4647,7 +4676,8 @@
     // Moderate / un-moderate (ADMINS ONLY): while a person is moderated, every new
     // post they make is held for review in Adminland > Moderators.  data.moderated
     // is only sent to admins, so this stays hidden for everyone else.
-    if (IS_ADMIN && person.id && (!ME || String(person.id) !== String(ME.id))) {
+    var mayAct = IS_ADMIN || (IS_DADMIN && data.can_touch == 1);   // not on staff / other dcamp admins
+    if (IS_DADMIN && mayAct && person.id && (!ME || String(person.id) !== String(ME.id))) {
       var moderated = !!data.moderated;
       var modb = el('<button class="btn subtle small pc-moderate"></button>');
       function paintModerate() {
@@ -4666,6 +4696,52 @@
         }).catch(function (e) { modb.disabled = false; showError(e); });
       });
       acts.appendChild(modb);
+    }
+    // Ban / lift ban (dcamp admins): a banned member can still read, but can't post,
+    // comment, chat or send DMs.  A reason is required; it shows on their card and
+    // in the ban list (Adminland > Moderation).
+    if (IS_DADMIN && mayAct && person.id && (!ME || String(person.id) !== String(ME.id))) {
+      var banned = !!data.banned;
+      var banb = el('<button class="btn subtle small pc-ban"></button>');
+      var paintBan = function () {
+        banb.innerHTML = ic("ban") + " " + esc(banned ? t("Lift ban") : t("Ban"));
+        banb.classList.toggle("on", banned);
+      };
+      paintBan();
+      banb.addEventListener("click", function () {
+        var reason = "";
+        if (!banned) {
+          reason = prompt(ti("Ban {name} from posting? They can still read. Why?", { name: person.name || "" }));
+          if (reason == null) return;
+          if (!reason.trim()) { toast(t("Please give a reason for the ban")); return; }
+        } else if (!confirm(ti("Lift the ban on {name}?", { name: person.name || "" }))) return;
+        banb.disabled = true;
+        api(banned ? "person_unban" : "person_ban", { id: person.id, reason: reason }, "POST").then(function () {
+          banned = !banned; banb.disabled = false; paintBan();
+          toast(banned ? t("Banned. They can read but no longer post.") : t("Ban lifted."));
+        }).catch(function (e) { banb.disabled = false; showError(e); });
+      });
+      acts.appendChild(banb);
+    }
+    // Make / remove dcamp admin (full Decent admins only).
+    if (IS_ADMIN && person.id && (!ME || String(person.id) !== String(ME.id))) {
+      var isDa = !!data.is_dadmin;
+      var dab = el('<button class="btn subtle small pc-dadmin-btn"></button>');
+      var paintDa = function () {
+        dab.innerHTML = ic("shield-halved") + " " + esc(isDa ? t("Remove dcamp admin") : t("Make dcamp admin"));
+        dab.classList.toggle("on", isDa);
+      };
+      paintDa();
+      dab.addEventListener("click", function () {
+        if (!isDa && !confirm(ti("Make {name} a dcamp admin? They can moderate, edit and hide posts, ban members and see email addresses. Everything they do is logged for you.", { name: person.name || "" }))) return;
+        if (isDa && !confirm(ti("Remove {name} as a dcamp admin?", { name: person.name || "" }))) return;
+        dab.disabled = true;
+        api(isDa ? "dadmin_remove" : "dadmin_add", { person_id: person.id }, "POST").then(function () {
+          isDa = !isDa; dab.disabled = false; paintDa();
+          toast(isDa ? t("Now a dcamp admin.") : t("No longer a dcamp admin."));
+        }).catch(function (e) { dab.disabled = false; showError(e); });
+      });
+      acts.appendChild(dab);
     }
     if (acts.children.length) head.appendChild(acts);
     var rows = personActivityRows(data);
@@ -5039,7 +5115,7 @@
   // by searching members to add, and removing from the current list.
   // =======================================================================
   function viewExperts() {
-    if (!IS_ADMIN) { go("/"); return; }   // admins only
+    if (!IS_DADMIN) { go("/"); return; }   // dcamp admins (and full admins)
     setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Adminland"), href: "#/adminland" }, { label: t("Experts") }]);
     clear(app);
     app.appendChild(el('<div class="page-head"><div><h1>' + ic("user-graduate") + " " + esc(t("Experts")) + '</h1>' +
@@ -5111,6 +5187,141 @@
     }
 
     renderExperts();
+  }
+
+
+  // =======================================================================
+  // VIEW: Adminland > dcamp admins (full Decent admins only).  Members who can
+  // moderate dcamp without being Decent admins: search to add, Remove to take the
+  // role away.  Everything they do is in Adminland > dcamp admin activity.
+  // =======================================================================
+  function viewDadmins() {
+    if (!IS_ADMIN) { go("/"); return; }
+    setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Adminland"), href: "#/adminland" }, { label: t("dcamp admins") }]);
+    clear(app);
+    app.appendChild(el('<div class="page-head"><div><h1>' + ic("user-shield") + " " + esc(t("dcamp admins")) + '</h1>' +
+      '<div class="sub">' + esc(t("dcamp admins can moderate the community without getting into /admin/: the held-post queue, reports, people on moderation, banning, editing, hiding and moving posts, hoisting, pinning, deleted posts (restore only), forum requests, regions, roasters and experts. They see members' email addresses, but not anyone's private messages. Everything they do is logged in dcamp admin activity, where you can undo it.")) + "</div></div>" +
+      '<div class="page-head-actions"><a class="btn subtle" href="#/adminland/dcamp-activity">' + ic("clipboard-list") + " " + esc(t("Activity")) + "</a></div></div>"));
+    var ids = {};
+    app.appendChild(el('<div class="x-sec-h">' + esc(t("Add a dcamp admin")) + "</div>"));
+    var picker = adminSearchBox({
+      placeholder: t("Search members by name or email…"),
+      hideWhenEmpty: true, autofocus: true, emptyText: t("No members match."),
+      fetch: function (q) { return api("members", { q: q, limit: 25 }).then(function (d) { return (d.members || []).filter(function (m) { return !m.merged_into_id; }); }); },
+      renderItem: function (m) {
+        var action = ids[m.id]
+          ? '<span class="x-isexpert">' + ic("circle-check") + " " + esc(t("dcamp admin")) + "</span>"
+          : '<button class="btn primary x-add">' + ic("plus") + " " + esc(t("Add")) + "</button>";
+        var row = personRow(m, action);
+        var b = row.querySelector(".x-add");
+        if (b) b.addEventListener("click", function () { add(m, this); });
+        return row;
+      }
+    });
+    picker.list.classList.add("x-search");
+    app.appendChild(picker.bar); app.appendChild(picker.list);
+    app.appendChild(el('<div class="x-sec-h">' + esc(t("Current dcamp admins")) + "</div>"));
+    var cur = el('<div class="member-list"></div>');
+    app.appendChild(cur);
+
+    function personRow(p, actionHtml) {
+      var sub = [];
+      if (p.email) sub.push(esc(p.email));
+      if (p.granted_at) sub.push(esc(t("since")) + " " + esc(ago(p.granted_at)) + (p.granted_by ? " · " + esc(t("added by")) + " " + esc(p.granted_by) : ""));
+      if (p.actions != null) sub.push('<a href="#/adminland/dcamp-activity?actor=' + p.id + '">' + esc(tn("{n} logged action(s)", p.actions)) + "</a>");
+      return el('<div class="member-row">' + avatar(p, "") +
+        '<div class="who"><div class="nm">' + esc(p.name || "—") + "</div>" + (sub.length ? '<div class="em">' + sub.join(" · ") + "</div>" : "") + "</div>" + actionHtml + "</div>");
+    }
+    function render() {
+      api("dadmins_list").then(function (d) {
+        ids = {};
+        var xs = d.dadmins || [];
+        clear(cur);
+        if (!xs.length) { cur.appendChild(el('<div class="empty">' + esc(t("No dcamp admins yet.")) + "</div>")); return; }
+        xs.forEach(function (p) {
+          ids[p.id] = true;
+          var row = personRow(p, '<button class="btn x-remove">' + ic("xmark") + " " + esc(t("Remove")) + "</button>");
+          row.querySelector(".x-remove").addEventListener("click", function () { remove(p, this); });
+          cur.appendChild(row);
+        });
+      }).catch(showError);
+    }
+    function add(m, btn) {
+      if (!confirm(ti("Make {name} a dcamp admin? They can moderate, edit and hide posts, ban members and see email addresses. Everything they do is logged for you.", { name: m.name || "" }))) return;
+      btn.disabled = true; btn.innerHTML = ic("hourglass-half");
+      api("dadmin_add", { person_id: m.id }, "POST").then(function () {
+        toast(t("Now a dcamp admin.") + " " + (m.name || "")); render(); picker.reload();
+      }).catch(function (e) { btn.disabled = false; btn.innerHTML = ic("plus") + " " + esc(t("Add")); showError(e); });
+    }
+    function remove(p, btn) {
+      if (!confirm(ti("Remove {name} as a dcamp admin?", { name: p.name || "" }))) return;
+      btn.disabled = true; btn.innerHTML = ic("hourglass-half");
+      api("dadmin_remove", { person_id: p.id }, "POST").then(function () {
+        toast(t("No longer a dcamp admin.") + " " + (p.name || "")); render(); picker.reload();
+      }).catch(function (e) { btn.disabled = false; btn.innerHTML = ic("xmark") + " " + esc(t("Remove")); showError(e); });
+    }
+    render();
+  }
+
+  // =======================================================================
+  // VIEW: Adminland > dcamp admin activity (full Decent admins only).  Every
+  // action a dcamp admin took, newest first, with what the post said before an
+  // edit, and Undo where it can be put back.  ?actor=<id> shows one person.
+  // dcamp admins can't see this page or change the log.
+  // =======================================================================
+  function viewDadminLog(actor) {
+    if (!IS_ADMIN) { go("/"); return; }
+    setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Adminland"), href: "#/adminland" }, { label: t("dcamp admin activity") }]);
+    clear(app);
+    app.appendChild(el('<div class="page-head"><div><h1>' + ic("clipboard-list") + " " + esc(t("dcamp admin activity")) + '</h1>' +
+      '<div class="sub">' + esc(t("Everything dcamp admins have done, newest first. Edits keep what the post said before, and most actions can be undone here. dcamp admins can't see this page.")) + "</div></div>" +
+      '<div class="page-head-actions"><a class="btn subtle" href="#/adminland/dcamp-admins">' + ic("user-shield") + " " + esc(t("dcamp admins")) + "</a></div></div>"));
+    var filt = el('<div class="req-form" style="margin-bottom:12px"></div>');
+    app.appendChild(filt);
+    var list = el('<div class="msg-list"><div class="empty">' + esc(t("Loading…")) + "</div></div>");
+    app.appendChild(list);
+
+    api("dadmins_list").then(function (d) {
+      var sel = el('<select class="input" style="max-width:260px"></select>');
+      sel.appendChild(el('<option value="">' + esc(t("Everyone")) + "</option>"));
+      (d.dadmins || []).forEach(function (p) {
+        var o = el("<option></option>"); o.value = p.id; o.textContent = p.name;
+        if (String(p.id) === String(actor || "")) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener("change", function () { go("/adminland/dcamp-activity" + (sel.value ? "?actor=" + sel.value : "")); });
+      filt.appendChild(sel);
+    }).catch(function () {});
+
+    api("dadmin_log", actor ? { actor: actor, limit: 500 } : { limit: 500 }).then(function (d) {
+      var xs = d.entries || [];
+      clear(list);
+      if (!xs.length) { list.appendChild(el('<div class="empty">' + esc(t("Nothing logged yet.")) + "</div>")); return; }
+      xs.forEach(function (e) {
+        var who = e.actor || {};
+        var when = new Date((e.at || 0) * 1000);
+        var row = el('<div class="msg-row del-row dlog-row" style="cursor:default"><div class="body">' +
+          '<div class="sub">' + avatar(who, "") + " <b>" + esc(who.name || "—") + '</b><span class="dot">·</span><span title="' + esc(when.toLocaleString()) + '">' + esc(ago(e.at)) + "</span>" +
+          (e.restored_at ? '<span class="dot">·</span><span class="dlog-undone">' + ic("arrow-rotate-left") + " " + esc(t("undone")) + (e.restored_by ? " " + esc(t("by")) + " " + esc(e.restored_by) : "") + "</span>" : "") + "</div>" +
+          '<div class="titleline"><h3>' + esc(e.summary || e.action) + "</h3></div>" +
+          (e.before_text ? '<div class="del-body content dlog-before"><div class="sub">' + esc(t("Before the change:")) + "</div>" + esc(e.before_text) + "</div>" : "") +
+          '</div><div class="del-tools"></div></div>');
+        if (e.restored_at) row.classList.add("dlog-is-undone");
+        var tools = row.querySelector(".del-tools");
+        if (e.link) tools.appendChild(el('<a class="btn small subtle" href="' + esc(e.link) + '">' + esc(t("View")) + "</a>"));
+        if (e.undoable) {
+          var u = el('<button class="btn small subtle">' + ic("arrow-rotate-left") + " " + esc(t("Undo")) + "</button>");
+          u.addEventListener("click", function () {
+            if (!confirm(t("Undo this? It puts things back the way they were before this action."))) return;
+            u.disabled = true;
+            api("dadmin_undo", { id: e.id }, "POST").then(function () { toast(t("Undone")); viewDadminLog(actor); })
+              .catch(function (er) { u.disabled = false; showError(er); });
+          });
+          tools.appendChild(u);
+        }
+        list.appendChild(row);
+      });
+    }).catch(showError);
   }
 
   // =======================================================================
@@ -5905,7 +6116,7 @@
       (whenStr ? '<span class="when">' + esc(whenStr) + "</span>" : "") + "</div>" +
       '<div class="content" data-aid="' + (l.author.id || "") + '" data-aname="' + esc(l.author.name) + '">' + embedYouTube(l.body || "") + "</div></div></div>");
     var chItems = [{ icon: "link", label: t("Link to this"), fn: function () { copyLink("#/chat?m=" + l.id); } }];
-    if (IS_ADMIN) {
+    if (canTouch(l.author)) {
       chItems.push(
         { icon: "pen", label: t("Edit"), fn: function () { editChat(l, node.querySelector(".content")); } },
         { icon: "trash-can", label: t("Delete"), danger: true, fn: function () {
@@ -6784,12 +6995,17 @@
   // VIEW: Adminland (admin only) — deleted messages & comments
   // =======================================================================
   function viewAdminland() {
-    if (!IS_ADMIN) { go("/"); return; }
+    if (!IS_DADMIN) { go("/"); return; }
     setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Adminland") }]);
     clear(app);
     app.appendChild(el('<div class="page-head"><div><h1>' + ic("shield-halved") + " " + esc(t("Adminland")) + '</h1><div class="sub">' + esc(t("Admin-only tools.")) + '</div></div></div>'));
-    var grid = el('<div class="grid"></div>');
     var metaEls = {};
+    // Two sections (2026-12-17): "dcamp admin" = moderating the community, open to
+    // dcamp admins; "Decent admin" = the site's plumbing, full Decent admins only.
+    // The last field of each card says which section it belongs to.
+    var DCAMP_CARDS = { moderation: 1, deleted_messages: 1, deleted_comments: 1, pending: 1, regions: 1, roasters: 1, experts: 1 };
+    var grid = el('<div class="grid"></div>');          // dcamp admin
+    var grid2 = el('<div class="grid"></div>');         // Decent admin
     [[t("Usage"), t("Reading, posting, sessions and member growth — day, week, month, year, all time"), "#/adminland/usage", ic("chart-line"), "usage"],
      [t("Members"), t("Browse the member roster and their espresso machines"), "#/members", ic("users"), "members"],
      [t("Merge accounts"), t("Manually merge duplicate accounts of one person into a master identity"), "#/members/merge-accounts", ic("object-group"), "acctmerge"],
@@ -6798,9 +7014,9 @@
      [t("Roasters & beans"), t("Edit roasters, their shipping, and the coffees they offer"), "#/adminland/roasters", ic("mug-hot"), "roasters"],
      [t("Visualizer"), t("Mirror visualizer.coffee shots locally and harvest beans"), "#/adminland/visualizer", ic("chart-line"), "visualizer"],
      [t("Translations"), t("Translate all untranslated content into every language"), "#/adminland/translations", ic("language"), "translations"],
-     [t("Deleted messages"), t("Review, restore or permanently remove deleted messages"), "#/adminland/messages", ic("trash-can"), "deleted_messages"],
-     [t("Deleted comments"), t("Review, restore or permanently remove deleted comments"), "#/adminland/comments", ic("comment"), "deleted_comments"],
-     [t("Moderators"), t("Review content the AI held as angry or abusive, and approve or delete it"), "#/adminland/moderation", ic("gavel"), "moderation"],
+     [t("Deleted messages"), (IS_ADMIN ? t("Review, restore or permanently remove deleted messages") : t("Review and restore deleted messages")), "#/adminland/messages", ic("trash-can"), "deleted_messages"],
+     [t("Deleted comments"), (IS_ADMIN ? t("Review, restore or permanently remove deleted comments") : t("Review and restore deleted comments")), "#/adminland/comments", ic("comment"), "deleted_comments"],
+     [t("Moderation"), t("Held posts, reported members, people on moderation and banned members"), "#/adminland/moderation", ic("gavel"), "moderation"],
      // "dcamp identity" is deliberately NOT a card here: it is reached from your own
      // Settings page (where it belongs — it is about who YOU post as), and from the
      // redirect that catches an admin who hasn't bound an identity yet.  The
@@ -6811,8 +7027,12 @@
      [t("AI Providers"), t("Choose which AI provider powers summaries, translation and moderation"), "#/adminland/ai-providers", ic("robot"), "ai_providers"],
      [t("Basecamp"), t("Basecamp login, Diaspora import/sync, and the database schema tool"), "#/adminland/basecamp", ic("campground"), "basecamp"],
      [t("Basecamp notices"), t("Add a “read this in dcamp” notice to Basecamp messages in bulk"), "#/adminland/bc-notices", ic("bullhorn"), "bc_notices"],
-     [t("Composer test"), t("For testing only — write, save and preview a post without sending anything to Basecamp or anyone"), "#/adminland/composer-test", ic("flask"), "composer_test"]
+     [t("Composer test"), t("For testing only — write, save and preview a post without sending anything to Basecamp or anyone"), "#/adminland/composer-test", ic("flask"), "composer_test"],
+     [t("dcamp admins"), t("Members who can moderate dcamp without being Decent admins"), "#/adminland/dcamp-admins", ic("user-shield"), "dadmins"],
+     [t("dcamp admin activity"), t("Everything dcamp admins have done, with undo"), "#/adminland/dcamp-activity", ic("clipboard-list"), "dadmin_log"]
     ].forEach(function (it) {
+      var dcampCard = !!DCAMP_CARDS[it[4]];
+      if (!dcampCard && !IS_ADMIN) return;   // Decent-admin cards: full admins only
       // Hide the Regions / Roasters cards when their site-wide feature is off
       // (toggled in Adminland → Settings; the Settings card stays so it can be re-enabled).
       if (it[4] === "regions" && !SHOW_REGIONS) return;
@@ -6825,9 +7045,28 @@
       metaEls[it[4]] = c.querySelector(".meta");
       if (it[4] === "translations") c.querySelector(".meta").textContent = t("every language");
       c.addEventListener("click", function () { go(it[2]); });
-      grid.appendChild(c);
+      (dcampCard ? grid : grid2).appendChild(c);
     });
+    app.appendChild(el('<div class="x-sec-h al-sec-h">' + ic("people-group") + " " + esc(t("dcamp admin")) +
+      ' <span class="sub">' + esc(t("moderating the community")) + "</span></div>"));
     app.appendChild(grid);
+    if (IS_ADMIN) {
+      app.appendChild(el('<div class="x-sec-h al-sec-h">' + ic("shield-halved") + " " + esc(t("Decent admin")) +
+        ' <span class="sub">' + esc(t("only Decent admins see this section")) + "</span></div>"));
+      app.appendChild(grid2);
+    }
+    if (metaEls.dadmins) {
+      api("dadmins_list").then(function (d) {
+        var xs = d.dadmins || [];
+        metaEls.dadmins.textContent = xs.length ? xs.map(function (p) { return p.name; }).join(", ") : t("None yet");
+      }).catch(function () { metaEls.dadmins.textContent = ""; });
+    }
+    if (metaEls.dadmin_log) {
+      api("dadmin_log", { limit: 1 }).then(function (d) {
+        var e = (d.entries || [])[0];
+        metaEls.dadmin_log.textContent = e ? t("Latest") + ": " + ago(e.at) : t("Nothing yet");
+      }).catch(function () { metaEls.dadmin_log.textContent = ""; });
+    }
     api("adminland_counts").then(function (r) {
       function fmt(n) { return t("Deleted items") + ": " + n; }
       if (metaEls.members) {
@@ -7445,11 +7684,11 @@
   // the author, or open it in context.  Held content stays visible to its own
   // author the whole time (shadow) — only everyone else can't see it.
   function viewModerationAdmin() {
-    if (!IS_ADMIN) { go("/"); return; }
+    if (!IS_DADMIN) { go("/"); return; }
     stopPoll();
-    setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Adminland"), href: "#/adminland" }, { label: t("Moderators") }]);
+    setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Adminland"), href: "#/adminland" }, { label: t("Moderation") }]);
     clear(app);
-    app.appendChild(el('<div class="page-head"><div><h1>' + ic("gavel") + " " + esc(t("Moderators")) + '</h1><div class="sub">' +
+    app.appendChild(el('<div class="page-head"><div><h1>' + ic("gavel") + " " + esc(t("Moderation")) + '</h1><div class="sub">' +
       esc(t("Every new message, comment and chat post is screened by AI. Anything that reads as very angry or abusive is held here — hidden from everyone except the person who wrote it — until you approve or delete it.")) + "</div></div></div>"));
 
     var togBox = el('<div class="composer flat" style="margin-bottom:14px"></div>');
@@ -7462,6 +7701,9 @@
     // Reported members — abuse reports filed by members via "Report this person".
     var reportsBox = el('<div class="composer flat" style="margin-bottom:14px"></div>');
     app.appendChild(reportsBox);
+    // Banned members — can read, can't post.  Banned from each person's card.
+    var bansBox = el('<div class="composer flat" style="margin-bottom:14px"></div>');
+    app.appendChild(bansBox);
     var list = el("<div></div>");
     app.appendChild(list);
 
@@ -7471,6 +7713,10 @@
 
     function render(d) {
       clear(togBox);
+      if (!IS_ADMIN) {   // the site-wide AI filter switch is a Decent-admin setting
+        togBox.appendChild(el('<div><div style="font-weight:bold">' + esc(t("AI abuse filter")) + '</div><div class="sub">' +
+          esc(d.enabled == 1 ? t("On: new posts are screened and abusive ones are held here for review.") : t("Off.")) + "</div></div>"));
+      } else {
       var tr = el('<label class="set-toggle" style="display:flex;gap:10px;align-items:center;cursor:pointer"></label>');
       var cb = el('<input type="checkbox">'); cb.checked = (d.enabled == 1);
       tr.appendChild(cb);
@@ -7483,6 +7729,7 @@
           .catch(function (e) { cb.disabled = false; cb.checked = !cb.checked; toast(e.message || t("Failed")); });
       });
       togBox.appendChild(tr);
+      }
 
       clear(list);
       var items = d.items || [];
@@ -7614,6 +7861,40 @@
     }
     reportsBox.appendChild(el('<div class="sub">' + esc(t("Loading…")) + "</div>"));
     api("reports").then(function (d) { renderReports((d && d.reports) || []); }).catch(showError);
+
+    function renderBans(people) {
+      clear(bansBox);
+      bansBox.appendChild(el('<div style="font-weight:bold;margin-bottom:2px">' + ic("ban") + " " + esc(t("Banned members")) + "</div>"));
+      bansBox.appendChild(el('<div class="sub" style="margin-bottom:10px">' +
+        esc(t("Banned members can still read dcamp, but can't post, comment, chat or send messages. Ban someone from their profile card.")) + "</div>"));
+      if (!people.length) { bansBox.appendChild(el('<div class="sub">' + esc(t("No one is banned.")) + "</div>")); return; }
+      people.forEach(function (p) {
+        var by = p.banned_by || {};
+        var row = el('<div class="rep-row"></div>');
+        row.appendChild(el('<div class="rep-head">' + avatar(p, "") + '<span class="rep-name">' + esc(p.name || "—") + "</span>" +
+          '<span class="sub rep-when">' + esc(p.since ? ago(p.since) : "") + "</span></div>"));
+        row.appendChild(el('<div class="sub rep-by">' + esc(t("Banned by")) + " " + esc(by.name || t("Unknown")) + "</div>"));
+        row.appendChild(el('<div class="rep-reason">' + esc(p.reason || "") + "</div>"));
+        var acts = el('<div class="rep-acts"></div>');
+        var view = el('<button class="btn subtle small">' + ic("user") + " " + esc(t("View profile")) + "</button>");
+        view.addEventListener("click", function (e) { showPersonCardById(p.id, e.currentTarget); });
+        var lift = el('<button class="btn subtle small">' + ic("check") + " " + esc(t("Lift ban")) + "</button>");
+        lift.addEventListener("click", function () {
+          if (!confirm(ti("Lift the ban on {name}?", { name: p.name || "" }))) return;
+          lift.disabled = true;
+          api("person_unban", { id: p.id }, "POST").then(function () {
+            row.remove();
+            if (!bansBox.querySelector(".rep-row")) renderBans([]);
+            toast(t("Ban lifted."));
+          }).catch(function (e) { lift.disabled = false; showError(e); });
+        });
+        acts.appendChild(view); acts.appendChild(lift);
+        row.appendChild(acts);
+        bansBox.appendChild(row);
+      });
+    }
+    bansBox.appendChild(el('<div class="sub">' + esc(t("Loading…")) + "</div>"));
+    api("bans").then(function (d) { renderBans((d && d.people) || []); }).catch(showError);
 
     list.appendChild(el('<div class="find-empty">' + esc(t("Loading…")) + "</div>"));
     api("mod_queue").then(render).catch(showError);
@@ -7762,7 +8043,7 @@
   // VIEW: Adminland > Pending forums — approve/reject member-requested and
   // machine-seeded regions & roasters; plus the two roaster-catalog seed tools.
   function viewPendingForums() {
-    if (!IS_ADMIN || !SHOW_PENDING) { go("/"); return; }
+    if (!IS_DADMIN || !SHOW_PENDING) { go("/"); return; }
     stopPoll();
     setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Adminland"), href: "#/adminland" }, { label: t("Pending forums") }]);
     clear(app);
@@ -7789,7 +8070,7 @@
     var trow = el('<div class="req-form"></div>');
     trow.appendChild(mineBtn); trow.appendChild(seedCity); trow.appendChild(seedCC); trow.appendChild(seedBtn);
     tools.appendChild(trow);
-    app.appendChild(tools);
+    if (IS_ADMIN) app.appendChild(tools);
 
     var listWrap = el("<div></div>");
     app.appendChild(listWrap);
@@ -7832,7 +8113,7 @@
 
   // VIEW: Adminland > Regions — edit the geographic region catalog
   function viewRegionsAdmin() {
-    if (!IS_ADMIN) { go("/"); return; }
+    if (!IS_DADMIN) { go("/"); return; }
     stopPoll(); clear(app);
     setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Adminland"), href: "#/adminland" }, { label: t("Regions") }]);
     app.appendChild(el('<div class="page-head"><div><h1>' + ic("map") + " " + esc(t("Regions")) + '</h1><div class="sub">' + esc(t("Geographic region forums and how members are matched to them.")) + "</div></div></div>"));
@@ -7883,7 +8164,7 @@
 
   // VIEW: Adminland > Roasters & beans — edit roasters and their coffees
   function viewRoastersAdmin() {
-    if (!IS_ADMIN) { go("/"); return; }
+    if (!IS_DADMIN) { go("/"); return; }
     stopPoll(); clear(app);
     setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Adminland"), href: "#/adminland" }, { label: t("Roasters & beans") }]);
     app.appendChild(el('<div class="page-head"><div><h1>' + ic("mug-hot") + " " + esc(t("Roasters & beans")) + '</h1><div class="sub">' + esc(t("Roasters, their shipping, and the coffees they offer.")) + "</div></div></div>"));
@@ -7897,7 +8178,7 @@
     var rSearch = el('<input class="input cat-search" placeholder="' + esc(t("Search roasters (name, city, country, beans)…")) + '">');
     var addBtn = el('<button class="btn primary">＋ ' + esc(t("Add roaster")) + "</button>");
     var importBtn = el('<button class="btn small" title="' + esc(t("Replace the catalog from admin/roasters_backup.sql")) + '">' + ic("file-import") + " " + esc(t("Import backup")) + "</button>");
-    bar.appendChild(modeWrap); bar.appendChild(rSearch); bar.appendChild(addBtn); bar.appendChild(importBtn);
+    bar.appendChild(modeWrap); bar.appendChild(rSearch); bar.appendChild(addBtn); if (IS_ADMIN) bar.appendChild(importBtn);
     importBtn.addEventListener("click", function () {
       if (!confirm(t("Replace the entire roaster catalog (roasters, aliases, beans) from the committed backup file? This overwrites the current rows and cannot be undone."))) return;
       importBtn.disabled = true; toast(t("Importing…"));
@@ -8491,7 +8772,7 @@
   }
 
   function viewDeleted(kind) {
-    if (!IS_ADMIN) { go("/"); return; }
+    if (!IS_DADMIN) { go("/"); return; }   // dcamp admins can restore; erasing stays with full admins
     var isMsg = kind === "messages";
     setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Adminland"), href: "#/adminland" },
       { label: isMsg ? t("Deleted messages") : t("Deleted comments") }]);
@@ -8500,7 +8781,7 @@
       clear(app);
       var head = el('<div class="page-head"><div><h1>' + esc(t("Deleted")) + " " + esc(t(kind)) + "</h1>" +
         '<div class="sub">' + esc(t("Deleted")) + ": " + items.length + "</div></div></div>");
-      if (items.length) {
+      if (items.length && IS_ADMIN) {
         var dall = el('<button class="btn danger">' + ic("fire") + " " + esc(t("Permanently delete all")) + " " + items.length + "</button>");
         dall.addEventListener("click", function () {
           if (!confirm(ti("PERMANENTLY erase all {n} deleted {kind}? This cannot be undone.", { n: items.length, kind: kind }))) return;
@@ -8551,7 +8832,7 @@
             .then(function () { toast(t("Erased")); viewDeleted(kind); }).catch(showError);
         });
         var view = el('<a class="btn small subtle" href="#/message/' + (isMsg ? it.id : it.message_id) + '">' + esc(t("View")) + '</a>');
-        tools.appendChild(view); tools.appendChild(restore); tools.appendChild(purge);
+        tools.appendChild(view); tools.appendChild(restore); if (IS_ADMIN) tools.appendChild(purge);
         list.appendChild(row);
       });
       app.appendChild(list);
@@ -8899,7 +9180,7 @@
     var items = [[ic("gear") + " " + esc(t("My settings")), openSettings]];
     // clears the unread counts on every forum, the chat room, your DMs and the bell
     items.push([ic("check") + " " + esc(t("Mark all read")), function () { markAllRead("all"); }]);
-    if (IS_ADMIN) {
+    if (IS_DADMIN) {
       items.push([ic("shield-halved") + " " + esc(t("Adminland")), function () { go("/adminland"); }]);
     }
     // real links, so modifier clicks open a tab and the native apps can open them in a
@@ -10225,16 +10506,18 @@
     skin: { icon: "palette", color: "#8a3d8a" }, extension: { icon: "puzzle-piece", color: "#5b4fa8" },
     profile: { icon: "chart-line", color: "#a8442a" }, shot: { icon: "mug-hot", color: "#8a5a2b" },
     print: { icon: "cube", color: "#2b7a7a" }, accessory: { icon: "bag-shopping", color: "#7a6a2b" },
+    device: { icon: "weight-scale", color: "#3b6e8f" },
     mod: { icon: "screwdriver-wrench", color: "#555" }
   };
   function commonsKindStyle(k) { return COMMONS_KINDS[k] || { icon: "box", color: "#888" }; }
-  function commonsPrice(it) { return it.price === "free" ? t("Free") : (!it.price || it.price === "unknown") ? "" : it.price; }
+  // a device is assumed to cost money: its price shows only when free (John, 2026-12-17)
+  function commonsPrice(it) { return it.price === "free" ? t("Free") : (!it.price || it.price === "unknown" || it.kind === "device") ? "" : it.price; }
   function commonsReviewPill(it) {
     if (!it.review || it.review === "approved") return "";
     return '<span class="pill cmn-flag">' + esc(it.review === "rejected" ? t("Not accepted") : t("Waiting for review")) + "</span>";
   }
   function commonsPlural(kind) {
-    return { app: "apps", web: "web", skin: "skins", extension: "extensions", profile: "profiles", shot: "shots", print: "prints", accessory: "accessories", mod: "mods" }[kind] || kind;
+    return { app: "apps", web: "web", skin: "skins", extension: "extensions", profile: "profiles", shot: "shots", print: "prints", accessory: "accessories", device: "devices", mod: "mods", module: "modules" }[kind] || kind;
   }
   // an item's picture at width w: our own photos (the API gives them as full links) go
   // through the forums' thumbnail resizer
@@ -10385,7 +10668,7 @@
       clear(app);
       var head = el('<div class="page-head"></div>');
       var titleCol = el('<div><h1>' + ic("cubes") + " " + esc(t("Commons")) + "</h1>" +
-        '<div class="sub">' + esc(t("Things the Decent community makes and shares: apps, skins, extensions, profiles, reference shots, 3D prints, accessories and mods. Almost all free.")) + "</div></div>");
+        '<div class="sub">' + esc(t("Things the Decent community makes and shares: apps, skins, extensions, profiles, reference shots, 3D prints, accessories, devices and mods. Almost all free.")) + "</div></div>");
       var newPanel = el('<div class="ra-out cmn-new-out"></div>');
       var newCtl = null;
       var sb = summarizeBar(d.last_visit, function (win, peek) {
@@ -10514,7 +10797,7 @@
   }
 
   function commonsKindLabel(kind) {
-    return t({ app: "Apps", web: "Websites", skin: "Skins", extension: "Extensions", profile: "Profiles", shot: "Reference shots", print: "3D prints", accessory: "Accessories", mod: "Mods", module: "Modules" }[kind] || kind);
+    return t({ app: "Apps", web: "Websites", skin: "Skins", extension: "Extensions", profile: "Profiles", shot: "Reference shots", print: "3D prints", accessory: "Accessories", device: "Devices", mod: "Mods", module: "Modules" }[kind] || kind);
   }
   function commonsCrumbs(it) {
     setCrumbs([{ label: t("Home"), href: "#/" }, { label: t("Commons"), href: "#/commons" },
@@ -10545,10 +10828,10 @@
     head.appendChild(el("<h1>" + esc(it.title) + "</h1>"));
     var byline = el('<div class="byline"></div>');
     byline.insertAdjacentHTML("beforeend", commonsReviewPill(it) + (it.author ? "<span>" + (it.author_url ? '<a href="' + esc(it.author_url) + '" target="_blank" rel="noopener">' + esc(it.author) + "</a>" : esc(it.author)) + "</span>" : "") +
-      (it.price && it.price !== "unknown" ? '<span class="when">' + esc(commonsPrice(it)) + "</span>" : ""));
+      (commonsPrice(it) ? '<span class="when">' + esc(commonsPrice(it)) + "</span>" : ""));
     var imgs = (it.images && it.images.length) ? it.images : (it.image ? [it.image] : []);
     var body = '<div class="cmn-photo-slot"></div><p class="cmn-lead">' + esc(it.summary) + "</p>";
-    var verbs = { app: "Get the app", web: "Visit the website", skin: "Get the skin", extension: "Get the extension", profile: "Get the profile", shot: "See the shot", print: "Read more", accessory: "Buy from the maker", mod: "See how it's done" };
+    var verbs = { app: "Get the app", web: "Visit the website", skin: "Get the skin", extension: "Get the extension", profile: "Get the profile", shot: "See the shot", print: "Read more", accessory: "Buy from the maker", device: "See the device", mod: "See how it's done", module: "See the code" };
     // the main link, then the other links (App Store, source code...) as buttons beside it
     // a skin Decaid installs gets "Install this skin in Decaid" instead of "Get the skin" (lib/commons_installs.tcl)
     var appskin = d.decaid || d.de1app_skins > 0;
@@ -10563,7 +10846,7 @@
     body += d.description_html || "";
     if (it.shot && it.shot.web_url) body += '<p><a href="' + esc(it.shot.web_url) + '" target="_blank">' + esc(t("See the full shot chart")) + " →</a></p>";
     var facts = [];
-    if (it.license && it.license !== "unknown" && !(it.kind === "accessory" && it.license === "commercial"))
+    if (it.license && it.license !== "unknown" && !((it.kind === "accessory" || it.kind === "device") && it.license === "commercial"))
       facts.push([t("License"), it.license_url ? '<a href="' + esc(it.license_url) + '" target="_blank" rel="noopener">' + esc(it.license_name || it.license) + "</a>" : esc(it.license_name || it.license)]);
     if (it.platforms && it.platforms.length) facts.push([t("Runs on"), esc(it.platforms.join(", "))]);
     // each device a chip: everything of this kind that works with it
@@ -10581,9 +10864,11 @@
           (x.replies > 0 ? " · " + x.replies + " " + esc(x.replies === 1 ? t("reply") : t("replies")) : "") + "</span></li>";
       }).join("") + "</ul></section>";
     }
-    // staff see "Admin: Public page → · Edit"; everyone else just the public page link
+    // staff see "Admin: Public page → · Edit"; everyone else the public page link; both "Submit a change"
     body += '<p class="cmn-foot">' + (d.edit_url ? esc(t("Admin")) + ": " : "") + '<a href="' + esc(it.web_url) + '" target="_blank" rel="noopener">' + esc(t("Public page")) + " →</a>" +
-      (d.edit_url ? ' · <a href="' + esc(d.edit_url) + '" target="_blank">' + esc(t("Edit")) + "</a>" : "") + "</p>";
+      (d.edit_url ? ' · <a href="' + esc(d.edit_url) + '" target="_blank">' + esc(t("Edit")) + "</a>" : "") +
+      // members suggest a change on the website's form; staff apply it
+      (d.change_url ? ' · <a href="' + esc(d.change_url) + '" target="_blank" rel="noopener">' + esc(t("Submit a change")) + "</a>" : "") + "</p>";
     var content = el('<div class="content">' + body + "</div>");
     var todoBtn = content.querySelector(".cmn-todo");
     if (todoBtn) todoBtn.addEventListener("click", function () {
@@ -11514,6 +11799,8 @@
     else if (h.match(/^\/adminland\/audit/)) { viewAdminAudit(); }
     else if (h.match(/^\/adminland\/identity/)) { viewAdminIdentity(); }
     else if (h.match(/^\/adminland\/experts/)) { viewExperts(); }
+    else if (h.match(/^\/adminland\/dcamp-admins/)) { viewDadmins(); }
+    else if (h.match(/^\/adminland\/dcamp-activity/)) { var _am = h.match(/[?&]actor=(\d+)/); viewDadminLog(_am ? _am[1] : ""); }
     else if (h.match(/^\/adminland\/bc-notices/)) { viewBcNotices(); }
     else if (h.match(/^\/adminland\/usage/)) { viewUsageAdmin(); }
     else if (h.match(/^\/adminland\/modules/)) { viewModulesAdmin(); }
@@ -11867,7 +12154,7 @@
   var bootHome = !(location.hash && location.hash.length > 1) && /^\/(support\/)?dcamp\/?$/.test(location.pathname);
   Promise.race([api("bootstrap", bootHome ? { home: 1 } : null), bootDeadline]).then(function (d) {
     BOOT_HOME = d.home || null;
-    ME = d.me; MY_USERID = d.my_userid || null; MY_EMAIL = d.my_email || ""; CATS = d.categories; PROJECTS = d.projects; IS_ADMIN = (d.is_admin == 1); ADMIN_UNBOUND = (d.admin_unbound == 1); OFFTOPIC_ON = (d.offtopic_on == 1); SHOW_PENDING = (d.show_pending == 1); SHOW_VISUALIZER = (d.show_visualizer == 1); SHOW_COMPOSER_TEST = (d.show_composer_test == 1); CAN_POST = (d.can_post == 1); BC_LINKED = (d.bc_linked == 1); BC_EXPIRED = (d.bc_link_expired == 1); BC_LINK_ERROR = d.bc_link_error || ""; BC_PERSON_ID = d.bc_person_id || 0; BC_NAME = d.bc_name || ""; BC_EMAIL = d.bc_email || "";
+    ME = d.me; MY_USERID = d.my_userid || null; MY_EMAIL = d.my_email || ""; CATS = d.categories; PROJECTS = d.projects; IS_ADMIN = (d.is_admin == 1); IS_DADMIN = IS_ADMIN || (d.is_dadmin == 1); BANNED = (d.banned == 1); ADMIN_UNBOUND = (d.admin_unbound == 1); OFFTOPIC_ON = (d.offtopic_on == 1); SHOW_PENDING = (d.show_pending == 1); SHOW_VISUALIZER = (d.show_visualizer == 1); SHOW_COMPOSER_TEST = (d.show_composer_test == 1); CAN_POST = (d.can_post == 1); BC_LINKED = (d.bc_linked == 1); BC_EXPIRED = (d.bc_link_expired == 1); BC_LINK_ERROR = d.bc_link_error || ""; BC_PERSON_ID = d.bc_person_id || 0; BC_NAME = d.bc_name || ""; BC_EMAIL = d.bc_email || "";
     SHOW_REGIONS = (d.show_regions == 1); SHOW_ROASTERS = (d.show_roasters == 1);
     reconcilePrefs(d.ui_prefs);   // pull cross-device prefs into the local mirrors before first render
     LANG = d.lang || "en";

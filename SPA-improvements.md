@@ -1,8 +1,8 @@
 # dcamp SPA improvements
 
-On December 16, 2026, all 27 existing entries were reviewed against the [pinned snapshot](baseline/README.md#spa-source-snapshot). SHA-256 comparison with December 15 found changes to the HTML, JavaScript (v431 to v434) and CSS (v257 to v258), plus a new passkeys.js v2. Six other assets matched. The update adds passkey sign-in and sign-in settings, links plain web addresses, and lets moderators move comments into existing topics. It also fixes dark-mode link dialog colors and matches attached video width to YouTube embeds.
+On December 20, 2026, all 31 entries were reviewed against the [pinned snapshot](baseline/README.md#spa-source-snapshot). SHA-256 comparison with December 16 found changes to the entry HTML, dcamp.js (v434 to v436) and dcamp.css (v258 to v259). The other seven scripts and styles matched. Commons adds Devices and an optional Submit a change link. Adminland adds delegated moderation, bans and activity history.
 
-No existing entry was resolved. The changes leave the DM read race, unread divider, reaction roundup, navigation, draft handling, counters, settings labels and Commons instructions unchanged. Existing proposals and pending live checks still apply. All 55 offline checks passed. The signed-out fixture showed both the email and passkey controls. Actual passkey enrollment and authentication in native webviews remain unverified.
+No entry was fully resolved upstream. The new menu placement logic still needs a CSS rule, as confirmed in WebKit below. The Commons changes leave the multi-skin instructions unchanged. Draft ownership, moderator search, passkeys, unread handling, navigation, text layout and the other tracked behaviors retain their previous proposals and verification status. Live role-specific moderation and device keyboard behavior still need runtime verification.
 
 The version notes distinguish the first confirmed bad snapshot from the introduction version. Where earlier snapshots were skipped, the notes give the known range. Items with no verified introduction version omit it.
 
@@ -10,13 +10,13 @@ The version notes distinguish the first confirmed bad snapshot from the introduc
 
 ### Isolate saved drafts by member
 
-In v434, the new-topic, reply, chat and DM draft keys include a destination but no member ID. Signing out leaves them in the same browser storage. Two people using the same browser profile and forum can therefore address the same draft. The introduction version is unknown.
+In v434 and v436, the new-topic, reply, chat and DM draft keys include a destination but no member ID. Signing out leaves them in the same browser storage. Two people using the same browser profile and forum can therefore address the same draft. The introduction version is unknown.
 
 In `dcamp.js`, include the authenticated member ID in each key passed to `draftLoad`, `draftWire` and `draftClear`. Avoid assigning existing unowned drafts to the next person who signs in. Verify with two fixture accounts in one browser profile. A draft in a shared forum should reappear only for its author.
 
 ### Clear stale topic choices when a moderator changes the search
 
-The existing-topic picker was absent in v431 and present by v434. In the pinned v434 source, changing the search leaves old destinations clickable during the 250 ms delay and until the next request finishes. A previous response can also arrive during that delay and repopulate the list.
+The existing-topic picker was absent in v431 and present by v434. In the pinned v436 source, changing the search leaves old destinations clickable during the 250 ms delay and until the next request finishes. A previous response can also arrive during that delay and repopulate the list.
 
 In `dcamp.js`, increment `qSeq` and clear `results` immediately in the `.hoist-q` input handler. Pass the captured sequence to `searchTopics` and ignore obsolete successes and errors. Verify offline by delaying the first search, entering another query and then clearing the field. Only results for the current query should be selectable. No comment needs to be moved.
 
@@ -43,6 +43,8 @@ In `viewPings` → `loadOlder`, the SPA saves the scroll position before request
 #### Proposed code change
 
 Capture a message offset immediately before prepending the response in `loadOlder` and restore that offset after insertion. For compact threads, keep the conversation header, history and composer in normal document flow. Give the thread a viewport-derived minimum height, and let the history pane flex without expanding to its full content height. Test the toolbar position, scrolling across both ends of the history, and the composer tap and keyboard on iPhone. The fixed-height prototype layout and its focus interception were removed after the physical test still showed a jump at the end and an absent keyboard.
+
+The new `menuFit` in v436 (absent in v434) sets `up` on a dropdown near the bottom of its scroll pane. The v259 stylesheet still positions it below the button. In an isolated 390px WebKit fixture using the deployed function and styles, the menu ended at 456px in a pane ending at 360px. Adding `.am-list.up { top: auto; bottom: calc(100% + 2px); }` to `dcamp.css` moved the bottom to 313px. Verify both opening directions in the last DM and on comments. Check that all actions remain reachable with the keyboard open.
 
 For a wide pasted table, give cells a readable minimum width and let the table scroll sideways. Anchor the sender's `.dm-row .am-list` toward the center of the history pane. Verify that Link, Edit and Delete fit on compact screens, including at the bottom of a conversation. A compact WebKit fixture verified the horizontal menu bounds, Edit and Cancel, and composer focus. Physical keyboard and bottom-of-history behavior remain open.
 
@@ -118,7 +120,7 @@ A later December 12 Mac trace showed a 12.34-second wait from choosing topic 733
 
 #### Proposed code change
 
-In v434 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
+In v436 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
 
 ### Recover thread refresh and session expiry in place
 
@@ -264,7 +266,7 @@ Update `nfySetPip` to use `n > 999 ? "999+" : String(n)`. Keep the exact count i
 
 ### Start at the oldest unread message across threads
 
-The live `dcamp.js` v434 sends forum topics from New to `first_unread_cid` through `nfyHref`. On a normal topic open, `viewMessage` can also use the first reply after the last-visit divider. Ordinary opens in `viewPings.openThread` and `viewChat` scroll to the newest message. With several unread messages, the reader has to scroll back to find where to start.
+The pinned `dcamp.js` v436 sends forum topics from New to `first_unread_cid` through `nfyHref`. On a normal topic open, `viewMessage` can also use the first reply after the last-visit divider. Ordinary opens in `viewPings.openThread` and `viewChat` scroll to the newest message. With several unread messages, the reader has to scroll back to find where to start.
 
 #### Proposed code change
 

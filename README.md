@@ -2,6 +2,12 @@
 
 The first Tauri shell loads the existing dcamp SPA from `https://decentespresso.com/dcamp/`. It uses a distinct bundle identifier and keeps same-origin navigation in the webview. The [baseline](baseline/README.md) contains a readable snapshot and references for the member-facing parity audit.
 
+## Hosted app updates
+
+The native apps check for changes when Home opens and when the app returns to the foreground. Desktop apps also check when the window regains focus. The check compares the hosted page’s main dcamp script and stylesheet URLs and revalidates those files by content, even if their version numbers stay the same.
+
+A detected update reloads Home automatically. If you’re reading a topic, viewing New or a summary, or editing a message, it waits until a later check on an idle Home screen. A failed check leaves the current page open. **Check for update** in the account menu still checks for a new native app release.
+
 ## Signing in on Mac, iPhone, iPad and Android
 
 Choose **Sign in with Decent** to use Decent’s sign-in page in the system browser. If you cancel or your Android browser lacks Auth Tab support, you can use email in the app. Existing website sessions still work.
