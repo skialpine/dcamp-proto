@@ -2096,3 +2096,14 @@ body.login-mode #topbar{display:none}
 .dcm-table td:nth-child(n+2):nth-child(-n+6) { text-align: right; font-variant-numeric: tabular-nums; }
 .dcm-table td .btn { margin: 0 4px 4px 0; }
 @media (max-width: 640px) { .dcm-row { flex-direction: column; } .dcm-acts { justify-content: flex-start; } .dcm-table { font-size: 0.85em; } }
+
+/* dcamp admins (2026-12-17): Adminland sections, person-card badges, activity log */
+.al-sec-h{display:flex;align-items:baseline;gap:8px;font-size:14px;color:var(--fg,inherit);margin:26px 0 12px}
+.al-sec-h .sub{text-transform:none;letter-spacing:0;font-weight:400;font-size:12px;color:var(--muted)}
+.pc-banned{margin-top:6px;font-size:12px;color:#ef6b6b}
+.pc-dadmin{margin-top:6px;font-size:12px;color:var(--muted)}
+.pc-ban.on,.pc-dadmin-btn.on{border-color:#b45309}
+.dlog-row .sub .avatar{width:20px;height:20px;font-size:10px;vertical-align:middle}
+.dlog-before{white-space:pre-wrap;margin-top:6px}
+.dlog-is-undone h3{text-decoration:line-through;opacity:.6}
+.dlog-undone{color:#22a06b}
