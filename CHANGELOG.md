@@ -1,5 +1,22 @@
 # dcamp Prototype changelog
 
+## [0.1.2]
+
+### Major changes
+
+- Native apps check for hosted dcamp updates when you open Home or return to the app. Desktop apps also check when the window regains focus.
+- Updates wait for an idle Home screen so you can keep reading or writing without interruption.
+- The browser download now references dcamp v436.
+
+### Bug fixes
+
+- Detect script and stylesheet changes even when their URLs stay the same.
+- Retry failed startup checks so a temporary connection problem does not leave the app missing later updates.
+
+### Installation
+
+The iOS archive and Android packages require distribution signing. The universal Mac app is ad hoc signed and unnotarized.
+
 ## [0.1.1]
 
 ### Major changes
