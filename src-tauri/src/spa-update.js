@@ -35,7 +35,8 @@
     const app = document.getElementById("app");
     const loaded = assets(document);
     if (!app || !loaded.every(Boolean)) return;
-    const original = loaded.map(url => digest(url, "force-cache").catch(() => null));
+    const fingerprint = url => digest(url, "force-cache").catch(() => null);
+    const original = loaded.map(fingerprint);
     let checking = false;
     let pending = false;
 
@@ -65,6 +66,8 @@
               await digest(url, "no-cache");
               return true;
             }
+            // Retry only missing fingerprints. Keep successful ones tied to the running page.
+            if (!await original[i]) original[i] = fingerprint(url);
             const before = await original[i];
             return before && before !== await digest(url, "no-cache");
           }));
