@@ -34,7 +34,7 @@ The topic swipe works across posts, replies, the unread divider and the space be
 - **Text size** — Open **My settings → Text size** to follow the system or choose a size for this device. Changes apply without reopening the page.
 - **Sharing** — Use a topic or reply’s Share action to open the system share sheet. When sharing a link into dcamp, choose a conversation and review the draft before tapping **Send**.
 - **Notifications** — Turn on **My settings → Enable device notifications** and grant system permission. Standard builds request background checks about every 15 minutes. The OS controls delivery timing. See [notification setup](REMOTE-NOTIFICATIONS.md) for push deployment requirements.
-- **Updates** — Open the account menu and choose **Check for update**. GitHub’s unsigned mobile packages need signing before installation.
+- **Updates** — Open the account menu and choose **Check for update**. iPhone and iPad apps can’t update themselves, so the check only tells you about a new version. Install it through [SideStep](https://github.com/johnbuckman/SideStep) or the tool you installed dcamp with. GitHub’s unsigned Android packages need signing before installation.
 
 ### iPhone and iPad
 
@@ -147,7 +147,7 @@ Run **Native desktop smoke** with the run ID of a completed **Release build** to
 
 Native jobs use disk-backed sccache for Rust compilation, with one GitHub Actions cache archive per platform. Android also caches Gradle dependencies. The first run populates the archives, and later runs can reuse compatible outputs. Review the sccache post-job statistics for hits and misses. The separate Compiler cache diagnostic workflow checks the per-object backend without affecting releases.
 
-The workflow uploads a universal Mac DMG, iPhone/iPad device archive, Android APK and AAB, Windows x64 installer, Linux x64 Debian package, browser SPA output, and release notes. It also puts the notes in the run summary. A successful version-tag run attaches all packages and a zipped SPA to a draft GitHub Release with the changelog notes. Review the draft to publish it. Manual runs upload Actions artifacts. The iOS archive and Android release packages require distribution signing. The Mac prototype in the DMG uses an ad hoc signature and is unnotarized.
+The workflow uploads a universal Mac DMG, unsigned iPhone/iPad IPA, Android APK and AAB, Windows x64 installer, Linux x64 Debian package, browser SPA output, and release notes. It also puts the notes in the run summary. A successful version-tag run attaches all packages and a zipped SPA to a draft GitHub Release with the changelog notes. Review the draft to publish it. Manual runs upload Actions artifacts. The iOS IPA must be re-signed by a sideloading tool before installation. [SideStep](https://github.com/johnbuckman/SideStep) can install it from the GitHub project `skialpine/dcamp-proto` and keep it updated. Android release packages require distribution signing. The Mac prototype in the DMG uses an ad hoc signature and is unnotarized.
 
 ## Diagnose a topic jump
 

@@ -6,7 +6,7 @@
   const current = dcampInstalledVersion;
   const platformPackage = {
     android: /\.apk$/i,
-    ios: /(?:\.ipa|\.xcarchive\.zip)$/i,
+    ios: /\.ipa$/i,
     linux: /\.deb$/i,
     macos: /\.dmg$/i,
     windows: /\.exe$/i,
@@ -101,15 +101,13 @@
             asset.state === "uploaded" && typeof asset.name === "string" &&
             /^[A-Za-z0-9][A-Za-z0-9._ -]*$/.test(asset.name) && platformPackage.test(asset.name));
           if (!files?.length) return [];
-          const archiveOnly = dcampReleasePlatform === "ios" && !files.some(asset => /\.ipa$/i.test(asset.name));
+          // iOS apps cannot install their own updates, so iOS gets a notice without a download.
           const installer = dcampReleasePlatform === "ios" ? undefined :
             files.find(asset => !/(?:^|[._-])unsigned(?:[._-]|$)/i.test(asset.name));
-          return [{ tag: release.tag_name, version: candidate, archiveOnly, installer }];
+          return [{ tag: release.tag_name, version: candidate, installer }];
         }).sort((a, b) => compare(b.version, a.version))[0];
         if (available && compare(available.version, installedVersion) > 0) {
-          status.textContent = t(available.archiveOnly
-            ? "New iOS archive available. It requires signing before installation."
-            : "Update available") + " · " + available.tag;
+          status.textContent = t("Update available") + " · " + available.tag;
           releaseLink.href = repository + "/releases/tag/" + encodeURIComponent(available.tag);
           releaseLink.textContent = t("View update");
           if (available.installer) {
@@ -117,6 +115,8 @@
               encodeURIComponent(available.tag) + "/" + encodeURIComponent(available.installer.name);
             installHint.textContent = t("Open the downloaded file to install the update.");
             install.hidden = false;
+          } else if (dcampReleasePlatform === "ios") {
+            status.textContent += ". " + t("Install it with SideStep or the tool you used to install dcamp.");
           } else if (dcampReleasePlatform === "android") {
             status.textContent = t("New Android package available. It requires signing before installation.") +
               " · " + available.tag;

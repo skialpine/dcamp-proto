@@ -28,7 +28,7 @@ async function fixture(run, ios, platform = ios ? "ios" : "android") {
         return route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: [
           { tag_name: "v0.1.0-beta.3", assets: [{ state: "uploaded", name: "dcamp.apk" }] },
           { tag_name: "v0.1.0-beta.10", assets: [{ state: "uploaded", name: "dcamp.apk" }] },
-          { tag_name: "v0.1.0-beta.4", assets: [{ state: "uploaded", name: "dcamp-ios.xcarchive.zip" }] },
+          { tag_name: "v0.1.0-beta.4", assets: [{ state: "uploaded", name: "dcamp_ios-unsigned.ipa" }] },
           { tag_name: "v0.1.0-beta.5", assets: [{ state: "uploaded", name: "dcamp.dmg" }] },
           { tag_name: "v0.1.0-beta.6", assets: [{ state: "uploaded", name: "dcamp.exe" }] },
           { tag_name: "v0.1.0-beta.7", assets: [{ state: "uploaded", name: "dcamp.deb" }] },
@@ -143,10 +143,12 @@ test("Android update check picks the newer published Android release", () => fix
   );
 }, false));
 
-test("iPhone update check shows a newer archive and explains the signing requirement", () => fixture(async page => {
+test("iPhone update check announces a newer release and points to SideStep without a download", () => fixture(async page => {
   await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("button", { name: "Check for update", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("requires signing");
+  await expect(page.getByRole("status")).toHaveText(
+    "Update available · v0.1.0-beta.4. Install it with SideStep or the tool you used to install dcamp.",
+  );
   await expect(page.getByRole("link", { name: "Download installer" })).toBeHidden();
   await expect(page.getByRole("link", { name: "View update" })).toHaveAttribute(
     "href", "https://github.com/skialpine/dcamp-proto/releases/tag/v0.1.0-beta.4",

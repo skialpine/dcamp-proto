@@ -1,5 +1,21 @@
 # dcamp Prototype changelog
 
+## [0.1.3]
+
+### Major changes
+
+- The iPhone and iPad download is now an unsigned IPA for sideloading tools. It replaces the Xcode archive.
+- SideStep can install dcamp from the GitHub project `skialpine/dcamp-proto` and install later releases for you.
+- On iPhone and iPad, Check for update tells you when a new version is out and points you to SideStep to install it.
+
+### Bug fixes
+
+- None.
+
+### Installation
+
+The iOS IPA is unsigned, so your sideloading tool must sign it with your Apple account before installation. Android packages require distribution signing. The universal Mac app is ad hoc signed and unnotarized.
+
 ## [0.1.2]
 
 ### Major changes

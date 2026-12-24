@@ -85,7 +85,7 @@ jobs:
           if-no-files-found: error
 
   ios:
-    name: iOS device archive
+    name: iOS unsigned IPA
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
@@ -103,14 +103,16 @@ jobs:
           target: ios-device
       - name: Build unsigned iPhone and iPad archive
         run: npm run tauri -- ios build --ci --target aarch64 --no-sign --archive-only
-      - name: Zip archive
+      - name: Package unsigned IPA
         run: |
-          mkdir -p dist
-          ditto -c -k --keepParent src-tauri/gen/apple/build/dcamp-prototype_iOS.xcarchive dist/dcamp-ios.xcarchive.zip
+          version="$(node -p "require('./package.json').version")"
+          mkdir -p dist/ipa/Payload
+          cp -R "src-tauri/gen/apple/build/dcamp-prototype_iOS.xcarchive/Products/Applications/dcamp Prototype.app" dist/ipa/Payload/
+          (cd dist/ipa && zip -qryX "../dcamp.Prototype_${version}_ios-unsigned.ipa" Payload)
       - uses: actions/upload-artifact@v7
         with:
           name: dcamp-ios-unsigned
-          path: dist/dcamp-ios.xcarchive.zip
+          path: dist/*.ipa
           if-no-files-found: error
 
   android:
@@ -210,7 +212,7 @@ jobs:
           packages=()
           require_package Android-AAB artifacts/dcamp-android-aab/**/*.aab
           require_package Android-APK artifacts/dcamp-android-apk/**/*.apk
-          require_package iOS artifacts/dcamp-ios-unsigned/**/*.zip
+          require_package iOS artifacts/dcamp-ios-unsigned/**/*.ipa
           require_package Linux artifacts/dcamp-linux-x64/**/*.deb
           require_package macOS artifacts/dcamp-macos-universal/**/*.dmg
           require_package Windows artifacts/dcamp-windows-x64/**/*.exe
