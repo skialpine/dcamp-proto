@@ -337,3 +337,8 @@ All 15 items in the [review](maintainability-review-2026-12-12.md) have implemen
 
 - Reference. The hosted entry page names the main script and stylesheet. The public server returned HTTP 304 on repeated Chromium revalidation of the unchanged script.
 - Prototype. Chromium and WebKit fixtures detected a CSS change under the same URL while New was open. They preserved New, refreshed on the next plain Home visit and reloaded on a foreground event with a new script URL. All 57 offline checks passed. Mac and signed iOS development builds succeeded. The physical iPhone was unreachable for installation. Real device resume during a deployment remains unverified.
+
+## December 26 · Hosted SPA v437
+
+- Reference. The hosted page adds Quote & reply to the ⋯ menu on posts and replies. Native iOS already offers it in both places. On an image-only reply the menu item does nothing. See [the SPA backlog](../SPA-improvements.md#handle-quote--reply-on-a-post-without-text).
+- Prototype. All 57 offline checks passed against v437 without changes. Chromium and WebKit fixtures inserted the quote and focused the composer from a post and a text reply. A Chromium fixture without posting access hid the item. Physical-device use of the menu item remains unverified.

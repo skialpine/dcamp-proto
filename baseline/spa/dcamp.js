@@ -3838,6 +3838,8 @@
 
       // message actions — admin moderation, in a ⋯ menu top-right of the message
       var mItems = [{ icon: "link", label: t("Link to this"), fn: function () { copyLink("#/message/" + m.id); } }];
+      // quote the whole post into a new reply (the reader can then delete the parts they don't want)
+      if (CAN_POST) mItems.unshift({ icon: "quote-left", label: t("Quote & reply"), fn: function () { quoteBlock(det.querySelector(".content")); } });
       BM_THREAD = { mid: String(m.id), m: !!(d.bookmarks && d.bookmarks.m), c: {} };
       ((d.bookmarks && d.bookmarks.c) || []).forEach(function (x) { BM_THREAD.c[x] = 1; });
       if (ME) mItems.push(bookmarkMenuItem(m.id, 0));
@@ -3890,6 +3892,7 @@
         if (c.streaming) streamComments[c.id] = node.querySelector(".content");   // Derek typing; stream in place
         else { var cContent = node.querySelector(".content"); commentEls.push({ id: c.id, el: cContent, lang: c.lang, cached: c.body_tr ? { body: c.body_tr } : null }); addQuoteChip(cContent); }
         var cItems = [{ icon: "link", label: t("Link to this"), fn: function () { copyLink("#/message/" + id + "?c=" + c.id); } }];
+        if (CAN_POST && !c.streaming) cItems.unshift({ icon: "quote-left", label: t("Quote & reply"), fn: function () { quoteBlock(node.querySelector(".content")); } });
         if (ME && !c.streaming) cItems.push(bookmarkMenuItem(id, c.id));
         var mineCmt = ME && c.author && String(ME.id) === String(c.author.id);   // your own comment?
         if (canTouch(c.author) || mineCmt) {   // edit/delete your own comment (admins and dcamp admins can edit others')

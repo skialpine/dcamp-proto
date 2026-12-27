@@ -1,8 +1,8 @@
 # dcamp SPA improvements
 
-On December 20, 2026, all 31 entries were reviewed against the [pinned snapshot](baseline/README.md#spa-source-snapshot). SHA-256 comparison with December 16 found changes to the entry HTML, dcamp.js (v434 to v436) and dcamp.css (v258 to v259). The other seven scripts and styles matched. Commons adds Devices and an optional Submit a change link. Adminland adds delegated moderation, bans and activity history.
+On December 26, 2026, all 31 existing entries were reviewed against the [pinned snapshot](baseline/README.md#spa-source-snapshot). SHA-256 comparison with December 20 found changes to the entry HTML and dcamp.js (v436 to v437). The other eight scripts and styles matched, including dcamp.css v259. The only code change adds Quote & reply to the ⋯ menu on posts and replies for members who can post.
 
-No entry was fully resolved upstream. The new menu placement logic still needs a CSS rule, as confirmed in WebKit below. The Commons changes leave the multi-skin instructions unchanged. Draft ownership, moderator search, passkeys, unread handling, navigation, text layout and the other tracked behaviors retain their previous proposals and verification status. Live role-specific moderation and device keyboard behavior still need runtime verification.
+No existing entry was resolved. The two changed lines leave the code behind every tracked behavior untouched, so earlier proposals and pending live checks still apply. The review added one entry, [Quote & reply on image-only posts](#handle-quote--reply-on-a-post-without-text).
 
 The version notes distinguish the first confirmed bad snapshot from the introduction version. Where earlier snapshots were skipped, the notes give the known range. Items with no verified introduction version omit it.
 
@@ -10,13 +10,13 @@ The version notes distinguish the first confirmed bad snapshot from the introduc
 
 ### Isolate saved drafts by member
 
-In v434 and v436, the new-topic, reply, chat and DM draft keys include a destination but no member ID. Signing out leaves them in the same browser storage. Two people using the same browser profile and forum can therefore address the same draft. The introduction version is unknown.
+In v434 through v437, the new-topic, reply, chat and DM draft keys include a destination but no member ID. Signing out leaves them in the same browser storage. Two people using the same browser profile and forum can therefore address the same draft. The introduction version is unknown.
 
 In `dcamp.js`, include the authenticated member ID in each key passed to `draftLoad`, `draftWire` and `draftClear`. Avoid assigning existing unowned drafts to the next person who signs in. Verify with two fixture accounts in one browser profile. A draft in a shared forum should reappear only for its author.
 
 ### Clear stale topic choices when a moderator changes the search
 
-The existing-topic picker was absent in v431 and present by v434. In the pinned v436 source, changing the search leaves old destinations clickable during the 250 ms delay and until the next request finishes. A previous response can also arrive during that delay and repopulate the list.
+The existing-topic picker was absent in v431 and present by v434. In the pinned v437 source, changing the search leaves old destinations clickable during the 250 ms delay and until the next request finishes. A previous response can also arrive during that delay and repopulate the list.
 
 In `dcamp.js`, increment `qSeq` and clear `results` immediately in the `.hoist-q` input handler. Pass the captured sequence to `searchTopics` and ignore obsolete successes and errors. Verify offline by delaying the first search, entering another query and then clearing the field. Only results for the current query should be selectable. No comment needs to be moved.
 
@@ -120,7 +120,7 @@ A later December 12 Mac trace showed a 12.34-second wait from choosing topic 733
 
 #### Proposed code change
 
-In v436 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
+In v437 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
 
 ### Recover thread refresh and session expiry in place
 
@@ -224,6 +224,12 @@ In My settings the visible Email address label does not name the text field. The
 
 In `dcamp.js`, change the Email address label in `viewSettings()` to `<label for="set-email">`. Keep the Change email button separate. Verify that clicking the label focuses the input and that the textbox has the translated accessible name without the prototype overlay, including after reload. No email change is needed.
 
+### Handle Quote & reply on a post without text
+
+v437 adds Quote & reply to the ⋯ menu on posts and replies. On a reply containing only an image, choosing it does nothing: no quote is inserted and the composer does not get focus. Offline Chromium and WebKit fixtures with the pinned snapshot reproduced this. The same item worked on a text post and a text reply. The touch-only quote chip calls the same function and was already present in v436.
+
+In `dcamp.js`, `quoteBlock` returns early when the content has no text. When the text is empty but the block has an author and source, insert only the linked attribution line through `insertQuote` and focus the composer. Otherwise omit the menu item and chip for content without text. Verify with an image-only reply, an attachment-only reply and a text reply. Each visible Quote & reply action should place the caret in the composer.
+
 ## SPA issues
 
 ### Avoid repeated scans when trimming a pasted URL
@@ -266,7 +272,7 @@ Update `nfySetPip` to use `n > 999 ? "999+" : String(n)`. Keep the exact count i
 
 ### Start at the oldest unread message across threads
 
-The pinned `dcamp.js` v436 sends forum topics from New to `first_unread_cid` through `nfyHref`. On a normal topic open, `viewMessage` can also use the first reply after the last-visit divider. Ordinary opens in `viewPings.openThread` and `viewChat` scroll to the newest message. With several unread messages, the reader has to scroll back to find where to start.
+The pinned `dcamp.js` v437 sends forum topics from New to `first_unread_cid` through `nfyHref`. On a normal topic open, `viewMessage` can also use the first reply after the last-visit divider. Ordinary opens in `viewPings.openThread` and `viewChat` scroll to the newest message. With several unread messages, the reader has to scroll back to find where to start.
 
 #### Proposed code change
 
