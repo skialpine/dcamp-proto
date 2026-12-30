@@ -7364,7 +7364,7 @@
      ["classify_langs", t("Classify content languages")], ["redownload", t("Re-download attachments")],
      ["recover_files", t("Recover missing attachments")],
      ["heic_jpegs", t("Convert HEIC photos")], ["img_sizes", t("Size images")],
-     ["reset_sweeps", t("Reset sweep cursors")], ["fix_nameless", t("Fix nameless attachments")], ["yt_dead", t("Unavailable videos")], ["yt_retry_dead", t("Retry dead videos")], ["yt_orient", t("Backfill video orientation")],
+     ["reset_sweeps", t("Reset sweep cursors")], ["fix_nameless", t("Fix nameless attachments")], ["yt_dead", t("Unavailable videos")], ["yt_retry_dead", t("Retry dead videos")], ["yt_orient", t("Backfill video orientation")], ["yt_orient_all", t("Recheck all video orientations")],
      ["repair_bodies", t("Repair truncated bodies")],
      ["fix_mentions", t("Correct @mentions")], ["backfill_sgids", t("Backfill mention ids")], ["relink", t("Rewrite Basecamp links")], ["relink_reset", t("Re-check all Basecamp links")],
      ["webhook", t("Enable real-time webhook")],

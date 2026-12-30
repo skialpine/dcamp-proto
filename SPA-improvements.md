@@ -1,8 +1,8 @@
 # dcamp SPA improvements
 
-On December 26, 2026, all 31 existing entries were reviewed against the [pinned snapshot](baseline/README.md#spa-source-snapshot). SHA-256 comparison with December 20 found changes to the entry HTML and dcamp.js (v436 to v437). The other eight scripts and styles matched, including dcamp.css v259. The only code change adds Quote & reply to the ⋯ menu on posts and replies for members who can post.
+On December 30, 2026, all 32 existing entries were reviewed against the [pinned snapshot](baseline/README.md#spa-source-snapshot). SHA-256 comparison with December 26 found changes to the entry HTML and dcamp.js (v437 to v438). The other eight scripts and styles matched, including dcamp.css v259. The only code change adds a Recheck all video orientations button to the administrator import and sync tools.
 
-No existing entry was resolved. The two changed lines leave the code behind every tracked behavior untouched, so earlier proposals and pending live checks still apply. The review added one entry, [Quote & reply on image-only posts](#handle-quote--reply-on-a-post-without-text).
+No existing entry was resolved and none was added. The changed line only extends the list of administrator sync jobs, so the code behind every tracked behavior is untouched. Earlier proposals and pending live checks still apply.
 
 The version notes distinguish the first confirmed bad snapshot from the introduction version. Where earlier snapshots were skipped, the notes give the known range. Items with no verified introduction version omit it.
 
@@ -10,13 +10,13 @@ The version notes distinguish the first confirmed bad snapshot from the introduc
 
 ### Isolate saved drafts by member
 
-In v434 through v437, the new-topic, reply, chat and DM draft keys include a destination but no member ID. Signing out leaves them in the same browser storage. Two people using the same browser profile and forum can therefore address the same draft. The introduction version is unknown.
+In v434 through v438, the new-topic, reply, chat and DM draft keys include a destination but no member ID. Signing out leaves them in the same browser storage. Two people using the same browser profile and forum can therefore address the same draft. The introduction version is unknown.
 
 In `dcamp.js`, include the authenticated member ID in each key passed to `draftLoad`, `draftWire` and `draftClear`. Avoid assigning existing unowned drafts to the next person who signs in. Verify with two fixture accounts in one browser profile. A draft in a shared forum should reappear only for its author.
 
 ### Clear stale topic choices when a moderator changes the search
 
-The existing-topic picker was absent in v431 and present by v434. In the pinned v437 source, changing the search leaves old destinations clickable during the 250 ms delay and until the next request finishes. A previous response can also arrive during that delay and repopulate the list.
+The existing-topic picker was absent in v431 and present by v434. In the pinned v438 source, changing the search leaves old destinations clickable during the 250 ms delay and until the next request finishes. A previous response can also arrive during that delay and repopulate the list.
 
 In `dcamp.js`, increment `qSeq` and clear `results` immediately in the `.hoist-q` input handler. Pass the captured sequence to `searchTopics` and ignore obsolete successes and errors. Verify offline by delaying the first search, entering another query and then clearing the field. Only results for the current query should be selectable. No comment needs to be moved.
 
@@ -120,7 +120,7 @@ A later December 12 Mac trace showed a 12.34-second wait from choosing topic 733
 
 #### Proposed code change
 
-In v437 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
+In v438 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
 
 ### Recover thread refresh and session expiry in place
 
@@ -272,7 +272,7 @@ Update `nfySetPip` to use `n > 999 ? "999+" : String(n)`. Keep the exact count i
 
 ### Start at the oldest unread message across threads
 
-The pinned `dcamp.js` v437 sends forum topics from New to `first_unread_cid` through `nfyHref`. On a normal topic open, `viewMessage` can also use the first reply after the last-visit divider. Ordinary opens in `viewPings.openThread` and `viewChat` scroll to the newest message. With several unread messages, the reader has to scroll back to find where to start.
+The pinned `dcamp.js` v438 sends forum topics from New to `first_unread_cid` through `nfyHref`. On a normal topic open, `viewMessage` can also use the first reply after the last-visit divider. Ordinary opens in `viewPings.openThread` and `viewChat` scroll to the newest message. With several unread messages, the reader has to scroll back to find where to start.
 
 #### Proposed code change
 

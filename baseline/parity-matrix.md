@@ -342,3 +342,8 @@ All 15 items in the [review](maintainability-review-2026-12-12.md) have implemen
 
 - Reference. The hosted page adds Quote & reply to the ⋯ menu on posts and replies. Native iOS already offers it in both places. On an image-only reply the menu item does nothing. See [the SPA backlog](../SPA-improvements.md#handle-quote--reply-on-a-post-without-text).
 - Prototype. All 57 offline checks passed against v437 without changes. Chromium and WebKit fixtures inserted the quote and focused the composer from a post and a text reply. A Chromium fixture without posting access hid the item. Physical-device use of the menu item remains unverified.
+
+## December 30 · Hosted SPA v438
+
+- Reference. The hosted page adds a Recheck all video orientations button to the administrator import and sync tools. Nothing changes for other members.
+- Prototype. All 57 offline checks passed against v438 without changes. The new job was reviewed in source only and was not run against the live service.
