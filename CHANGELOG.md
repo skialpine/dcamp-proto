@@ -1,5 +1,20 @@
 # dcamp Prototype changelog
 
+## [0.1.4]
+
+### Major changes
+
+- When a button or menu in dcamp leads to another website or Decent page, native apps now open it in the browser and keep dcamp open.
+- The browser download now references dcamp v449, which adds the For Sale forum.
+
+### Bug fixes
+
+- Choosing Edit on your own machine in the For Sale forum no longer replaces dcamp with the Decent Bazaar page.
+
+### Installation
+
+The iOS IPA is unsigned, so your sideloading tool must sign it with your Apple account before installation. Android packages require distribution signing. The universal Mac app is ad hoc signed and unnotarized.
+
 ## [0.1.3]
 
 ### Major changes
