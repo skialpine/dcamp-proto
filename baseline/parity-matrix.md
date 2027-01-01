@@ -347,3 +347,8 @@ All 15 items in the [review](maintainability-review-2026-12-12.md) have implemen
 
 - Reference. The hosted page adds a Recheck all video orientations button to the administrator import and sync tools. Nothing changes for other members.
 - Prototype. All 57 offline checks passed against v438 without changes. The new job was reviewed in source only and was not run against the live service.
+
+## January 1 · Hosted SPA v449
+
+- Reference. The hosted page adds a For Sale forum with links to Decent Bazaar pages, private messages to sellers and public questions from members who cannot post elsewhere. Those members do not get Quote & reply there. See [the SPA backlog](../SPA-improvements.md#offer-quote--reply-to-everyone-who-can-comment-in-for-sale).
+- Prototype. All 57 offline checks passed against v449. Chromium and WebKit fixtures opened Sell your machine and the seller's listing link in the mobile browser, and Message the seller privately opened a DM with the machine's link in the draft. No live listings or messages were created.

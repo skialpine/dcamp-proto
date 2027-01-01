@@ -1,8 +1,8 @@
 # dcamp SPA improvements
 
-On December 30, 2026, all 32 existing entries were reviewed against the [pinned snapshot](baseline/README.md#spa-source-snapshot). SHA-256 comparison with December 26 found changes to the entry HTML and dcamp.js (v437 to v438). The other eight scripts and styles matched, including dcamp.css v259. The only code change adds a Recheck all video orientations button to the administrator import and sync tools.
+On January 1, 2027, all 32 existing entries were reviewed against the [pinned snapshot](baseline/README.md#spa-source-snapshot). SHA-256 comparison with December 30 found changes to the entry HTML and dcamp.js (v438 to v449). The other eight scripts and styles matched, including dcamp.css v259. The update adds a For Sale forum for used machines listed in the Decent Bazaar, private messages between buyer and seller, and public questions from members who cannot post elsewhere. It also removes the dcamp admin button from person cards. Adminland still manages dcamp admins.
 
-No existing entry was resolved and none was added. The changed line only extends the list of administrator sync jobs, so the code behind every tracked behavior is untouched. Earlier proposals and pending live checks still apply.
+No existing entry was resolved. [Isolate saved drafts by member](#isolate-saved-drafts-by-member) now also covers the draft started by Message the seller privately. The review added one entry, [Quote & reply for For Sale questions](#offer-quote--reply-to-everyone-who-can-comment-in-for-sale). The changed code does not touch the other tracked behaviors, so earlier proposals and pending live checks still apply.
 
 The version notes distinguish the first confirmed bad snapshot from the introduction version. Where earlier snapshots were skipped, the notes give the known range. Items with no verified introduction version omit it.
 
@@ -10,13 +10,13 @@ The version notes distinguish the first confirmed bad snapshot from the introduc
 
 ### Isolate saved drafts by member
 
-In v434 through v438, the new-topic, reply, chat and DM draft keys include a destination but no member ID. Signing out leaves them in the same browser storage. Two people using the same browser profile and forum can therefore address the same draft. The introduction version is unknown.
+In v434 through v449, the new-topic, reply, chat and DM draft keys include a destination but no member ID. In v449, Message the seller privately also saves a draft under the same kind of DM key. Signing out leaves them in the same browser storage. Two people using the same browser profile and forum can therefore address the same draft. The introduction version is unknown.
 
-In `dcamp.js`, include the authenticated member ID in each key passed to `draftLoad`, `draftWire` and `draftClear`. Avoid assigning existing unowned drafts to the next person who signs in. Verify with two fixture accounts in one browser profile. A draft in a shared forum should reappear only for its author.
+In `dcamp.js`, include the authenticated member ID in each key passed to `draftLoad`, `draftSet`, `draftWire` and `draftClear`. Avoid assigning existing unowned drafts to the next person who signs in. Verify with two fixture accounts in one browser profile. A draft in a shared forum should reappear only for its author.
 
 ### Clear stale topic choices when a moderator changes the search
 
-The existing-topic picker was absent in v431 and present by v434. In the pinned v438 source, changing the search leaves old destinations clickable during the 250 ms delay and until the next request finishes. A previous response can also arrive during that delay and repopulate the list.
+The existing-topic picker was absent in v431 and present by v434. In the pinned v449 source, changing the search leaves old destinations clickable during the 250 ms delay and until the next request finishes. A previous response can also arrive during that delay and repopulate the list.
 
 In `dcamp.js`, increment `qSeq` and clear `results` immediately in the `.hoist-q` input handler. Pass the captured sequence to `searchTopics` and ignore obsolete successes and errors. Verify offline by delaying the first search, entering another query and then clearing the field. Only results for the current query should be selectable. No comment needs to be moved.
 
@@ -120,7 +120,7 @@ A later December 12 Mac trace showed a 12.34-second wait from choosing topic 733
 
 #### Proposed code change
 
-In v438 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
+In v449 `dcamp.js`, `dispatch` calls `window.scrollTo(0, 0)` before `viewMessage` receives the next thread. For thread transitions defer the reset until replacement content is mounted, before applying the new thread's saved position, unread divider or exact reply. Verify with a delayed second topic request and a failed request. The previous thread should stay in place while pending and on failure, and successful navigation should still reach the requested reply.
 
 ### Recover thread refresh and session expiry in place
 
@@ -230,6 +230,12 @@ v437 adds Quote & reply to the ⋯ menu on posts and replies. On a reply contain
 
 In `dcamp.js`, `quoteBlock` returns early when the content has no text. When the text is empty but the block has an author and source, insert only the linked attribution line through `insertQuote` and focus the composer. Otherwise omit the menu item and chip for content without text. Verify with an image-only reply, an attachment-only reply and a text reply. Each visible Quote & reply action should place the caret in the composer.
 
+### Offer Quote & reply to everyone who can comment in For Sale
+
+First observed in v449. Members who cannot post elsewhere can comment on a machine for sale, but the ⋯ menus on the listing and its comments omit Quote & reply. Offline Chromium and WebKit fixtures with `can_post: 0` showed the comment box without the menu item. In source, the touch-only quote chip has the same restriction.
+
+In `dcamp.js`, `viewMessage` shows the comment box when `CAN_POST || projectIsSale(m.project_id)`. Use that same condition for both Quote & reply menu items and for `addQuoteChip` on For Sale topics. Verify as a member with `can_post: 0` that quoting works on a listing and a comment in For Sale, and that the item stays hidden in other forums.
+
 ## SPA issues
 
 ### Avoid repeated scans when trimming a pasted URL
@@ -272,7 +278,7 @@ Update `nfySetPip` to use `n > 999 ? "999+" : String(n)`. Keep the exact count i
 
 ### Start at the oldest unread message across threads
 
-The pinned `dcamp.js` v438 sends forum topics from New to `first_unread_cid` through `nfyHref`. On a normal topic open, `viewMessage` can also use the first reply after the last-visit divider. Ordinary opens in `viewPings.openThread` and `viewChat` scroll to the newest message. With several unread messages, the reader has to scroll back to find where to start.
+The pinned `dcamp.js` v449 sends forum topics from New to `first_unread_cid` through `nfyHref`. On a normal topic open, `viewMessage` can also use the first reply after the last-visit divider. Ordinary opens in `viewPings.openThread` and `viewChat` scroll to the newest message. With several unread messages, the reader has to scroll back to find where to start.
 
 #### Proposed code change
 

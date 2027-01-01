@@ -94,7 +94,7 @@
   // selection is kept either way, so it can be switched back on) and, while on,
   // hides comments from authors outside the chosen countries.
   function threadFilterChip() {
-    if (!forumFilterSelected()) return null;
+    if (!forumFilterSelected() || projectIsSale(CUR_MSG_PROJECT)) return null;   // on a machine for sale the country is the machine's: hide nobody's question
     var hid = applyThreadCountryFilter();
     var note = (FORUM_FILTER_ON && FORUM_FILTER.countries.length && hid) ? " · " + tn("{n} hidden", hid) : "";
     var chip = el('<div class="thread-filter' + (FORUM_FILTER_ON ? " on" : " off") + '">' +
@@ -2365,10 +2365,14 @@
     return (name || "").toUpperCase();
   }
 
+  function projectIsSale(pid) {
+    return (PROJECTS || []).some(function (x) { return String(x.id) === String(pid) && x.kind === "sale"; });
+  }
+
   // is a project an opt-in region/roaster forum? (native — no Basecamp-link gate)
   function projectIsNative(pid) {
     var p = PROJECTS.filter(function (x) { return String(x.id) === String(pid); })[0];
-    return !!(p && (p.kind === "region" || p.kind === "roaster" || p.kind === "blog" || p.kind === "docs" || p.kind === "commons"));
+    return !!(p && (p.kind === "region" || p.kind === "roaster" || p.kind === "blog" || p.kind === "docs" || p.kind === "commons" || p.kind === "sale"));
   }
 
   // short text for a forum's coloured swatch.  core boards keep their named
@@ -2387,6 +2391,7 @@
     if (p.kind === "blog") return "newspaper";
     if (p.kind === "docs") return "book";
     if (p.kind === "commons") return "cubes";
+    if (p.kind === "sale") return "tag";
     var n = (p.name || "").toLowerCase();
     if (n.indexOf("popular") >= 0) return "fire";
     if (n.indexOf("problem") >= 0) return "screwdriver-wrench";
@@ -2402,7 +2407,7 @@
     // Match the Chat Room card: a single count pip after the title of new messages
     // since your last visit (no separate "Messages: N · … since your last visit" line).
     var pip = p.new_since > 0 ? ' <span class="pip" title="' + esc(t("New topics since you last opened this forum. Opening it clears the count.")) + '">' + p.new_since + "</span>" : "";
-    var direct = (p.kind || "core") === "core" || p.kind === "blog" || p.kind === "docs";   // no paired chatroom to choose
+    var direct = (p.kind || "core") === "core" || p.kind === "blog" || p.kind === "docs" || p.kind === "sale";   // no paired chatroom to choose
     var inner =
       '<div class="swatch" style="background:' + esc(p.color) + '">' + (direct ? ic(swatchIcon(p)) : esc(swatchText(p))) + "</div>" +
       "<h3>" + esc(t(p.name)) + pip + "</h3>" +
@@ -2459,7 +2464,7 @@
       var core = PROJECTS.filter(function (p) { return (p.kind || "core") === "core"; });
       var regions = PROJECTS.filter(function (p) { return p.kind === "region"; });
       var roasters = PROJECTS.filter(function (p) { return p.kind === "roaster"; });
-      var content = PROJECTS.filter(function (p) { return p.kind === "blog" || p.kind === "docs"; });   // every blog/docs article as a topic
+      var content = PROJECTS.filter(function (p) { return p.kind === "blog" || p.kind === "docs" || p.kind === "sale"; });   // every blog/docs article, and machine for sale, as a topic
       app.appendChild(el(
         '<div class="page-head"><div><h1>' + esc(t("Home")) + "</h1></div></div>"));
       // Admins: if anything is held by the AI abuse filter, show a notice at the
@@ -3103,6 +3108,7 @@
         newBtn.addEventListener("click", function () { go("/project/" + pid + "/new"); });
         actions.appendChild(newBtn);
       }
+      if (proj.kind === "sale") actions.appendChild(el('<a class="btn primary" href="/bazaar/sell">' + esc(t("Sell your machine")) + "</a>"));   // the form is a Bazaar page (lib/bazaar.tcl)
       // The forum filter: a single "Filter" button opening a popup with the
       // involvement choices (Popular / I posted / I commented / I'm mentioned) +
       // Clear, a search-as-you-type Countries multiselect, and named saved filters.
@@ -3169,7 +3175,7 @@
         empty.style.display = st.total === 0 ? "" : "none";
         var ff = forumFilterParams();
         if (ff.countries) {
-          empty.innerHTML = esc(t("No threads here from the selected countries yet."));
+          empty.innerHTML = esc(proj.kind === "sale" ? t("No machines are for sale in the selected countries right now.") : t("No threads here from the selected countries yet."));
         } else if (ff.popular) {
           empty.innerHTML = esc(t("No threads with 10 or more comments yet."));
         } else if (ff.mine) {
@@ -3178,7 +3184,7 @@
           var lbl = { unsolved: t("Unsolved"), solved: t("Solved"), notaproblem: t("Closed") }[st.status] || "";
           empty.innerHTML = esc(t("No")) + " <b>" + esc(lbl.toLowerCase()) + "</b> " + esc(t("posts."));
         } else {
-          empty.innerHTML = esc(t("No messages yet.")) + "<br>" + esc(t("Start the conversation with the first post."));
+          empty.innerHTML = esc(t("No messages yet.")) + "<br>" + esc(proj.kind === "sale" ? t("No machines are for sale right now. Please look again soon.") : t("Start the conversation with the first post."));
         }
         sentinel.style.display = st.offset >= st.total ? "none" : "";
       }
@@ -3831,6 +3837,21 @@
         det.appendChild(bodyEl);
         addQuoteChip(bodyEl);   // touch: explicit quote-whole-block chip (selection is fiddly on tablets)
       }
+      // a machine for sale (lib/bazaar.tcl): talk to the seller, or manage your own listing
+      if (d.sale && d.sale.mine == 1) det.insertBefore(el('<p class="sale-act"><a class="btn primary" href="' + esc(d.sale.url) + '">' + esc(t("Change this listing, or mark it as sold")) + "</a></p>"), byline);
+      else if (d.sale && d.sale.active == 1 && ME) {
+        var saleAct = el('<p class="sale-act"><button class="btn primary" type="button">' + esc(t("Message the seller privately")) + "</button></p>");
+        saleAct.firstChild.addEventListener("click", function (e) {
+          var b = e.currentTarget; b.disabled = true;
+          api("bazaar_dm", { id: d.sale.id }, "POST").then(function (j) {
+            // the machine's link, ready in the message box (js/bazaar.js does the same); what was typed there stays
+            var k = "dcamp_draft_dm_" + j.id, old = (draftLoad(k) || {}).body || "", a = esc(j.link);
+            if (j.link && old.indexOf(a) < 0) draftSet(k, JSON.stringify({ body: '<div><a href="' + a + '">' + esc(j.title || j.link) + "</a></div><div><br></div>" + old }));
+            go("/pings/" + j.id);
+          }).catch(function (err) { b.disabled = false; showError(err); });
+        });
+        det.insertBefore(saleAct, byline);   // right under the subject
+      }
       // reactions + the +emoji add button, top-right, just left of the ⋯ menu
       var mCluster = reactCluster(m.boosts, "message", m.id);
       det.appendChild(mCluster);
@@ -3852,7 +3873,8 @@
           } },
           { icon: "shuffle", label: t("Move to another forum"), fn: function () { moveMessage(m); } });
       }
-      if (canTouch(m.author) || mineMsg) {   // edit/delete your own message (admins and dcamp admins can edit others')
+      if (d.sale) { if (IS_DADMIN || d.sale.mine == 1) mItems.push({ icon: "pen", label: t("Edit"), fn: function () { location.href = "/bazaar/edit?id=" + d.sale.id; } }); }   // the topic follows its listing
+      else if (canTouch(m.author) || mineMsg) {   // edit/delete your own message (admins and dcamp admins can edit others')
         mItems.push(
           { icon: "pen", label: t("Edit"), fn: function () {
             if (CATS.length === 0) api("categories", { project_id: m.project_id }).then(function (r) { CATS = r.categories; composeMessage(m.project_id, m); });
@@ -3916,7 +3938,7 @@
         fixInlineColors(node);   // drop unreadable near-black/near-white author colours (theme-safe)
         // Hide immediately if a country filter is on and this author isn't in it
         // (covers async / swept-in comments too).
-        if (forumFilterActive() && FORUM_FILTER.countries.length) {
+        if (forumFilterActive() && FORUM_FILTER.countries.length && !projectIsSale(CUR_MSG_PROJECT)) {
           var cc = (c.author_country || "").toUpperCase();
           if (!(cc && FORUM_FILTER.countries.indexOf(cc) >= 0)) node.classList.add("country-hidden");
         }
@@ -4057,14 +4079,15 @@
       window.addEventListener("pagehide", saveNow);
       document.addEventListener("visibilitychange", function () { if (document.hidden) saveNow(); });
 
-      // comment composer (owners only; everyone else gets a read-only notice)
-      if (!CAN_POST) {
+      // comment composer (owners only; everyone else gets a read-only notice, except in
+      // the For Sale forum, where any login may ask a question)
+      if (!CAN_POST && !projectIsSale(m.project_id)) {
         app.appendChild(readOnlyNotice());
       } else {
         var box = el('<div class="composer flat"></div>');
         // label + a phone-only Send on one line (CSS shows one Send or the other by width)
-        var cHead = el('<div class="composer-head"><label>' + esc(t("Add a comment")) + '</label></div>');
-        var sendTop = el('<button class="btn primary">' + esc(t("Add comment")) + '</button>');
+        var cHead = el('<div class="composer-head"><label>' + esc(d.sale ? t("Add a public comment") : t("Add a comment")) + '</label></div>');
+        var sendTop = el('<button class="btn primary">' + esc(d.sale ? t("Add public comment") : t("Add comment")) + '</button>');
         cHead.appendChild(sendTop);
         box.appendChild(el('<div class="field"></div>'));
         box.querySelector(".field").appendChild(cHead);
@@ -4075,7 +4098,7 @@
         box.querySelector(".field").appendChild(editor);
         var cDW = draftWire(editor, cDraftKey, function () { return { body: editor.getHTML() }; });
         var actions = el('<div class="composer-actions"></div>');
-        var send = el('<button class="btn primary cmt-send">' + esc(t("Add comment")) + '</button>');
+        var send = el('<button class="btn primary cmt-send">' + esc(d.sale ? t("Add public comment") : t("Add comment")) + '</button>');
         actions.appendChild(send); actions.appendChild(el('<span class="spacer"></span>'));
         box.appendChild(actions);
         var cnative = projectIsNative(m.project_id);   // region/roaster forums skip the BC-link gate
@@ -4725,26 +4748,6 @@
         }).catch(function (e) { banb.disabled = false; showError(e); });
       });
       acts.appendChild(banb);
-    }
-    // Make / remove dcamp admin (full Decent admins only).
-    if (IS_ADMIN && person.id && (!ME || String(person.id) !== String(ME.id))) {
-      var isDa = !!data.is_dadmin;
-      var dab = el('<button class="btn subtle small pc-dadmin-btn"></button>');
-      var paintDa = function () {
-        dab.innerHTML = ic("shield-halved") + " " + esc(isDa ? t("Remove dcamp admin") : t("Make dcamp admin"));
-        dab.classList.toggle("on", isDa);
-      };
-      paintDa();
-      dab.addEventListener("click", function () {
-        if (!isDa && !confirm(ti("Make {name} a dcamp admin? They can moderate, edit and hide posts, ban members and see email addresses. Everything they do is logged for you.", { name: person.name || "" }))) return;
-        if (isDa && !confirm(ti("Remove {name} as a dcamp admin?", { name: person.name || "" }))) return;
-        dab.disabled = true;
-        api(isDa ? "dadmin_remove" : "dadmin_add", { person_id: person.id }, "POST").then(function () {
-          isDa = !isDa; dab.disabled = false; paintDa();
-          toast(isDa ? t("Now a dcamp admin.") : t("No longer a dcamp admin."));
-        }).catch(function (e) { dab.disabled = false; showError(e); });
-      });
-      acts.appendChild(dab);
     }
     if (acts.children.length) head.appendChild(acts);
     var rows = personActivityRows(data);
@@ -6718,7 +6721,7 @@
         hasMore = !!d.has_more;
         if (d.messages && d.messages.length) { oldestCa = d.messages[0].created_at; oldestId = d.messages[0].id; }
         var editor = null;
-        if (!CAN_POST) {
+        if (!CAN_POST && !d.can_write) {   // can_write: a Bazaar buyer and seller
           threadEl.appendChild(readOnlyNotice());
         } else {
           var box = el('<div class="ping-compose"></div>');

@@ -25,13 +25,13 @@ Previously tested SwiftUI revision: `ef647bd0e865a13a9be4d702ad338324ccc69edb` i
 
 ## SPA source snapshot
 
-Reviewed December 30, 2026. The entry document references dcamp.js v438 and dcamp.css v259.
+Reviewed January 1, 2027. The entry document references dcamp.js v449 and dcamp.css v259.
 
 These are the deployed entry document and its directly referenced scripts and styles, captured without modification. The snapshot is for source comparison. Account-dependent behavior still needs to be verified against the live service with the applicable roles and feature flags.
 
 | File | Source | SHA-256 |
 | --- | --- | --- |
-| `index.html` | https://decentespresso.com/dcamp/ | `91de9ced4f4ea0c57a1e66bdff17bfac6881be25bb66c9f5e9768ca01dafb9d7` |
+| `index.html` | https://decentespresso.com/dcamp/ | `577a228e6b9b02a44fefe98d1c4abfb11fa4f028856c51507373fbb83705500b` |
 | `trix.css` | https://fast.decentespresso.com/support/dcamp/vendor/trix.css?v=1 | `7a35d25d0204a594f9f89a6fef18f74321ee2dae3970da3ac11e22c4305536ac` |
 | `all.min.css` | https://fast.decentespresso.com/css/all.min.css | `6bbba1d003e25eb103dbd53d310af4e6517da1cad3171e04f6d8b232845cb2c9` |
 | `dcamp.css` | https://fast.decentespresso.com/support/dcamp/dcamp.css?v=259 | `eb98468785762ce2e43c24805b07872d5d97883b91d82a572bddedaeafed7f29` |
@@ -39,5 +39,5 @@ These are the deployed entry document and its directly referenced scripts and st
 | `emoji.js` | https://fast.decentespresso.com/js/emoji.js?v=3 | `f5248a629d3d44e964d54f22af688c68cec5cfaba8c7592be4a956d3c02e9d26` |
 | `countries.js` | https://fast.decentespresso.com/js/data/countries.js?v=1 | `41db79ad2627d36dd47c47fb127e0f986088010c2d11ec6320d7ed06f3d99b00` |
 | `passkeys.js` | https://decentespresso.com/js/passkeys.js?v=2 | `eec5d276b4a127d87257c41ac6bbd5103e4af15faea744c0a4ca23f6118029d4` |
-| `dcamp.js` | https://fast.decentespresso.com/support/dcamp/dcamp.js?v=438 | `49c908a250795137639cbe53ec1af6e3daa797902584bb8189e10e2c8dbc5559` |
+| `dcamp.js` | https://fast.decentespresso.com/support/dcamp/dcamp.js?v=449 | `b35f6fb824763e9c9bdd11ab5d3dd3720cdd187a88b18836b9dc389b8d892b7f` |
 | `agent_tools.js` | https://decentespresso.com/support/dcamp/agent_tools.js?v=26 | `fa541b0c59a4c964c78926569a34569338f5d41531def6466899e94cae8f8b1d` |
