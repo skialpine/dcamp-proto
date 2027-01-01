@@ -92,4 +92,17 @@
       event.preventDefault();
     }
   });
+
+  // The SPA can also leave dcamp by setting location, with no link to click.
+  // Apply the same policy to every page a member's action navigates to. This
+  // event covers only the top page, so embedded players and files still load.
+  window.navigation?.addEventListener("navigate", (event) => {
+    if (!event.cancelable || event.destination.sameDocument || event.formData ||
+        !["push", "replace"].includes(event.navigationType) ||
+        !navigator.userActivation?.isActive) return;
+    const url = new URL(event.destination.url);
+    // Switching language passes through this page on its way back to dcamp.
+    if (url.origin === location.origin && url.pathname === "/langswitch") return;
+    if (openLink(url.href, { popup: false, trusted: true })) event.preventDefault();
+  });
 })();

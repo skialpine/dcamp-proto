@@ -37,6 +37,12 @@ try {
           <button onclick="setTimeout(() => { window.open('https://example.test/delayed', '_blank'); window.fixtureDelayed = true; }, 0)">Delayed popup</button>
           <div id="bc-expired-banner"><button class="bcx-renew" onclick="window.fixtureRenewed = true">Renew Basecamp login</button></div>
           <div class="set-bc-row"><button class="bc-link-btn" onclick="window.fixtureRenewed = true">Link your Basecamp account</button></div>
+          <button onclick="location.href = '/bazaar/edit?id=77'">Edit listing</button>
+          <button onclick="setTimeout(() => location.assign('https://example.test/authorize'), 50)">Authorize</button>
+          <button onclick="const frame = document.createElement('iframe'); frame.src = 'https://example.test/player'; frame.onload = () => { window.fixtureFrame = true; }; document.body.append(frame)">Add player</button>
+          <button onclick="history.pushState(null, '', '/dcamp/pushed'); history.back()">Route in place</button>
+          <button onclick="location.href = '/langswitch?lang=fr'">French</button>
+          <button onclick="location.href = '/dcamp/help'">Help page</button>
           <iframe src="https://www.youtube.com/embed/Video123"></iframe>
           <script>window.open('https://www.youtube.com/watch?v=Video123', '_blank')</script>`,
       });
@@ -46,6 +52,13 @@ try {
     }
     if (route.request().url() === "https://www.youtube.com/embed/Video123") {
       return route.fulfill({ contentType: "text/html", body: "<h1>Embedded video</h1>" });
+    }
+    if (route.request().url() === origin + "/dcamp/redirect") {
+      return route.fulfill({ contentType: "text/html", body: "<script>location.href = '/unprompted'</script>" });
+    }
+    if ([origin + "/langswitch?lang=fr", origin + "/dcamp/help", origin + "/unprompted",
+      "https://example.test/player"].includes(route.request().url())) {
+      return route.fulfill({ contentType: "text/html", body: "<h1>Fixture page</h1>" });
     }
     return route.abort();
   });
@@ -101,6 +114,31 @@ try {
     { url: origin + "/dcamp/settings" },
     { url: origin + "/dcamp/settings" },
   ].map(args => ({ command: "plugin:opener|open_url", ...args })));
+
+  // Navigations set by a script follow the same policy as links.
+  await page.evaluate(() => { window.fixtureOpens = []; });
+  await page.getByText("Edit listing").click();
+  await page.waitForFunction(() => window.fixtureOpens.length === 1);
+  await page.getByText("Authorize").click();
+  await page.waitForFunction(() => window.fixtureOpens.length === 2);
+  await page.getByText("Add player").click();
+  await page.waitForFunction(() => window.fixtureFrame);
+  await page.getByText("Route in place").click();
+  await page.waitForURL(summary);
+  assert.deepEqual(await page.evaluate(() => window.fixtureOpens), [
+    { url: origin + "/bazaar/edit?id=77", with: "inAppBrowser" },
+    { url: "https://example.test/authorize", with: "inAppBrowser" },
+  ].map(args => ({ command: "plugin:opener|open_url", ...args })));
+  for (const [label, destination] of [["French", "/langswitch?lang=fr"], ["Help page", "/dcamp/help"]]) {
+    await Promise.all([page.waitForURL(origin + destination), page.getByText(label, { exact: true }).click()]);
+    assert.deepEqual(await page.evaluate(() => window.fixtureOpens), []);
+    await page.goto(summary);
+  }
+  // Without a recent member action, a script cannot open a browser.
+  await page.goto(origin + "/dcamp/redirect", { waitUntil: "commit" });
+  await page.waitForURL(origin + "/unprompted");
+  assert.deepEqual(await page.evaluate(() => window.fixtureOpens), []);
+
   await page.goto(localizedHelp);
   await page.getByRole("link", { name: "Lire le guide" }).click();
   assert.equal(page.url(), localizedHelp);
