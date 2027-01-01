@@ -27,7 +27,7 @@ rustls-platform-verifier = "0.7"
 
 [target.'cfg(target_os = "android")'.dependencies]
 # Match the JNI environment and exception type supplied by Wry.
-jni = "0.21"
+jni = "0.22"
 webpki-roots = "1"
 
 [target.'cfg(target_os = "ios")'.dependencies]
